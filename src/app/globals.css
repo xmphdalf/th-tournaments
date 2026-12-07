@@ -54,18 +54,20 @@
   --radius-card: 16px;
 }
 
-html {
-  color: var(--color-text);
-  background: #ffffff;
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-}
+@layer base {
+  html {
+    color: var(--color-text);
+    background: #ffffff;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
 
-a {
-  color: var(--color-brand);
-}
-a:hover {
-  color: var(--color-brand-dark);
+  a {
+    color: var(--color-brand);
+  }
+  a:hover {
+    color: var(--color-brand-dark);
+  }
 }
 
 /* Scores and tables */
