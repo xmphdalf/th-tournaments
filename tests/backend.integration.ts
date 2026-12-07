@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { db } from "../src/lib/db";
 import { createTournament, importRegistrations } from "../src/lib/backend/tournaments";
+import { generateFixtures } from "../src/lib/backend/fixtures";
 async function run() {
   if (!process.env.DATABASE_URL || !new URL(process.env.DATABASE_URL).pathname.endsWith("_test"))
     throw Error("Use a dedicated *_test database.");
@@ -32,6 +33,23 @@ async function run() {
       await importRegistrations(t.id, actor.id, { ...input, preview: false });
     assert.equal(await db.registration.count({ where: { tournamentId: t.id } }), 2);
     assert.equal(await db.entry.count({ where: { game: { tournamentId: t.id } } }), 3);
+    const game = t.games.find((g) => g.entryType === "SINGLES")!;
+    const setup = {
+      format: "KNOCKOUT",
+      startsAt: today + "T08:00:00Z",
+      endsAt: today + "T10:00:00Z",
+      venueCount: 1,
+      slotMinutes: 30,
+    };
+    assert.equal((await generateFixtures(game.id, { ...setup, preview: true })).count, 1);
+    assert.equal(await db.match.count({ where: { gameId: game.id } }), 0);
+    const results = await Promise.allSettled([
+      generateFixtures(game.id, setup),
+      generateFixtures(game.id, setup),
+    ]);
+    assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+    await importRegistrations(t.id, actor.id, { ...input, preview: false });
+    assert.equal(await db.match.count({ where: { gameId: game.id } }), 1);
   } finally {
     await db.tournament.delete({ where: { id: t.id } });
     await db.person.deleteMany({
