@@ -3,6 +3,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/lib/db";
+import { devLoginEnabled, devLoginPlugin } from "@/lib/dev-login";
 
 const allowedDomain = (process.env.ALLOWED_EMAIL_DOMAIN ?? "techholding.co").toLowerCase();
 
@@ -35,5 +36,6 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [nextCookies()],
+  // nextCookies() must stay last. The dev login is only registered when DEV_LOGIN=1 outside production.
+  plugins: [...(devLoginEnabled() ? [devLoginPlugin()] : []), nextCookies()],
 });
