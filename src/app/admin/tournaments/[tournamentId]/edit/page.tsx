@@ -1,11 +1,65 @@
-import { ScreenPlaceholder } from "@/components/screen-placeholder";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { formatDate } from "@/lib/format";
+import { requireAdminSession } from "@/lib/guards";
+import { EVENT_GAMES, EVENT_KEYS } from "@/lib/import/plan";
+import { TournamentPageShell } from "../../page-shell";
+import { TournamentForm } from "../../tournament-form";
 
-// Mock: design/mock/Admin-EditTournament.dc.html. Full list in docs/design.md §4.
-export default function AdminTournamentsTournamentidEditPage() {
+// Mocks: design/mock/Admin-EditTournament.dc.html (= Admin-NewTournament in edit mode),
+// M-Admin-EditTournament.dc.html.
+export default async function AdminTournamentEditPage({
+  params,
+}: {
+  params: Promise<{ tournamentId: string }>;
+}) {
+  await requireAdminSession();
+  const { tournamentId } = await params;
+  const t = await db.tournament.findUnique({
+    where: { id: tournamentId },
+    select: {
+      id: true,
+      name: true,
+      startsOn: true,
+      endsOn: true,
+      games: { select: { sport: true, entryType: true } },
+      imports: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { fileName: true, responses: true, createdAt: true },
+      },
+    },
+  });
+  if (!t) notFound();
+  const games = EVENT_KEYS.filter((k) =>
+    t.games.some(
+      (g) => g.sport === EVENT_GAMES[k].sport && g.entryType === EVENT_GAMES[k].entryType,
+    ),
+  ).filter((k) => k !== "CRICKET");
+  const last = t.imports[0];
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+
   return (
-    <ScreenPlaceholder
-      title="Edit tournament & registrations"
-      mocks="Admin-EditTournament · M-Admin-EditTournament"
-    />
+    <TournamentPageShell
+      title={`Edit ${t.name}`}
+      intro="Change dates or games, or upload a newer CSV of the registrations."
+    >
+      <TournamentForm
+        mode="edit"
+        initial={{
+          id: t.id,
+          name: t.name,
+          startsOn: day(t.startsOn),
+          endsOn: day(t.endsOn),
+          games,
+          lastImport: last
+            ? {
+                fileName: last.fileName,
+                text: `Uploaded ${formatDate(last.createdAt)} · ${last.responses} responses`,
+              }
+            : null,
+        }}
+      />
+    </TournamentPageShell>
   );
 }
