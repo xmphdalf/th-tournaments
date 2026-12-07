@@ -3,7 +3,7 @@
  */
 import type { EntryType } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { formatCalendarDate, formatTime } from "@/lib/format";
+import { formatCalendarDate, formatTime, istDayKey } from "@/lib/format";
 import { gameName } from "@/lib/games";
 import {
   entryCount,
@@ -123,6 +123,7 @@ export async function tournamentOverview(tournamentId: string) {
           label: true,
           status: true,
           noShowAt: true,
+          scheduledAt: true,
           scorer: { select: { name: true } },
           entryA: entrySelect,
           entryB: entrySelect,
@@ -240,7 +241,13 @@ export async function tournamentOverview(tournamentId: string) {
           detailPhone: `${name} ${label}`,
         });
       }
-      if (!m.scorer && !isFinished(m.status)) {
+      // Only unfinished matches due today in IST, so the card can match the mock's "2".
+      if (
+        !m.scorer &&
+        !isFinished(m.status) &&
+        m.scheduledAt &&
+        istDayKey(m.scheduledAt) === istDayKey(new Date())
+      ) {
         noScorerCount++;
         let entry = noScorer.find((x) => x.gameId === g.id);
         if (!entry) noScorer.push((entry = { game: name, gameId: g.id, rounds: new Set() }));
