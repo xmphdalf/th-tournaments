@@ -178,7 +178,7 @@ export async function appendMatchEvent(
   // resets later matches (requirements §10) and then moves the new winner forward the same way.
   const previousWinnerId = input.type === "RESET" ? winnerId(reduce(info, events), match) : null;
   if (input.type === "EDIT" && winnerEntryId) {
-    await applyEditResets(tx, info, match, input, winnerEntryId);
+    await applyEditResets(tx, info, match, input, byId, winnerEntryId);
   } else if ((input.type === "PUBLISH" || input.type === "WALKOVER") && winnerEntryId) {
     await advanceWinner(tx, info, match.nextMatchId, match.nextSide, winnerEntryId);
   }
@@ -251,12 +251,13 @@ function entryOf(side: ResetItem["a"]): string | null {
   return side?.kind === "entry" ? side.entryId : null;
 }
 
-/** Reset the matches `resetsForEdit` names, then advance a knockout winner like publish. */
+/** RESET later matches that have been played, set the new sides, then advance a knockout winner. */
 async function applyEditResets(
   tx: Prisma.TransactionClient,
   info: MatchInfo,
   match: LoadedMatch,
   input: Extract<AdminEventInput, { type: "EDIT" }>,
+  byId: string,
   winnerEntryId: string,
 ) {
   const rows = await tx.match.findMany({
@@ -275,6 +276,7 @@ async function applyEditResets(
       nextSide: true,
       winnerEntryId: true,
       score: true,
+      events: { select: { type: true } },
     },
   });
   // The edited match is already saved; put the pre-edit snapshot back for "before".
@@ -297,26 +299,11 @@ async function applyEditResets(
   for (const item of items) {
     const row = rows.find((m) => m.id === item.matchId);
     if (!row) continue;
-    const entryAId = entryOf(item.a);
-    const entryBId = entryOf(item.b);
-    await tx.matchEvent.deleteMany({ where: { matchId: item.matchId } });
-    const { status } = reduce(
-      { sport: info.sport, bestOf: row.bestOf, bothSidesKnown: !!entryAId && !!entryBId },
-      [],
-    );
-    await tx.match.update({
-      where: { id: item.matchId },
-      data: {
-        entryAId,
-        entryBId,
-        status,
-        winnerEntryId: null,
-        score: Prisma.DbNull,
-        startedAt: null,
-        finishedAt: null,
-        noShowAt: null,
-      },
-    });
+    // Already-played (or otherwise not fresh) matches get a RESET so their history stays.
+    if (!isFresh(row.events)) {
+      await appendMatchEvent(tx, item.matchId, byId, { type: "RESET" });
+    }
+    await setNextSides(tx, info, item.matchId, row.bestOf, entryOf(item.a), entryOf(item.b));
   }
 
   if (match.stage === "KNOCKOUT") {

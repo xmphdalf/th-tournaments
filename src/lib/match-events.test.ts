@@ -213,6 +213,8 @@ describe("appendMatchEvent", () => {
       await appendMatchEvent(tx, "qf1", "neha", { type: "POINT", side: "A" });
     await appendMatchEvent(tx, "qf1", "neha", { type: "PUBLISH" });
     expect(next.entryAId).toBe("ananya");
+    // SF 1 has already been started, so a RESET is needed before the new winner can go in.
+    await appendMatchEvent(tx, "sf1", "neha", { type: "START", mode: "SIMPLE" });
     const r = await appendMatchEvent(tx, "qf1", "kaushik", {
       type: "EDIT",
       games: [
@@ -229,8 +231,8 @@ describe("appendMatchEvent", () => {
       entryBId: "kaushik",
       status: "UPCOMING",
       winnerEntryId: null,
-      events: [],
     });
+    expect(next.events.map((e) => e.type)).toEqual(["START", "RESET"]);
   });
 
   it("on a group EDIT, resets the Final when 2nd in the table changes", async () => {
@@ -293,8 +295,8 @@ describe("appendMatchEvent", () => {
       entryBId: "C",
       status: "UPCOMING",
       winnerEntryId: null,
-      events: [],
     });
+    expect(final.events.map((e) => e.type)).toEqual(["START", "RESET"]);
   });
 
   it("does not reset later matches when the EDIT keeps the same winner", async () => {
