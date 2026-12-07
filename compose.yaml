@@ -1,0 +1,44 @@
+# Local development only. Use the Makefile:
+#   make dev   Postgres here, the app on your machine
+#   make up    Postgres and the app both here
+name: th-tournaments
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: th
+      POSTGRES_PASSWORD: th
+      POSTGRES_DB: th_tournaments
+    ports:
+      - "${POSTGRES_PORT:-5442}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U th -d th_tournaments"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://th:th@db:5432/th_tournaments
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      # Linux builds of packages and the Next cache stay in the container, not in your checkout.
+      - node-modules:/app/node_modules
+      - next-cache:/app/.next
+
+volumes:
+  db-data:
+  node-modules:
+  next-cache:

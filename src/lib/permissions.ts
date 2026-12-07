@@ -23,7 +23,7 @@ export async function getViewer(): Promise<Viewer | null> {
       name: true,
       isAdmin: true,
       isScorer: true,
-      _count: { select: { scoringFor: true } },
+      _count: { select: { scoring: true } },
     },
   });
   return {
@@ -31,7 +31,7 @@ export async function getViewer(): Promise<Viewer | null> {
     name: person?.name ?? session.user.name,
     email,
     isAdmin: person?.isAdmin ?? false,
-    isScorer: (person?.isScorer ?? false) || (person?._count.scoringFor ?? 0) > 0,
+    isScorer: (person?.isScorer ?? false) || (person?._count.scoring ?? 0) > 0,
   };
 }
 

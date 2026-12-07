@@ -10,6 +10,9 @@ An internal app for Tech Holding's office sports tournaments: Table Tennis, Carr
 
 ## Commands
 ```bash
+make setup           # first run: .env, packages, Postgres in Docker, migrate, seed
+make dev             # Postgres in Docker + the app on your machine
+make up / make down  # everything in Docker
 npm run dev          # http://localhost:3000
 npm run check        # typecheck + lint + tests, must pass before you call anything done
 npm test             # vitest (scoring rules live in src/lib/scoring)

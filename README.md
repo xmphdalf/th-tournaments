@@ -12,23 +12,22 @@ People follow live scores and results, scorers score matches from their phones, 
 
 ## Setup
 
-You need Node 22+ and a Postgres database.
+You need Docker and Node 22+.
 
 ```bash
-cp .env.example .env              # fill DATABASE_URL, BETTER_AUTH_SECRET, Google OAuth keys
-npm install
-npm run db:generate
-npm run db:migrate -- --name init
-npm run db:seed                   # the same sample people and matches as the mocks
-npm run dev                       # http://localhost:3000
+make setup    # .env, packages, Postgres in Docker, migrations, sample data (same as the mocks)
+make dev      # http://localhost:3000
 ```
 
-**Google OAuth:** create a Web client in Google Cloud Console and set its redirect URI to `http://localhost:3000/api/auth/callback/google`. Only `@techholding.co` accounts can sign in (`ALLOWED_EMAIL_DOMAIN`).
+No Node on your machine? `make up` runs Postgres and the app in Docker (`make logs`, `make down`).
+Run `make` to see every command.
+
+**Google OAuth:** create a Web client in Google Cloud Console and set its redirect URI to `http://localhost:3000/api/auth/callback/google`. Put the keys in `.env`. Only `@techholding.co` accounts can sign in (`ALLOWED_EMAIL_DOMAIN`).
 
 ## Checks
 
 ```bash
-npm run check   # typecheck + lint + tests (CI runs the same)
+make check    # typecheck + lint + tests (CI runs the same)
 ```
 
 ## What's here so far

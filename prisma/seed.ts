@@ -10,6 +10,7 @@ const db = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
 const IST = (d: string) => new Date(`${d}+05:30`);
+const day = (d: string) => new Date(`${d}T00:00:00Z`); // calendar date (@db.Date)
 
 async function main() {
   const people = [
@@ -41,22 +42,21 @@ async function main() {
     (await db.tournament.create({
       data: {
         name: "TH Office Games · Dec 2026",
-        startsOn: IST("2026-11-30T00:00:00"),
-        endsOn: IST("2026-12-18T23:59:59"),
-        status: "RUNNING",
+        startsOn: day("2026-11-30"),
+        endsOn: day("2026-12-18"),
       },
     }));
 
-  const events: [Sport, EntryType, "NOT_SET_UP" | "RUNNING" | "COMING_SOON"][] = [
+  const games: [Sport, EntryType, "NOT_SET_UP" | "RUNNING" | "COMING_SOON"][] = [
     ["TABLE_TENNIS", "SINGLES", "RUNNING"],
     ["TABLE_TENNIS", "DOUBLES", "RUNNING"],
     ["CARROM", "SINGLES", "RUNNING"],
     ["CARROM", "DOUBLES", "NOT_SET_UP"],
     ["FOOSBALL", "SINGLES", "RUNNING"],
     ["PICKLEBALL", "DOUBLES", "RUNNING"],
-    ["CRICKET", "SINGLES", "COMING_SOON"],
+    ["CRICKET", "TEAM", "COMING_SOON"],
   ];
-  for (const [sport, entryType, status] of events) {
+  for (const [sport, entryType, status] of games) {
     await db.game.upsert({
       where: { tournamentId_sport_entryType: { tournamentId: t.id, sport, entryType } },
       update: { status },
@@ -88,15 +88,21 @@ async function main() {
     const [ananya, rohan, kaushik, mihir, dev, isha] = await Promise.all(
       ["Ananya", "Rohan", "Kaushik", "Mihir", "Dev", "Isha"].map(entry),
     );
+    const knockout = { gameId: tt.id, stage: "KNOCKOUT", bestOf: 3 } as const;
+    const sf1 = await db.match.create({
+      data: { ...knockout, label: "SF 1", round: 2, slot: 1, entryAId: ananya },
+    });
     await db.match.createMany({
       data: [
         {
-          gameId: tt.id,
+          ...knockout,
           label: "QF 1",
-          roundOrder: 1,
+          round: 1,
           slot: 1,
           entryAId: ananya,
           entryBId: rohan,
+          nextMatchId: sf1.id,
+          nextSide: "A",
           status: "DONE",
           winnerEntryId: ananya,
           venue: "Table 1",
@@ -104,21 +110,23 @@ async function main() {
           scheduledAt: IST("2026-12-01T11:30:00"),
         },
         {
-          gameId: tt.id,
+          ...knockout,
           label: "QF 2",
-          roundOrder: 1,
+          round: 1,
           slot: 2,
           entryAId: kaushik,
           entryBId: mihir,
+          nextMatchId: sf1.id,
+          nextSide: "B",
           status: "UPCOMING",
           venue: "Table 1",
           scorerId: byName.Arjun,
           scheduledAt: IST("2026-12-03T13:00:00"),
         },
         {
-          gameId: tt.id,
+          ...knockout,
           label: "QF 4",
-          roundOrder: 1,
+          round: 1,
           slot: 4,
           entryAId: dev,
           entryBId: isha,
@@ -126,15 +134,6 @@ async function main() {
           venue: "Table 2",
           scorerId: byName.Neha,
           scheduledAt: IST("2026-12-01T14:40:00"),
-        },
-        {
-          gameId: tt.id,
-          label: "SF 1",
-          roundOrder: 2,
-          slot: 1,
-          entryAId: ananya,
-          sourceB: "Winner of QF 2",
-          status: "WAITING",
         },
       ],
     });
