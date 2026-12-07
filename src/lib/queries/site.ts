@@ -34,7 +34,10 @@ export function entryName(entry: EntryRow): string | null {
 function entryInitials(entry: EntryRow): string {
   if (!entry?.members.length) return "";
   if (entry.members.length === 1) return initials(entry.members[0]!.person.name);
-  return entry.members.map((m) => m.person.name[0] ?? "").join("").toUpperCase();
+  return entry.members
+    .map((m) => m.person.name[0] ?? "")
+    .join("")
+    .toUpperCase();
 }
 
 /** "Winner of QF 2", "1st in Group A", "2nd in the table" for a side that isn't known yet. */
@@ -217,7 +220,16 @@ function matchRow(m: MatchBase, now: Date): MatchRow {
           : m.status === "UPCOMING"
             ? "Upcoming"
             : "Waiting";
-  return { id: m.id, a, b, round: m.label ?? "", venue: m.venue, when, status: m.status, statusText };
+  return {
+    id: m.id,
+    a,
+    b,
+    round: m.label ?? "",
+    venue: m.venue,
+    when,
+    status: m.status,
+    statusText,
+  };
 }
 
 /** Live first, then upcoming by time, then finished (knockout rounds latest first, then groups). */
@@ -281,7 +293,11 @@ const ROUND_WORD: Record<string, { short: string; long: string }> = {
 };
 const roundKey = (label: string | null) => (label ?? "").split(" ")[0] ?? "";
 
-const ENTRY_WORD: Record<EntryType, string> = { SINGLES: "Singles", DOUBLES: "Doubles", TEAM: "Team" };
+const ENTRY_WORD: Record<EntryType, string> = {
+  SINGLES: "Singles",
+  DOUBLES: "Doubles",
+  TEAM: "Team",
+};
 
 /** Where a game is: "QF" / "quarterfinals", "groups", "live", "from 7 Dec". */
 function gameStage(
@@ -391,8 +407,18 @@ export async function getHome(personId: string | null, now = new Date()): Promis
       select: {
         ...matchSelect,
         game: { select: { sport: true, entryType: true } },
-        entryA: { select: { ...entrySelect.select, members: { select: { personId: true, person: { select: { name: true } } } } } },
-        entryB: { select: { ...entrySelect.select, members: { select: { personId: true, person: { select: { name: true } } } } } },
+        entryA: {
+          select: {
+            ...entrySelect.select,
+            members: { select: { personId: true, person: { select: { name: true } } } },
+          },
+        },
+        entryB: {
+          select: {
+            ...entrySelect.select,
+            members: { select: { personId: true, person: { select: { name: true } } } },
+          },
+        },
       },
     });
     rows.sort(
@@ -656,7 +682,14 @@ export type MatchPage = {
   big: string | null;
   bigLines: string[] | null;
   sub: string;
-  games: { n: string; a: number | null; b: number | null; winner: "a" | "b" | null; status: string; tone: "ink" | "live" | "muted" }[];
+  games: {
+    n: string;
+    a: number | null;
+    b: number | null;
+    winner: "a" | "b" | null;
+    status: string;
+    tone: "ink" | "live" | "muted";
+  }[];
   /** Carrom: rounds of the current (or last) game. */
   rounds: { title: string; rows: { n: string; text: string }[] } | null;
   foot: string;
@@ -678,7 +711,16 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
       game: { select: { id: true, sport: true, entryType: true } },
       scorer: { select: { name: true } },
       nextMatch: {
-        select: { label: true, entryAId: true, entryBId: true, seedA: true, seedB: true, entryA: entrySelect, entryB: entrySelect, feeders: { select: { id: true, label: true, nextSide: true } } },
+        select: {
+          label: true,
+          entryAId: true,
+          entryBId: true,
+          seedA: true,
+          seedB: true,
+          entryA: entrySelect,
+          entryB: entrySelect,
+          feeders: { select: { id: true, label: true, nextSide: true } },
+        },
       },
       nextSide: true,
       events: {
@@ -699,8 +741,12 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
   const scorer = m.scorer ? firstName(m.scorer.name) : null;
 
   const infoParts = [knockout ? m.label : null, m.venue, `Best of ${m.bestOf}`];
-  const info = [...infoParts, carrom ? `games to ${CARROM_TARGET}` : null].filter(Boolean).join(" · ");
-  const infoShort = [...infoParts, carrom ? `to ${CARROM_TARGET}` : null].filter(Boolean).join(" · ");
+  const info = [...infoParts, carrom ? `games to ${CARROM_TARGET}` : null]
+    .filter(Boolean)
+    .join(" · ");
+  const infoShort = [...infoParts, carrom ? `to ${CARROM_TARGET}` : null]
+    .filter(Boolean)
+    .join(" · ");
 
   const page: MatchPage = {
     id: m.id,
@@ -736,16 +782,37 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
   const gameRows = (inPlay: boolean) => {
     const rows: MatchPage["games"] = score.games.map((g, i) => {
       const w = g.a > g.b ? "a" : g.b > g.a ? "b" : null;
-      return { n: `Game ${i + 1}`, a: g.a, b: g.b, winner: w, status: w === "a" ? a : w === "b" ? b : "", tone: "ink" };
+      return {
+        n: `Game ${i + 1}`,
+        a: g.a,
+        b: g.b,
+        winner: w,
+        status: w === "a" ? a : w === "b" ? b : "",
+        tone: "ink",
+      };
     });
     if (inPlay) {
       if (score.current) {
-        rows.push({ n: `Game ${rows.length + 1}`, a: score.current.a, b: score.current.b, winner: null, status: "In play", tone: "live" });
+        rows.push({
+          n: `Game ${rows.length + 1}`,
+          a: score.current.a,
+          b: score.current.b,
+          winner: null,
+          status: "In play",
+          tone: "live",
+        });
       }
       const need = Math.floor(m.bestOf / 2) + 1;
       const decided = Math.max(ga, gb) >= need;
       while (!decided && rows.length < m.bestOf) {
-        rows.push({ n: `Game ${rows.length + 1}`, a: null, b: null, winner: null, status: "If needed", tone: "muted" });
+        rows.push({
+          n: `Game ${rows.length + 1}`,
+          a: null,
+          b: null,
+          winner: null,
+          status: "If needed",
+          tone: "muted",
+        });
       }
     }
     return rows;
@@ -769,7 +836,10 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
       ? `Game ${gameNo} · Round ${(score.rounds?.length ?? 0) + 1} in play · games ${ga}–${gb}`
       : `Game ${gameNo}${tally}`;
     page.games = gameRows(true);
-    page.foot = [scorer ? `Scored live by ${scorer}` : null, m.startedAt ? `started ${formatTime(m.startedAt)}` : null]
+    page.foot = [
+      scorer ? `Scored live by ${scorer}` : null,
+      m.startedAt ? `started ${formatTime(m.startedAt)}` : null,
+    ]
       .filter(Boolean)
       .join(" · ");
   } else if (m.status === "DONE") {
@@ -786,7 +856,11 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     const fin = m.finishedAt
       ? `finished ${formatTime(m.finishedAt)} ${istDayKey(m.finishedAt) === istDayKey(now) ? "today" : `on ${formatDate(m.finishedAt)}`}`
       : null;
-    page.foot = [scorer ? `Scored by ${scorer}` : null, fin, edit ? `Result edited by ${firstName(edit.by.name)}` : null]
+    page.foot = [
+      scorer ? `Scored by ${scorer}` : null,
+      fin,
+      edit ? `Result edited by ${firstName(edit.by.name)}` : null,
+    ]
       .filter(Boolean)
       .join(" · ");
   } else if (m.status === "WALKOVER") {
@@ -832,4 +906,79 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     };
   }
   return page;
+}
+
+// ───────────── people (admin only: includes phone numbers) ─────────────
+
+const GAME_SHORT: Record<Sport, string> = {
+  TABLE_TENNIS: "TT",
+  PICKLEBALL: "Pickleball",
+  FOOSBALL: "Foosball",
+  CARROM: "Carrom",
+  CRICKET: "Cricket",
+};
+const ENTRY_ORDER: EntryType[] = ["SINGLES", "DOUBLES", "TEAM"];
+const ROLE_ORDER = { Admin: 0, Scorer: 1, Player: 2 } as const;
+
+export type PersonRow = {
+  id: string;
+  name: string;
+  initials: string;
+  email: string;
+  phone: string | null;
+  role: "Admin" | "Scorer" | "Player";
+  /** "TT singles, Carrom doubles" in the current tournament. */
+  games: string[];
+};
+
+/** Everyone on the people list, admins first, then scorers, then players. Call only after an admin check. */
+export async function getPeople(q: string | undefined, now = new Date()) {
+  const tournament = await getCurrentTournament(now);
+  const people = await db.person.findMany({
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      isAdmin: true,
+      isScorer: true,
+      registrations: {
+        where: { tournamentId: tournament?.id ?? "" },
+        select: { games: { select: { game: { select: { sport: true, entryType: true } } } } },
+      },
+    },
+  });
+  const all: PersonRow[] = people.map((p) => {
+    const games = p.registrations
+      .flatMap((r) => r.games.map((g) => g.game))
+      // Cricket is "coming soon", so it isn't a game anyone is playing in yet.
+      .filter((g) => g.sport !== "CRICKET")
+      .sort(
+        (a, b) =>
+          SPORT_ORDER.indexOf(a.sport) - SPORT_ORDER.indexOf(b.sport) ||
+          ENTRY_ORDER.indexOf(a.entryType) - ENTRY_ORDER.indexOf(b.entryType),
+      )
+      .map((g) => `${GAME_SHORT[g.sport]} ${g.entryType.toLowerCase()}`);
+    return {
+      id: p.id,
+      name: p.name,
+      initials: initials(p.name),
+      email: p.email,
+      phone: p.phone,
+      role: p.isAdmin ? "Admin" : p.isScorer ? "Scorer" : "Player",
+      games,
+    };
+  });
+  all.sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
+  const counts = {
+    people: all.length,
+    admins: all.filter((p) => p.role === "Admin").length,
+    scorers: people.filter((p) => p.isScorer).length,
+  };
+  const needle = q?.trim().toLowerCase();
+  const rows = needle
+    ? all.filter((p) => p.name.toLowerCase().includes(needle) || p.email.includes(needle))
+    : all;
+  return { counts, rows };
 }
