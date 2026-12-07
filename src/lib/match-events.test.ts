@@ -68,6 +68,8 @@ describe("EventInput", () => {
   it("accepts the scorer events and rejects admin ones", () => {
     expect(EventInput.parse({ type: "GAME_END" })).toEqual({ type: "GAME_END" });
     expect(EventInput.safeParse({ type: "WALKOVER", withdrew: "A" }).success).toBe(false);
+    expect(EventInput.safeParse({ type: "RESET" }).success).toBe(false);
+    expect(AdminEventInput.parse({ type: "RESET" })).toEqual({ type: "RESET" });
     expect(EventInput.safeParse({ type: "POINT", side: "C" }).success).toBe(false);
     expect(EventInput.safeParse({ type: "ROUND", winner: "A", points: 13 }).success).toBe(false);
     expect(AdminEventInput.parse({ type: "WALKOVER", withdrew: "B" })).toEqual({
@@ -89,6 +91,11 @@ describe("EventInput", () => {
     expect(toReducerEvent({ seq: 4, type: "PUBLISH", payload: null, createdAt: at })).toEqual({
       type: "PUBLISH",
       seq: 4,
+      at,
+    });
+    expect(toReducerEvent({ seq: 5, type: "RESET", payload: null, createdAt: at })).toEqual({
+      type: "RESET",
+      seq: 5,
       at,
     });
   });
@@ -141,5 +148,33 @@ describe("appendMatchEvent", () => {
     });
     expect(m).toMatchObject({ status: "WALKOVER", winnerEntryId: "rohan" });
     expect(next.entryAId).toBe("rohan");
+  });
+
+  it("on RESET restores the match and withdraws its winner from a fresh next match", async () => {
+    const m = qf();
+    const next = sf();
+    const tx = fakeTx([m, next]);
+    await appendMatchEvent(tx, "qf1", "neha", { type: "START", mode: "SIMPLE" });
+    for (let i = 0; i < 11; i++)
+      await appendMatchEvent(tx, "qf1", "neha", { type: "POINT", side: "A" });
+    await appendMatchEvent(tx, "qf1", "neha", { type: "PUBLISH" });
+    expect(next).toMatchObject({ entryAId: "ananya", status: "UPCOMING" });
+    const r = await appendMatchEvent(tx, "qf1", "kaushik", { type: "RESET" });
+    expect(r).toMatchObject({ status: "UPCOMING", winner: null, score: null, winnerEntryId: null });
+    expect(m.events.at(-1)?.type).toBe("RESET");
+    expect(m.events).toHaveLength(14);
+    expect(next).toMatchObject({ entryAId: null, entryBId: "kaushik", status: "WAITING" });
+  });
+
+  it("can advance a new winner into a next match that has been RESET", async () => {
+    const m = qf();
+    const next = sf();
+    next.entryAId = "old";
+    next.events = [
+      { seq: 1, type: "RESET", payload: null, byId: "kaushik", createdAt: new Date() },
+    ];
+    const tx = fakeTx([m, next]);
+    await appendMatchEvent(tx, "qf1", "neha", { type: "WALKOVER", withdrew: "B" });
+    expect(next).toMatchObject({ entryAId: "ananya", entryBId: "kaushik", status: "UPCOMING" });
   });
 });

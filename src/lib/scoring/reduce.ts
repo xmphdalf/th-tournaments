@@ -14,6 +14,9 @@ import { matchWinner, other, type GameScore, type Side } from "./types";
  * Game end follows the mocks: when a game is won, scoring stops ("Game 2 over") until the
  * scorer taps "Start game N", stored as a GAME_END event. The match-winning game needs no
  * GAME_END: the scorer goes straight to "Finish & publish" (PUBLISH).
+ *
+ * RESET (admin, append-only) drops the result without deleting history: everything before
+ * the latest RESET is ignored, and the match goes back to an unstarted Waiting or Upcoming.
  */
 
 export type Sport = "TABLE_TENNIS" | "PICKLEBALL" | "FOOSBALL" | "CARROM";
@@ -56,6 +59,7 @@ export type MatchEvent = Base &
     | { type: "REPLACE" }
     | { type: "WALKOVER"; withdrew: Side }
     | { type: "EDIT"; games: GameScore[]; winner: Side }
+    | { type: "RESET" }
   );
 
 /** One carrom round, for "R1 Kaushik +5" and "Round 4 Vikram +6 · Vikram foul −1". */
@@ -325,6 +329,8 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
         finishedAt: s.finishedAt ?? e.at,
         noShowAt: null,
       };
+    case "RESET":
+      throw new ScoringError("Reset is handled by replay.");
     case "UNDO":
       throw new ScoringError("Undo is handled by replay.");
   }
@@ -339,10 +345,23 @@ function undoTarget(s: State, active: MatchEvent[]): number | null {
   return null;
 }
 
+/** Events after the latest RESET, or the full list when there isn't one. */
+export function afterReset<T extends { type: string }>(events: T[]): T[] {
+  let i = -1;
+  for (let n = 0; n < events.length; n++) if (events[n]!.type === "RESET") i = n;
+  return i === -1 ? events : events.slice(i + 1);
+}
+
+/** Nothing to replay: no events, or only history from before the latest RESET. */
+export function isFresh(events: { type: string }[]): boolean {
+  return afterReset(events).length === 0;
+}
+
 function replay(match: MatchInfo, events: MatchEvent[]): { state: State; active: MatchEvent[] } {
+  // Ignore everything before the latest RESET, including the RESET itself.
   let active: MatchEvent[] = [];
   let state = initial(match);
-  for (const e of events) {
+  for (const e of afterReset(events)) {
     if (e.type === "UNDO") {
       const target = undoTarget(state, active);
       if (target === null) throw new ScoringError("There is nothing to undo.");

@@ -455,3 +455,69 @@ describe("admin events", () => {
     expect(() => s.add({ type: "EDIT", games: [], winner: "A" })).toThrow();
   });
 });
+
+describe("reset", () => {
+  it("clears a finished match back to Upcoming, with no winner or score", () => {
+    const s = scorer("TABLE_TENNIS", 1).add({ type: "START", mode: "SIMPLE" }).many("A", 11);
+    s.add({ type: "PUBLISH" }).add({ type: "RESET" });
+    expect(s.p).toEqual({
+      status: "UPCOMING",
+      winner: null,
+      score: null,
+      startedAt: null,
+      finishedAt: null,
+      noShowAt: null,
+    });
+  });
+
+  it("goes back to Waiting when a side isn't known", () => {
+    const s = scorer("FOOSBALL", 3, false).add({ type: "RESET" });
+    expect(s.p.status).toBe("WAITING");
+  });
+
+  it("ignores everything before the latest RESET, then scores from scratch", () => {
+    const s = scorer("TABLE_TENNIS", 1)
+      .add({ type: "START", mode: "SIMPLE" })
+      .many("A", 11)
+      .add({ type: "PUBLISH" })
+      .add({ type: "RESET" });
+    s.add({ type: "START", mode: "DETAILED", first: "B" }).many("B", 11).add({ type: "PUBLISH" });
+    expect(s.p).toMatchObject({ status: "DONE", winner: "B" });
+    expect(s.p.score?.games).toEqual([{ a: 0, b: 11 }]);
+    expect(s.p.score?.mode).toBe("DETAILED");
+  });
+
+  it("uses only the latest RESET when there are two", () => {
+    const s = scorer("FOOSBALL")
+      .add({ type: "START", mode: "SIMPLE" })
+      .many("A", 5)
+      .add({ type: "RESET" })
+      .add({ type: "START", mode: "SIMPLE" })
+      .many("B", 3)
+      .add({ type: "RESET" });
+    expect(s.p).toMatchObject({ status: "UPCOMING", winner: null, score: null });
+    expect(nextUndo(s.match, s.events)).toBeNull();
+  });
+
+  it("never lets Undo reach past a RESET", () => {
+    const s = scorer("TABLE_TENNIS").add({ type: "START", mode: "SIMPLE" }).points("A", "B");
+    s.add({ type: "RESET" });
+    expect(nextUndo(s.match, s.events)).toBeNull();
+    expect(() => s.undo()).toThrow("nothing to undo");
+    s.add({ type: "START", mode: "SIMPLE" }).points("A");
+    s.undo();
+    expect(s.p.score?.current).toEqual({ a: 0, b: 0 });
+    expect(nextUndo(s.match, s.events)).toBeNull();
+    expect(() => s.undo()).toThrow();
+    expect(s.p.status).toBe("LIVE");
+  });
+
+  it("clears a walkover and an open no-show", () => {
+    const w = scorer("FOOSBALL").add({ type: "WALKOVER", withdrew: "B" }).add({ type: "RESET" });
+    expect(w.p).toMatchObject({ status: "UPCOMING", winner: null, score: null, finishedAt: null });
+    const n = scorer("FOOSBALL")
+      .add({ type: "NO_SHOW", missing: ["A"] })
+      .add({ type: "RESET" });
+    expect(n.p.noShowAt).toBeNull();
+  });
+});

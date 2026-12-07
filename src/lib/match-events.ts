@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import {
+  isFresh,
   nextUndo,
   reduce,
   ScoringError,
@@ -58,6 +59,8 @@ export const AdminEventInput = z.discriminatedUnion("type", [
     winner: side,
     resetMatchIds: z.array(z.string()),
   }),
+  /** Clears the result; the reducer ignores everything before this event. */
+  z.object({ type: z.literal("RESET") }),
 ]);
 export type AdminEventInput = z.infer<typeof AdminEventInput>;
 
@@ -79,7 +82,7 @@ export function toReducerEvent(row: {
   return { ...parsed, seq: row.seq, at: row.createdAt } as MatchEvent;
 }
 
-/** The event without its type, or null when there is nothing else (GAME_END, PUBLISH). */
+/** The event without its type, or null when there is nothing else (GAME_END, PUBLISH, RESET). */
 function payloadOf(input: object): Prisma.InputJsonObject | null {
   const rest: Record<string, unknown> = { ...input };
   delete rest.type;
@@ -160,14 +163,59 @@ export async function appendMatchEvent(
   });
 
   // "Finish & publish: the match becomes Done and the winner advances" (requirements §8, §9).
-  // The winner fills the next match's side, if that match hasn't been touched yet.
-  // TODO(admin reset logic): an EDIT that changes who goes through resets later matches
-  // (requirements §10); that is done with the edit-match flow, not here.
+  // The winner fills the next match's side, if that match is fresh (no events, or none after
+  // its latest RESET). TODO(admin reset logic): an EDIT that changes who goes through should
+  // RESET later matches first, then advance the new winner; that is the edit-match flow.
+  const previousWinnerId = input.type === "RESET" ? winnerId(reduce(info, events), match) : null;
   if ((input.type === "PUBLISH" || input.type === "WALKOVER") && winnerEntryId) {
     await advanceWinner(tx, info, match.nextMatchId, match.nextSide, winnerEntryId);
   }
+  if (input.type === "RESET" && previousWinnerId) {
+    await withdrawWinner(tx, info, match.nextMatchId, match.nextSide, previousWinnerId);
+  }
 
   return { ...projection, winnerEntryId };
+}
+
+function winnerId(
+  projection: Projection,
+  match: { entryAId: string | null; entryBId: string | null },
+): string | null {
+  return projection.winner === "A"
+    ? match.entryAId
+    : projection.winner === "B"
+      ? match.entryBId
+      : null;
+}
+
+async function nextOpen(
+  tx: Prisma.TransactionClient,
+  nextMatchId: string | null,
+  nextSide: "A" | "B" | null,
+) {
+  if (!nextMatchId || !nextSide) return null;
+  const next = await tx.match.findUnique({
+    where: { id: nextMatchId },
+    select: { bestOf: true, entryAId: true, entryBId: true, events: { select: { type: true } } },
+  });
+  // A RESET'd next match is unplayed again, even though it still has events.
+  if (!next || !isFresh(next.events)) return null;
+  return { ...next, nextSide };
+}
+
+async function setNextSides(
+  tx: Prisma.TransactionClient,
+  info: MatchInfo,
+  nextMatchId: string,
+  bestOf: number,
+  entryAId: string | null,
+  entryBId: string | null,
+) {
+  const { status } = reduce(
+    { sport: info.sport, bestOf, bothSidesKnown: !!entryAId && !!entryBId },
+    [],
+  );
+  await tx.match.update({ where: { id: nextMatchId }, data: { entryAId, entryBId, status } });
 }
 
 async function advanceWinner(
@@ -177,18 +225,26 @@ async function advanceWinner(
   nextSide: "A" | "B" | null,
   winnerEntryId: string,
 ) {
-  if (!nextMatchId || !nextSide) return;
-  const next = await tx.match.findUnique({
-    where: { id: nextMatchId },
-    select: { bestOf: true, entryAId: true, entryBId: true, _count: { select: { events: true } } },
-  });
-  if (!next || next._count.events > 0) return;
-  const entryAId = nextSide === "A" ? winnerEntryId : next.entryAId;
-  const entryBId = nextSide === "B" ? winnerEntryId : next.entryBId;
-  // No events yet, so the reducer gives Waiting or Upcoming from the sides alone.
-  const { status } = reduce(
-    { sport: info.sport, bestOf: next.bestOf, bothSidesKnown: !!entryAId && !!entryBId },
-    [],
-  );
-  await tx.match.update({ where: { id: nextMatchId }, data: { entryAId, entryBId, status } });
+  const next = await nextOpen(tx, nextMatchId, nextSide);
+  if (!next || !nextMatchId) return;
+  const entryAId = next.nextSide === "A" ? winnerEntryId : next.entryAId;
+  const entryBId = next.nextSide === "B" ? winnerEntryId : next.entryBId;
+  await setNextSides(tx, info, nextMatchId, next.bestOf, entryAId, entryBId);
+}
+
+/** A RESET'd match no longer has a winner, so take that entry out of a still-fresh next match. */
+async function withdrawWinner(
+  tx: Prisma.TransactionClient,
+  info: MatchInfo,
+  nextMatchId: string | null,
+  nextSide: "A" | "B" | null,
+  previousWinnerId: string,
+) {
+  const next = await nextOpen(tx, nextMatchId, nextSide);
+  if (!next || !nextMatchId) return;
+  const occupying = next.nextSide === "A" ? next.entryAId : next.entryBId;
+  if (occupying !== previousWinnerId) return;
+  const entryAId = next.nextSide === "A" ? null : next.entryAId;
+  const entryBId = next.nextSide === "B" ? null : next.entryBId;
+  await setNextSides(tx, info, nextMatchId, next.bestOf, entryAId, entryBId);
 }
