@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { db } from "../src/lib/db";
 import { createTournament, importRegistrations } from "../src/lib/backend/tournaments";
+import { appendEvent } from "../src/lib/backend/live";
 import { generateFixtures } from "../src/lib/backend/fixtures";
 async function run() {
   if (!process.env.DATABASE_URL || !new URL(process.env.DATABASE_URL).pathname.endsWith("_test"))
@@ -50,6 +51,30 @@ async function run() {
     assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
     await importRegistrations(t.id, actor.id, { ...input, preview: false });
     assert.equal(await db.match.count({ where: { gameId: game.id } }), 1);
+    const m = await db.match.findFirstOrThrow({ where: { gameId: game.id } });
+    let seq = 0;
+    const play = async (event: object) => {
+      const result = await appendEvent(m.id, actor.id, {
+        expectedSeq: seq,
+        requestId: String(seq),
+        event,
+      });
+      seq = result.seq;
+      return result;
+    };
+    await play({ type: "START", mode: "DETAILED", first: "A" });
+    const same = { requestId: "rally", expectedSeq: seq, event: { type: "POINT", side: "A" } };
+    const retries = await Promise.all([
+      appendEvent(m.id, actor.id, same),
+      appendEvent(m.id, actor.id, same),
+    ]);
+    assert.equal(retries[0].seq, retries[1].seq);
+    seq = retries[0].seq;
+    for (let i = 0; i < 10; i++) await play({ type: "POINT", side: "A" });
+    const undone = await play({ type: "UNDO" });
+    assert.deepEqual((undone.score as { current: object }).current, { a: 10, b: 0 });
+    for (let i = 0; i < 12; i++) await play({ type: "POINT", side: "A" });
+    assert.equal((await play({ type: "PUBLISH" })).status, "DONE");
   } finally {
     await db.tournament.delete({ where: { id: t.id } });
     await db.person.deleteMany({

@@ -1,15 +1,27 @@
-import { NextResponse } from "next/server";
-
-/**
- * POST /api/matches/:matchId/events: append one scoring event (requirements §8).
- *
- * To build:
- * 1. getViewer() and load the match with its players. If !canScoreMatch, return 403.
- * 2. Validate the body with EventInput (src/lib/match-events.ts).
- * 3. In one transaction: next seq = max(seq) + 1, insert the MatchEvent, and re-derive
- *    Match.summary with src/lib/scoring. Never update or delete earlier events.
- * 4. Return the new summary. The site picks it up by polling or SSE within about 5 s.
- */
-export async function POST() {
-  return NextResponse.json({ error: "Not implemented yet" }, { status: 501 });
-}
+import { db } from "@/lib/db";
+import { api, ApiError, body } from "@/lib/backend/http";
+import { appendEvent } from "@/lib/backend/live";
+type Context = { params: Promise<{ matchId: string }> };
+export const POST = (req: Request, ctx: Context) =>
+  api(async (actor) =>
+    Response.json(await appendEvent((await ctx.params).matchId, actor, await body(req))),
+  );
+export const GET = (_: Request, ctx: Context) =>
+  api(async () => {
+    const match = await db.match.findUnique({
+      where: { id: (await ctx.params).matchId },
+      select: {
+        status: true,
+        score: true,
+        noShowAt: true,
+        winnerEntryId: true,
+        events: { orderBy: { seq: "desc" }, take: 1, select: { seq: true } },
+      },
+    });
+    if (!match) throw new ApiError(404, "Match not found.");
+    const { events, ...summary } = match;
+    return Response.json(
+      { ...summary, seq: events[0]?.seq ?? 0 },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  });
