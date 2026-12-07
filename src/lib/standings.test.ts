@@ -1,0 +1,267 @@
+import { describe, expect, it } from "vitest";
+import {
+  computeStandings,
+  type StandingsEntry,
+  type StandingsMatch,
+  type StandingsRow,
+} from "./standings";
+
+const entry = (id: string, extra: Partial<StandingsEntry> = {}): StandingsEntry => ({
+  id,
+  group: null,
+  withdrawnAt: null,
+  replacesId: null,
+  ...extra,
+});
+
+/** A finished group match. `games` are [a, b] per game; the winner is whoever took more games. */
+function done(a: string, b: string, games: [number, number][], bestOf = 1): StandingsMatch {
+  const aGames = games.filter(([x, y]) => x > y).length;
+  return {
+    stage: "GROUP",
+    status: "DONE",
+    bestOf,
+    entryAId: a,
+    entryBId: b,
+    winnerEntryId: aGames > games.length - aGames ? a : b,
+    score: { mode: "simple", games: games.map(([x, y]) => ({ a: x, b: y })) },
+  };
+}
+
+/** Best of 3 with fixed 11–5 games: "2-0", "2-1", "0-2" or "1-2" from A's side. */
+function bo3(a: string, b: string, result: "2-0" | "2-1" | "0-2" | "1-2"): StandingsMatch {
+  const win: [number, number] = [11, 5];
+  const lose: [number, number] = [5, 11];
+  const games = {
+    "2-0": [win, win],
+    "2-1": [win, lose, win],
+    "0-2": [lose, lose],
+    "1-2": [win, lose, lose],
+  }[result];
+  return done(a, b, games, 3);
+}
+
+const walkover = (a: string, b: string, winner: string, bestOf = 1): StandingsMatch => ({
+  stage: "GROUP",
+  status: "WALKOVER",
+  bestOf,
+  entryAId: a,
+  entryBId: b,
+  winnerEntryId: winner,
+  score: null,
+});
+
+const notDone = (
+  a: string,
+  b: string,
+  status: "UPCOMING" | "LIVE" = "UPCOMING",
+): StandingsMatch => ({
+  stage: "GROUP",
+  status,
+  bestOf: 1,
+  entryAId: a,
+  entryBId: b,
+  winnerEntryId: null,
+  score: status === "LIVE" ? { games: [], current: { a: 3, b: 2 } } : null,
+});
+
+const ids = (rows: StandingsRow[]) => rows.map((r) => r.entryId);
+const row = (rows: StandingsRow[], id: string) => rows.find((r) => r.entryId === id)!;
+const abc = [entry("a"), entry("b"), entry("c")];
+
+describe("computeStandings", () => {
+  it("gives 2 points per win and fills the table columns", () => {
+    const rows = computeStandings(
+      [entry("isha"), entry("vikram"), entry("pooja")],
+      [
+        done("isha", "vikram", [[25, 10]]),
+        done("isha", "pooja", [[25, 20]]),
+        done("vikram", "pooja", [[25, 15]]),
+      ],
+    );
+    expect(ids(rows)).toEqual(["isha", "vikram", "pooja"]);
+    expect(rows.map((r) => r.rank)).toEqual([1, 2, 3]);
+    expect(rows[0]).toEqual({
+      rank: 1,
+      entryId: "isha",
+      entryIds: ["isha"],
+      group: null,
+      played: 2,
+      won: 2,
+      lost: 0,
+      gamesWon: 2,
+      gamesLost: 0,
+      gamesDiff: 2,
+      pointDiff: 20,
+      points: 4,
+      tieBreak: null,
+      live: false,
+      withdrawn: false,
+    });
+    expect(row(rows, "pooja")).toMatchObject({ played: 2, won: 0, lost: 2, gamesDiff: -2 });
+  });
+
+  it("counts finished matches only; a live match just sets the live flag", () => {
+    const rows = computeStandings(abc, [
+      done("a", "b", [[11, 5]]),
+      notDone("a", "c", "LIVE"),
+      notDone("b", "c"),
+    ]);
+    expect(row(rows, "a")).toMatchObject({ played: 1, live: true });
+    expect(row(rows, "c")).toMatchObject({ played: 0, live: true });
+    expect(row(rows, "b")).toMatchObject({ played: 1, live: false });
+  });
+
+  it("ignores knockout matches", () => {
+    const rows = computeStandings(abc.slice(0, 2), [
+      { ...done("a", "b", [[11, 3]]), stage: "KNOCKOUT" },
+    ]);
+    expect(rows.map((r) => r.played)).toEqual([0, 0]);
+  });
+
+  it("breaks a tie by head-to-head even when the loser has better games +/−", () => {
+    // a and b finish on 4 points; b is +3 on games but lost to a. c and d finish on 2.
+    const rows = computeStandings(
+      [entry("a"), entry("b"), entry("c"), entry("d")],
+      [
+        bo3("a", "b", "2-1"),
+        bo3("a", "c", "2-1"),
+        bo3("d", "a", "2-0"),
+        bo3("b", "c", "2-0"),
+        bo3("b", "d", "2-0"),
+        bo3("c", "d", "2-0"),
+      ],
+    );
+    expect(ids(rows)).toEqual(["a", "b", "c", "d"]);
+    expect(row(rows, "a")).toMatchObject({ points: 4, gamesDiff: 0 });
+    expect(row(rows, "b")).toMatchObject({ points: 4, gamesDiff: 3 });
+    expect(rows.map((r) => r.tieBreak)).toEqual([
+      "HEAD_TO_HEAD",
+      "HEAD_TO_HEAD",
+      "HEAD_TO_HEAD",
+      "HEAD_TO_HEAD",
+    ]);
+  });
+
+  it("uses games +/− when head-to-head is level", () => {
+    // a beat b, b beat c, c beat a: every row has 2 points and 1 head-to-head win.
+    const rows = computeStandings(abc, [
+      bo3("a", "b", "2-0"),
+      bo3("b", "c", "2-1"),
+      bo3("c", "a", "2-1"),
+    ]);
+    expect(ids(rows)).toEqual(["a", "c", "b"]);
+    expect(rows.map((r) => r.gamesDiff)).toEqual([1, 0, -1]);
+    expect(rows.map((r) => r.tieBreak)).toEqual(["GAMES", "GAMES", "GAMES"]);
+  });
+
+  it("uses point difference when head-to-head and games +/− are level", () => {
+    const rows = computeStandings(abc, [
+      done("a", "b", [[11, 9]]),
+      done("b", "c", [[11, 5]]),
+      done("c", "a", [[11, 6]]),
+    ]);
+    expect(ids(rows)).toEqual(["b", "c", "a"]);
+    expect(rows.map((r) => r.pointDiff)).toEqual([4, -1, -3]);
+    expect(rows.map((r) => r.tieBreak)).toEqual(["POINTS", "POINTS", "POINTS"]);
+  });
+
+  it("flags rows still level after every rule", () => {
+    const rows = computeStandings(abc.slice(0, 2), []);
+    expect(ids(rows)).toEqual(["a", "b"]);
+    expect(rows.map((r) => r.tieBreak)).toEqual(["UNDECIDED", "UNDECIDED"]);
+  });
+
+  it("counts a walkover as a win with games won, and leaves point difference alone", () => {
+    const rows = computeStandings(abc, [
+      walkover("a", "b", "a", 3),
+      bo3("a", "c", "2-0"),
+      bo3("b", "c", "2-0"),
+    ]);
+    expect(row(rows, "a")).toMatchObject({
+      played: 2,
+      won: 2,
+      points: 4,
+      gamesWon: 4,
+      pointDiff: 12,
+    });
+    expect(row(rows, "b")).toMatchObject({
+      played: 2,
+      won: 1,
+      lost: 1,
+      gamesLost: 2,
+      pointDiff: 12,
+    });
+  });
+
+  it("merges a replacement into the row of the entry it replaced", () => {
+    const rows = computeStandings(
+      [entry("x1"), entry("x2", { replacesId: "x1" }), entry("y"), entry("z")],
+      [done("x1", "y", [[11, 5]]), done("x2", "z", [[11, 5]]), notDone("y", "z")],
+    );
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatchObject({
+      entryId: "x2",
+      entryIds: ["x1", "x2"],
+      played: 2,
+      won: 2,
+      points: 4,
+    });
+  });
+
+  it("ranks each group on its own", () => {
+    const rows = computeStandings(
+      [
+        entry("a", { group: "A" }),
+        entry("b", { group: "A" }),
+        entry("c", { group: "B" }),
+        entry("d", { group: "B" }),
+      ],
+      [done("b", "a", [[11, 5]]), done("c", "d", [[11, 5]])],
+    );
+    expect(rows.map((r) => `${r.group}${r.rank}:${r.entryId}`)).toEqual([
+      "A1:b",
+      "A2:a",
+      "B1:c",
+      "B2:d",
+    ]);
+  });
+
+  describe("withdrawn from the event", () => {
+    const four = (withdrawn: string) => [
+      entry("a"),
+      entry("b"),
+      entry("c"),
+      entry("d", { withdrawnAt: withdrawn ? new Date("2026-12-03T05:00:00Z") : null }),
+    ];
+
+    it("removes all their results when they played under half their matches", () => {
+      const rows = computeStandings(four("d"), [
+        done("a", "b", [[11, 5]]),
+        done("a", "c", [[11, 5]]),
+        done("d", "a", [[11, 5]]),
+        done("b", "c", [[11, 5]]),
+        notDone("b", "d"),
+        notDone("c", "d"),
+      ]);
+      expect(ids(rows)).toEqual(["a", "b", "c", "d"]);
+      expect(row(rows, "a")).toMatchObject({ played: 2, won: 2, lost: 0 });
+      expect(row(rows, "d")).toMatchObject({ rank: 4, played: 0, points: 0, withdrawn: true });
+    });
+
+    it("keeps played results and gives the rest to opponents as walkovers", () => {
+      const rows = computeStandings(four("d"), [
+        done("a", "b", [[11, 5]]),
+        done("a", "c", [[11, 5]]),
+        done("b", "c", [[11, 5]]),
+        done("d", "a", [[11, 5]]),
+        done("d", "b", [[11, 5]]),
+        notDone("c", "d"),
+      ]);
+      expect(row(rows, "d")).toMatchObject({ played: 3, won: 2, lost: 1, gamesLost: 1, points: 4 });
+      expect(row(rows, "c")).toMatchObject({ played: 3, won: 1, lost: 2, gamesWon: 1, points: 2 });
+      // The walkover added no round points.
+      expect(row(rows, "c").pointDiff).toBe(-12);
+    });
+  });
+});
