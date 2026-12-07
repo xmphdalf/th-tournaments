@@ -37,6 +37,7 @@ make check    # typecheck + lint + tests (CI runs the same)
 - Server-side permission helpers (`src/lib/permissions.ts`)
 - **Scoring rules** for all four sports, with tests (`src/lib/scoring`)
 - The **CSV registration parser**, with tests (`src/lib/import`)
+- [Local backend APIs](docs/backend-api.md) for tournament registration, fixtures, scoring, standings and organiser decisions
 - A placeholder page for every route in the screen map
 
 Build each screen with `/build-screen <route>` in Claude Code.

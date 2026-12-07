@@ -202,11 +202,12 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
   // Pair people who name each other (by name or email).
   const find = (text: string, ev: EventKey) => {
     const t = norm(text);
-    return people.find(
+    const matches = people.filter(
       (q) =>
         q.events.includes(ev) &&
         (q.email === t || norm(q.name) === t || norm(q.name).split(" ")[0] === t),
     );
+    return matches.length === 1 ? matches[0] : undefined;
   };
   const pairs: ParseResult["pairs"] = {};
   for (const ev of DOUBLES) {
@@ -237,11 +238,11 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
         continue;
       }
       const back = q.partners[ev] ? find(q.partners[ev]!, ev) : undefined;
-      if (back?.email === p.email) {
+      if (q.email !== p.email && back?.email === p.email) {
         pairs[ev].push([p.email, q.email]);
         done.add(p.email);
         done.add(q.email);
-      } else if (!done.has(q.email))
+      } else
         issues.push({
           email: p.email,
           name: p.name,

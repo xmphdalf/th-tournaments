@@ -2,13 +2,17 @@
 import assert from "node:assert/strict";
 import { db } from "../src/lib/db";
 import { createTournament, importRegistrations } from "../src/lib/backend/tournaments";
-import { decide } from "../src/lib/backend/decisions";
+import { decide, withdraw } from "../src/lib/backend/decisions";
 import { getStandings } from "../src/lib/backend/results";
 import { appendEvent } from "../src/lib/backend/live";
 import { generateFixtures } from "../src/lib/backend/fixtures";
+import { GET as listTournaments, POST as postTournament } from "../src/app/api/tournaments/route";
+import { GET as readGame } from "../src/app/api/games/[id]/route";
 async function run() {
   if (!process.env.DATABASE_URL || !new URL(process.env.DATABASE_URL).pathname.endsWith("_test"))
     throw Error("Use a dedicated *_test database.");
+  if ((await db.person.count()) || (await db.tournament.count()))
+    throw Error("Use an empty test database.");
   const today = new Date().toISOString().slice(0, 10);
   const t = await createTournament({
     name: "Integration test",
@@ -20,6 +24,30 @@ async function run() {
     data: { name: "Test organiser", email: t.id + "@example.test" },
   });
   try {
+    delete process.env.LOCAL_API_ACTOR_EMAIL;
+    assert.equal((await listTournaments()).status, 403);
+    process.env.LOCAL_API_ACTOR_EMAIL = actor.email;
+    assert.equal((await listTournaments()).status, 200);
+    assert.equal(
+      (
+        await readGame(new Request("http://localhost"), {
+          params: Promise.resolve({ id: "missing" }),
+        })
+      ).status,
+      404,
+    );
+    assert.equal(
+      (
+        await postTournament(
+          new Request("http://localhost", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: "{}",
+          }),
+        )
+      ).status,
+      400,
+    );
     const input = {
       fileName: "form.csv",
       csv: [
@@ -116,6 +144,89 @@ async function run() {
     assert.equal(
       (await db.match.findUniqueOrThrow({ where: { id: final.id } })).entryAId,
       m.entryAId,
+    );
+    const ordered = await db.match.findUniqueOrThrow({
+      where: { id: final.id },
+      include: { events: { orderBy: { seq: "desc" } } },
+    });
+    const late = new Date(Date.now() - 11 * 60000);
+    await db.match.update({ where: { id: final.id }, data: { scheduledAt: late } });
+    const report = await appendEvent(final.id, actor.id, {
+      requestId: "report",
+      expectedSeq: ordered.events[0]?.seq ?? 0,
+      event: { type: "NO_SHOW", missing: ["A", "B"] },
+    });
+    await assert.rejects(
+      decide(final.id, actor.id, {
+        expectedSeq: report.seq,
+        preview: false,
+        decision: { type: "WALKOVER", missing: "A" },
+      }),
+    );
+    await decide(final.id, actor.id, {
+      expectedSeq: report.seq,
+      preview: false,
+      decision: { type: "RESCHEDULE", scheduledAt: today + "T11:00:00Z" },
+    });
+    assert.equal((await db.match.findUniqueOrThrow({ where: { id: final.id } })).noShowAt, null);
+    const out = (await db.entryMember.findFirstOrThrow({ where: { entryId: m.entryAId! } }))
+      .personId;
+    await decide(final.id, actor.id, {
+      expectedSeq: report.seq + 1,
+      preview: false,
+      decision: { type: "REPLACE", side: "A", outPersonId: out, inPersonId: actor.id },
+    });
+    assert.notEqual(
+      (await db.match.findUniqueOrThrow({ where: { id: final.id } })).entryAId,
+      m.entryAId,
+    );
+    const historical = await db.match.findUniqueOrThrow({ where: { id: m.id } });
+    assert.equal(historical.entryAId, m.entryAId);
+    // Standalone league withdrawal after one of two matches has been played.
+    const league = await db.game.create({
+      data: {
+        tournamentId: t.id,
+        sport: "FOOSBALL",
+        entryType: "SINGLES",
+        format: "ROUND_ROBIN",
+        status: "RUNNING",
+      },
+    });
+    const leagueEntries = await Promise.all(
+      [0, 1, 2].map(() => db.entry.create({ data: { gameId: league.id } })),
+    );
+    const [leader, second, third] = leagueEntries;
+    const fields = {
+      gameId: league.id,
+      bestOf: 3,
+      stage: "GROUP" as const,
+      round: 1,
+      entryAId: leader!.id,
+    };
+    await db.match.create({
+      data: {
+        ...fields,
+        slot: 1,
+        status: "DONE",
+        entryBId: second!.id,
+        winnerEntryId: leader!.id,
+        finishedAt: new Date(),
+        score: {
+          games: [
+            { a: 5, b: 2 },
+            { a: 5, b: 1 },
+          ],
+        },
+      },
+    });
+    const pending = await db.match.create({
+      data: { ...fields, slot: 2, status: "UPCOMING", entryBId: third!.id },
+    });
+    assert.equal((await withdraw(league.id, actor.id, { entryId: leader!.id })).keepPlayed, true);
+    await withdraw(league.id, actor.id, { entryId: leader!.id, preview: false });
+    assert.equal(
+      (await db.match.findUniqueOrThrow({ where: { id: pending.id } })).winnerEntryId,
+      third!.id,
     );
   } finally {
     await db.tournament.delete({ where: { id: t.id } });

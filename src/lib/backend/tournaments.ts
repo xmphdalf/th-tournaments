@@ -83,7 +83,16 @@ export async function importRegistrations(id: string, actorId: string, input: un
     columns: parsed.columnMap,
     pairs: parsed.pairs,
     events: Object.fromEntries(
-      keys.map((key) => [key, parsed.people.filter((p) => p.events.includes(key)).length]),
+      keys.map((key) => {
+        const people = parsed.people.filter((p) => p.events.includes(key));
+        const paired = new Set(parsed.pairs[key]?.flat() ?? []);
+        const ready = people.filter(
+          (p) =>
+            (events[key][1] !== "DOUBLES" || paired.has(p.email)) &&
+            !parsed.issues.some((i) => i.email === p.email && i.kind === "NOT_WORK_EMAIL"),
+        ).length;
+        return [key, { signedUp: people.length, ready, needsReview: people.length - ready }];
+      }),
     ),
   };
   if (data.preview) {

@@ -120,6 +120,10 @@ export async function decide(id: string, actor: string, raw: unknown) {
         } else {
           if (m.status !== "UPCOMING")
             throw new ApiError(409, "Only upcoming entries can be replaced.");
+          const report = m.noShowAt ? m.events.find((e) => e.type === "NO_SHOW") : null;
+          const missing = (report?.payload as { missing?: string[] } | null)?.missing;
+          if (missing && (missing.length !== 1 || !missing.includes(d.side)))
+            throw new ApiError(409, "Replacement must match the no-show report.");
           const out = d.side === "A" ? m.entryAId : m.entryBId;
           const previous = await tx.entry.findUniqueOrThrow({
             where: { id: out },

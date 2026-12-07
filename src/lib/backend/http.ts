@@ -31,8 +31,11 @@ export async function api(action: (actorId: string) => Promise<Response>) {
 
 export async function body(request: Request) {
   try {
+    if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json")
+      throw new ApiError(415, "Use application/json.");
     return await request.json();
-  } catch {
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
     throw new ApiError(400, "Expected JSON.");
   }
 }
