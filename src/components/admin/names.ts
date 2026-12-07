@@ -158,3 +158,8 @@ export function gameProgress(format: GameFormat | null, matches: ProgressMatch[]
   const n = inRound.filter((m) => isFinished(m.status)).length;
   return { stage: name, text: `${name} · ${n} of ${inRound.length}`, pct };
 }
+
+/** "Dec 2026" from "TH Office Games · Dec 2026", for the back links. */
+export function tournamentShort(name: string): string {
+  return name.split(" · ").at(-1) ?? name;
+}

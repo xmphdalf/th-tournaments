@@ -1,0 +1,324 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState, useTransition } from "react";
+import type { EntryType, ScoringMode, Sport } from "@/generated/prisma/enums";
+import { generateGameFixtures } from "@/lib/admin-actions";
+import { cn } from "@/lib/cn";
+import { summarizeFixtures } from "@/lib/fixtures";
+import { FORMAT_CARD } from "./names";
+import type { FormatChoice } from "./setup-rules";
+
+type Person = { id: string; name: string };
+
+const INPUT =
+  "h-12 min-w-0 rounded-[10px] border border-border-strong bg-white px-3 text-[15px] font-medium text-ink md:px-3.5";
+const LABEL = "flex flex-col gap-1.5 text-[13px] font-semibold md:gap-2 md:text-[13.5px]";
+
+function first(name: string) {
+  return name.split(/\s+/)[0] ?? name;
+}
+
+function SplitIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  );
+}
+
+export function SetupForm(props: {
+  gameId: string;
+  sport: Sport;
+  entryType: EntryType;
+  pairs: { a: Person; b: Person }[];
+  single: Person[];
+  signedUp: number;
+  format: FormatChoice;
+  starts: string;
+  ends: string;
+  venueCount: number;
+  venueLabel: string;
+  rules: { long: string; short: string };
+  mode: ScoringMode;
+}) {
+  const doubles = props.entryType === "DOUBLES";
+  const [pairs, setPairs] = useState(props.pairs);
+  const [single, setSingle] = useState(props.single);
+  const [starts, setStarts] = useState(props.starts);
+  const [ends, setEnds] = useState(props.ends);
+  const [venues, setVenues] = useState(String(props.venueCount));
+  const [mode, setMode] = useState<ScoringMode>(props.mode);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const entries = useMemo(
+    () => (doubles ? pairs.map((p) => [p.a.id, p.b.id]) : single.map((p) => [p.id])),
+    [doubles, pairs, single],
+  );
+  const summary = useMemo(() => {
+    try {
+      return summarizeFixtures({
+        sport: props.sport,
+        entryType: props.entryType,
+        ...props.format,
+        entryIds: entries.map((e) => e.join("+")),
+      });
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : "These fixtures can't be made." };
+    }
+  }, [entries, props.sport, props.entryType, props.format]);
+
+  const parts = "text" in summary ? summary.text.split(" · ") : [];
+  const phoneLine = parts.length
+    ? `${parts[1]} · ${parts.at(-1)!.replace(/ of \w+ time$/, "")}`
+    : "";
+  const card = FORMAT_CARD[props.format.format];
+  const needPartner = doubles ? single.length : 0;
+
+  function split(i: number) {
+    const p = pairs[i]!;
+    setPairs(pairs.filter((_, j) => j !== i));
+    setSingle([...single, p.a, p.b]);
+  }
+
+  function generate() {
+    setError(null);
+    startTransition(async () => {
+      const result = await generateGameFixtures({
+        gameId: props.gameId,
+        ...props.format,
+        entries,
+        starts,
+        ends,
+        venueCount: Number(venues),
+        mode,
+      });
+      if (result?.error) setError(result.error);
+    });
+  }
+
+  const countLine = doubles
+    ? [
+        `${pairs.length} pairs`,
+        needPartner ? `${needPartner} ${needPartner === 1 ? "needs" : "need"} a partner` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : `${single.length} signed up`;
+
+  return (
+    <>
+      <section aria-labelledby="s2" className="flex flex-col gap-2.5 md:gap-3">
+        <div className="flex items-baseline justify-between">
+          <h2 id="s2" className="m-0 text-base font-bold md:text-[17px]">
+            {doubles ? "Pairs" : "Players"}{" "}
+            <span className="text-[13px] font-medium text-muted md:hidden">· {countLine}</span>
+          </h2>
+          <span className="hidden text-[13.5px] text-muted md:inline">
+            {doubles ? `${props.signedUp} signed up · ${countLine}` : countLine}
+          </span>
+        </div>
+        <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:gap-2">
+          {doubles &&
+            pairs.map((p, i) => {
+              const label = `${first(p.a.name)} & ${first(p.b.name)}`;
+              return (
+                <span
+                  key={p.a.id}
+                  className="flex h-12 items-center justify-between rounded-xl bg-surface pr-1 pl-3.5 text-[15px] font-semibold md:inline-flex md:h-11 md:justify-start md:gap-1 md:rounded-full md:bg-chip md:text-[14.5px]"
+                >
+                  {label}
+                  <button
+                    type="button"
+                    aria-label={`Split ${label}`}
+                    onClick={() => split(i)}
+                    className="flex size-11 items-center justify-center rounded-full text-muted md:size-10"
+                  >
+                    <SplitIcon />
+                  </button>
+                </span>
+              );
+            })}
+          {doubles &&
+            single.map((p) => (
+              <span
+                key={p.id}
+                className="flex h-[52px] items-center justify-between rounded-xl border border-dashed border-warn-dot bg-warn-bg pr-1.5 pl-3.5 text-[15px] font-semibold text-warn md:inline-flex md:h-11 md:justify-start md:gap-2 md:rounded-full md:text-[14.5px]"
+              >
+                {first(p.name)} · no partner
+                <a
+                  href="#"
+                  className="inline-flex h-10 items-center rounded-[10px] bg-white px-3 text-sm font-semibold text-brand no-underline md:h-9 md:rounded-full md:text-[13.5px]"
+                >
+                  Pick partner
+                </a>
+              </span>
+            ))}
+          {!doubles &&
+            single.map((p) => (
+              <span
+                key={p.id}
+                className="flex h-12 items-center rounded-xl bg-surface px-3.5 text-[15px] font-semibold md:inline-flex md:h-11 md:rounded-full md:bg-chip md:text-[14.5px]"
+              >
+                {first(p.name)}
+              </span>
+            ))}
+        </div>
+        {needPartner > 0 && (
+          <div className="hidden text-[13px] text-muted md:block">
+            {single.map((p) => first(p.name)).join(" and ")} can play if someone else needs a
+            partner.
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="s3" className="flex flex-col gap-2.5 md:gap-3">
+        <h2 id="s3" className="m-0 text-base font-bold md:text-[17px]">
+          Format
+        </h2>
+        <div className="flex flex-col gap-2 rounded-card bg-brand-tint p-[18px] md:gap-2.5 md:px-6 md:py-[22px]">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[15.5px] font-bold md:text-[17px]">
+              <span className="md:hidden">{card.short}</span>
+              <span className="hidden md:inline">{card.long}</span>
+            </span>
+            <a
+              href="#"
+              className="inline-flex h-11 items-center text-sm font-semibold no-underline"
+            >
+              Change
+            </a>
+          </div>
+          <span className="tabular text-[13px] text-muted-2 md:text-sm">
+            {"error" in summary ? (
+              summary.error
+            ) : (
+              <>
+                <span className="md:hidden">{phoneLine}</span>
+                <span className="hidden md:inline">{summary.text}</span>
+              </>
+            )}
+          </span>
+        </div>
+      </section>
+
+      <section aria-labelledby="s4" className="flex flex-col gap-2.5 md:gap-3">
+        <h2 id="s4" className="m-0 text-base font-bold md:text-[17px]">
+          When &amp; where
+        </h2>
+        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
+          <label className={LABEL}>
+            Starts
+            <input
+              type="text"
+              value={starts}
+              onChange={(e) => setStarts(e.target.value)}
+              className={INPUT}
+            />
+          </label>
+          <label className={LABEL}>
+            Ends
+            <input
+              type="text"
+              value={ends}
+              onChange={(e) => setEnds(e.target.value)}
+              className={INPUT}
+            />
+          </label>
+          <label className={cn(LABEL, "col-span-2 md:col-span-1")}>
+            {props.venueLabel}
+            <input
+              type="number"
+              min={1}
+              value={venues}
+              onChange={(e) => setVenues(e.target.value)}
+              className={INPUT}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section aria-labelledby="s5" className="flex flex-col gap-2.5 md:gap-3">
+        <h2 id="s5" className="m-0 text-base font-bold md:text-[17px]">
+          Rules &amp; scoring
+        </h2>
+        <div className="flex items-center justify-between gap-2.5 rounded-[14px] border border-border px-4 py-3.5 md:gap-3 md:px-[18px] md:py-4">
+          <span className="text-[13.5px] text-muted-2 md:text-[14.5px]">
+            <span className="md:hidden">{props.rules.short}</span>
+            <span className="hidden md:inline">{props.rules.long}</span>
+          </span>
+          <a href="#" className="inline-flex h-11 items-center text-sm font-semibold no-underline">
+            Edit
+          </a>
+        </div>
+        <div className="flex flex-col gap-2 rounded-[14px] border border-border px-4 py-3.5 md:flex-row md:items-center md:justify-between md:gap-4 md:px-[18px] md:py-4">
+          <span className="text-[14.5px] font-semibold md:hidden">Default scoring mode</span>
+          <span className="hidden md:block">
+            <span className="block text-[15px] font-semibold">Default scoring mode</span>
+            <span className="mt-0.5 block text-[13.5px] text-muted">
+              Scorers can switch during a match
+            </span>
+          </span>
+          <div
+            role="radiogroup"
+            aria-label="Default scoring mode"
+            className="grid grid-cols-2 gap-1 rounded-xl bg-chip p-1 md:flex"
+          >
+            {(["SIMPLE", "DETAILED"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={mode === m}
+                onClick={() => setMode(m)}
+                className={cn(
+                  "h-11 rounded-[9px] text-sm font-semibold md:h-10 md:px-4",
+                  mode === m
+                    ? "bg-white text-brand shadow-[0_1px_2px_rgba(31,34,51,0.1)]"
+                    : "text-muted-2",
+                )}
+              >
+                {m === "SIMPLE" ? "Simple" : "Detailed"}
+              </button>
+            ))}
+          </div>
+          <span className="text-[12.5px] text-muted md:hidden">
+            Scorers can switch during a match
+          </span>
+        </div>
+      </section>
+
+      {error && (
+        <p role="alert" className="m-0 text-sm font-semibold text-live-dark">
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end gap-3 md:pt-2">
+        <Link
+          href="/admin"
+          className="hidden h-[52px] items-center rounded-xl border border-border-strong px-5 text-[15px] font-semibold text-ink no-underline hover:text-ink md:inline-flex"
+        >
+          Cancel
+        </Link>
+        <button
+          type="button"
+          onClick={generate}
+          disabled={pending || "error" in summary}
+          className="flex h-14 flex-1 items-center justify-center rounded-[14px] bg-brand text-base font-bold text-white disabled:opacity-50 md:inline-flex md:h-[52px] md:flex-none md:rounded-xl md:px-6 md:text-[15px]"
+        >
+          Generate {"total" in summary ? summary.total : ""} fixtures
+        </button>
+      </div>
+    </>
+  );
+}

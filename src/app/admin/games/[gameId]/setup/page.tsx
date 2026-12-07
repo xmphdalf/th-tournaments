@@ -1,6 +1,71 @@
-import { ScreenPlaceholder } from "@/components/screen-placeholder";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { pairUp, registrationsFor } from "@/components/admin/data";
+import { tournamentShort } from "@/components/admin/names";
+import { SetupForm } from "@/components/admin/setup-form";
+import { RULES_TEXT, suggestFormat, venueLabel } from "@/components/admin/setup-rules";
+import { AppHeader } from "@/components/shell/app-header";
+import { db } from "@/lib/db";
+import { formatCalendarDate } from "@/lib/format";
+import { gameName } from "@/lib/games";
 
-// Mock: design/mock/Admin-NewGame.dc.html. Full list in docs/design.md §4.
-export default function AdminGamesGameidSetupPage() {
-  return <ScreenPlaceholder title="Set up a game" mocks="Admin-NewGame · M-Admin-NewGame" />;
+// Mock: design/mock/Admin-NewGame.dc.html and M-Admin-NewGame.dc.html.
+export default async function GameSetupPage({ params }: { params: Promise<{ gameId: string }> }) {
+  const { gameId } = await params;
+  const game = await db.game.findUnique({ where: { id: gameId }, include: { tournament: true } });
+  if (!game || game.sport === "CRICKET") notFound();
+  if (game.status !== "NOT_SET_UP") redirect(`/admin/games/${game.id}`);
+
+  const regs = await registrationsFor(game.id);
+  const doubles = game.entryType === "DOUBLES";
+  const { pairs, single, signedUp } = doubles
+    ? pairUp(regs)
+    : {
+        pairs: [],
+        single: regs.map((r) => ({ id: r.personId, name: r.name })),
+        signedUp: regs.length,
+      };
+  const back = tournamentShort(game.tournament.name);
+  const name = gameName(game.sport, game.entryType);
+
+  return (
+    <>
+      <AppHeader mode="admin" active="tournament" back={{ label: back, href: "/admin" }} />
+      <main className="mx-auto flex max-w-[760px] flex-col gap-[30px] px-5 pt-5 pb-6 leading-[normal] text-ink md:gap-9 md:px-8 md:pt-10 md:pb-20">
+        <div>
+          <Link
+            href="/admin"
+            className="hidden h-11 items-center text-sm font-medium text-muted no-underline md:inline-flex"
+          >
+            ← {back}
+          </Link>
+          <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] md:mt-1.5 md:text-[32px]">
+            Set up {name}
+          </h1>
+          <p className="mt-1.5 mb-0 text-sm leading-[1.5] text-muted md:mt-2 md:text-[15px] md:leading-[normal]">
+            Players come from the registrations.
+            <span className="hidden md:inline">
+              {" "}
+              Check the {doubles ? "pairs" : "players"}, pick a format, then generate the fixtures.
+            </span>
+          </p>
+        </div>
+        <SetupForm
+          gameId={game.id}
+          sport={game.sport}
+          entryType={game.entryType}
+          pairs={pairs}
+          single={single}
+          signedUp={signedUp}
+          format={suggestFormat(doubles ? pairs.length : single.length)}
+          starts={formatCalendarDate(game.startsOn ?? game.tournament.startsOn)}
+          ends={formatCalendarDate(game.endsOn ?? game.tournament.endsOn)}
+          venueCount={game.venueCount}
+          venueLabel={venueLabel(game.sport)}
+          rules={RULES_TEXT[game.sport]}
+          mode={game.defaultScoringMode}
+        />
+      </main>
+    </>
+  );
 }
