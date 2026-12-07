@@ -1,6 +1,89 @@
-import { ScreenPlaceholder } from "@/components/screen-placeholder";
+import { notFound } from "next/navigation";
+import { gameDetail } from "@/components/admin/data";
+import { EditMatchForm } from "@/components/admin/edit-match-form";
+import { EditSheet } from "@/components/admin/edit-sheet";
+import { GameManage, readFilter } from "@/components/admin/game-manage";
+import {
+  entryName,
+  firstName,
+  matchLabel,
+  matchPlayers,
+  tournamentShort,
+} from "@/components/admin/names";
+import { venueNoun } from "@/components/admin/setup-rules";
+import { AppHeader } from "@/components/shell/app-header";
+import { db } from "@/lib/db";
+import { formatWhen } from "@/lib/format";
+import { gameName } from "@/lib/games";
+import { requireAdminSession } from "@/lib/guards";
 
-// Mock: design/mock/Admin-EditMatch.dc.html. Full list in docs/design.md §4.
-export default function AdminMatchesMatchidPage() {
-  return <ScreenPlaceholder title="Edit match" mocks="Admin-EditMatch · M-Admin-EditMatch" />;
+// Mock: design/mock/Admin-EditMatch.dc.html and M-Admin-EditMatch.dc.html (sheet over Admin-Game).
+export default async function EditMatchPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ matchId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const viewer = await requireAdminSession();
+  const { matchId } = await params;
+  const row = await db.match.findUnique({ where: { id: matchId }, select: { gameId: true } });
+  if (!row) notFound();
+  const game = await gameDetail(row.gameId);
+  const match = game?.matches.find((m) => m.id === matchId);
+  if (!game || !match) notFound();
+
+  const pool = await db.person.findMany({
+    where: { OR: [{ isScorer: true }, ...(match.scorerId ? [{ id: match.scorerId }] : [])] },
+    select: { id: true, name: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const players = [...(match.entryA?.members ?? []), ...(match.entryB?.members ?? [])];
+  const playerIds = new Set(players.map((p) => p.personId));
+  const scorers = [
+    ...pool
+      .filter((p) => !playerIds.has(p.id))
+      .map((p) => ({ id: p.id, name: firstName(p.name), playing: false })),
+    ...players.map((p) => ({ id: p.personId, name: firstName(p.person.name), playing: true })),
+  ];
+  const noun = venueNoun(game.sport);
+  const venues = Array.from({ length: game.venueCount }, (_, i) => `${noun} ${i + 1}`);
+  if (match.venue && !venues.includes(match.venue)) venues.unshift(match.venue);
+  const both = !!match.entryA && !!match.entryB;
+  const score = match.score as { games?: { a: number; b: number }[] } | null;
+  const closeHref = `/admin/games/${game.id}`;
+  const { filter, showGroups } = readFilter(await searchParams);
+
+  return (
+    <>
+      <div className="hidden md:block">
+        <AppHeader
+          mode="admin"
+          active="tournament"
+          back={{ label: tournamentShort(game.tournament.name), href: "/admin" }}
+        />
+        <GameManage game={game} filter={filter} showGroups={showGroups} />
+      </div>
+      <EditSheet
+        eyebrow={`${gameName(game.sport, game.entryType)} · ${matchLabel(match)}`}
+        title={matchPlayers(match, game.matches)}
+        closeHref={closeHref}
+      >
+        <EditMatchForm
+          matchId={match.id}
+          closeHref={closeHref}
+          names={both ? { a: entryName(match.entryA), b: entryName(match.entryB) } : null}
+          bestOf={match.bestOf}
+          games={score?.games ?? []}
+          when={match.scheduledAt ? formatWhen(match.scheduledAt) : ""}
+          venue={match.venue ?? venues[0] ?? ""}
+          venues={venues}
+          scorerId={match.scorerId ?? ""}
+          scorers={scorers}
+          canWalkover={both && match.status !== "WALKOVER"}
+          adminName={firstName(viewer.name)}
+        />
+      </EditSheet>
+    </>
+  );
 }

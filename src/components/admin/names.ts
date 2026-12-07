@@ -196,3 +196,30 @@ export function matchLabel(m: {
   if (m.stage === "GROUP") return m.entryA?.group ? `Group ${m.entryA.group}` : "League";
   return "Match";
 }
+
+export type ResetSideLike =
+  | { kind: "entry"; entryId: string }
+  | { kind: "winnerOf"; matchId: string; label: string | null }
+  | { kind: "seed"; seed: string }
+  | null;
+
+/** One reset match for the sheet: "SF 1" resets to "Rohan vs winner of QF 2". */
+export function resetPlayers(
+  a: ResetSideLike,
+  b: ResetSideLike,
+  nameOf: (entryId: string) => string,
+): string {
+  const side = (s: ResetSideLike) => {
+    if (!s) return null;
+    if (s.kind === "entry") return { name: nameOf(s.entryId) };
+    if (s.kind === "winnerOf") return { source: `winner of ${s.label ?? "the previous match"}` };
+    return { source: sourceText(s.seed, undefined) ?? s.seed };
+  };
+  return sidesText(side(a), side(b));
+}
+
+/** "SF 1", "SF 1 and Final", "QF 2, SF 1 and Final". */
+export function listLabels(labels: string[]): string {
+  if (labels.length <= 1) return labels.join("");
+  return `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
+}

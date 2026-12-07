@@ -1,0 +1,266 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { previewMatchEdit, saveMatchEdit, type EditPreview } from "@/lib/admin-actions";
+import { cn } from "@/lib/cn";
+import { listLabels } from "./names";
+
+type Game = { a: string; b: string };
+
+const FIELD = "flex flex-col gap-1.5 text-[13px] font-semibold";
+const CONTROL =
+  "h-12 min-w-0 rounded-[10px] border border-border-strong bg-white text-[14.5px] font-medium text-ink md:text-[15px]";
+
+export function EditMatchForm(props: {
+  matchId: string;
+  closeHref: string;
+  names: { a: string; b: string } | null;
+  bestOf: number;
+  games: { a: number; b: number }[];
+  when: string;
+  venue: string;
+  venues: string[];
+  scorerId: string;
+  scorers: { id: string; name: string; playing: boolean }[];
+  canWalkover: boolean;
+  adminName: string;
+}) {
+  const start = useMemo(
+    () =>
+      Array.from({ length: props.bestOf }, (_, i) => ({
+        a: props.games[i] ? String(props.games[i].a) : "",
+        b: props.games[i] ? String(props.games[i].b) : "",
+      })),
+    [props.bestOf, props.games],
+  );
+  const [games, setGames] = useState<Game[]>(start);
+  const [when, setWhen] = useState(props.when);
+  const [venue, setVenue] = useState(props.venue);
+  const [scorerId, setScorerId] = useState(props.scorerId);
+  const [withdrew, setWithdrew] = useState<"A" | "B" | null>(null);
+  const [preview, setPreview] = useState<EditPreview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const touched = games.some((g, i) => g.a !== start[i]!.a || g.b !== start[i]!.b);
+  const filled = useMemo(
+    () =>
+      games
+        .filter((g) => g.a !== "" && g.b !== "")
+        .map((g) => ({ a: Number(g.a), b: Number(g.b) })),
+    [games],
+  );
+
+  useEffect(() => {
+    if (!touched || withdrew) return;
+    let live = true;
+    const t = setTimeout(() => {
+      previewMatchEdit(props.matchId, filled)
+        .then((p) => live && setPreview(p))
+        .catch(() => live && setPreview(null));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [filled, touched, withdrew, props.matchId]);
+
+  const shown = touched && !withdrew ? preview : null;
+  const resets = shown?.resets ?? [];
+  const saveLabel = resets.length
+    ? `Save and reset ${listLabels(resets.map((r) => r.label))}`
+    : "Save";
+
+  function setGame(i: number, side: "a" | "b", value: string) {
+    setGames(games.map((g, j) => (j === i ? { ...g, [side]: value } : g)));
+    setWithdrew(null);
+  }
+
+  function save() {
+    setError(null);
+    startTransition(async () => {
+      const result = await saveMatchEdit({
+        matchId: props.matchId,
+        when,
+        venue,
+        scorerId,
+        games: touched && !withdrew ? filled : null,
+        withdrew,
+      });
+      if (result?.error) setError(result.error);
+    });
+  }
+
+  const played = resets.filter((r) => r.wasPlayed).map((r) => r.label);
+  const note =
+    resets.length === 0
+      ? null
+      : played.length === 0
+        ? resets.length === 1
+          ? "It hasn't been played, so nothing else is lost."
+          : "They haven't been played, so nothing else is lost."
+        : `${listLabels(played)} ${played.length === 1 ? "has" : "have"} been played: ${
+            played.length === 1 ? "its result" : "their results"
+          } will be lost.`;
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2.5 md:gap-3">
+        <label className={FIELD}>
+          When
+          <input
+            type="text"
+            value={when}
+            onChange={(e) => setWhen(e.target.value)}
+            className={cn(CONTROL, "px-2.5 md:px-3")}
+          />
+        </label>
+        <label className={FIELD}>
+          Where
+          <select
+            value={venue}
+            onChange={(e) => setVenue(e.target.value)}
+            className={cn(CONTROL, "px-2 md:px-2.5")}
+          >
+            {props.venues.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </label>
+        <label className={cn(FIELD, "col-span-2")}>
+          Scorer
+          <select
+            value={scorerId}
+            onChange={(e) => setScorerId(e.target.value)}
+            className={cn(CONTROL, "px-2 md:px-2.5")}
+          >
+            {!props.scorerId && <option value="">—</option>}
+            {props.scorers.map((s) => (
+              <option key={s.id} value={s.id} disabled={s.playing}>
+                {s.playing ? `${s.name} · playing` : s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {props.names && (
+        <section aria-labelledby="res" className="flex flex-col gap-2.5">
+          <h3 id="res" className="m-0 text-base font-bold">
+            Result
+          </h3>
+          <div className="tabular grid grid-cols-[64px_1fr_1fr] items-center gap-x-2.5 gap-y-2 md:grid-cols-[70px_1fr_1fr] md:gap-x-3">
+            <span />
+            <span className="text-[13px] font-semibold text-muted">{props.names.a}</span>
+            <span className="text-[13px] font-semibold text-muted">{props.names.b}</span>
+            {games.map((g, i) => (
+              <div key={i} className="contents">
+                <span className="text-[13.5px] text-muted md:text-sm">Game {i + 1}</span>
+                {(["a", "b"] as const).map((side) => (
+                  <input
+                    key={side}
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    value={g[side]}
+                    aria-label={`Game ${i + 1} ${side === "a" ? props.names!.a : props.names!.b}`}
+                    onChange={(e) => setGame(i, side, e.target.value)}
+                    className={cn(
+                      "h-11 min-w-0 rounded-[10px] bg-white px-2.5 text-base font-semibold text-ink md:px-3",
+                      g.a !== start[i]!.a || g.b !== start[i]!.b
+                        ? "border-2 border-brand"
+                        : "border border-border-strong",
+                    )}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+          {shown && (shown.changesWinner || resets.length > 0) && (
+            <div
+              role="alert"
+              className="rounded-xl border border-warn-border bg-warn-bg p-3.5 text-[13.5px] leading-[1.55] text-ink-2 md:px-4 md:text-sm"
+            >
+              {shown.changesWinner && shown.winner && (
+                <>
+                  <b className="text-warn">This changes the winner to {shown.winner}.</b>
+                  <br className="hidden md:block" />
+                  <span className="md:hidden"> </span>
+                </>
+              )}
+              {resets.map((r) => (
+                <span key={r.label}>
+                  {r.label} resets to <b>{r.players}</b>.{" "}
+                </span>
+              ))}
+              {note}
+            </div>
+          )}
+        </section>
+      )}
+
+      {props.canWalkover && props.names && (
+        <section
+          aria-labelledby="wo"
+          className="flex flex-col gap-2.5 border-t border-divider pt-4 md:pt-[18px]"
+        >
+          <h3 id="wo" className="m-0 text-base font-bold">
+            Or record a walkover
+          </h3>
+          <div className="flex flex-col gap-2.5 text-sm text-muted-2 md:flex-row md:items-center md:gap-2">
+            <span className="text-[13.5px] md:text-sm">Who withdrew?</span>
+            <div className="grid grid-cols-2 gap-2 md:flex">
+              {(["A", "B"] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={withdrew === s}
+                  onClick={() => setWithdrew(withdrew === s ? null : s)}
+                  className={cn(
+                    "h-12 rounded-xl bg-white text-[15px] font-semibold text-ink md:h-11 md:rounded-[10px] md:px-4 md:text-sm",
+                    withdrew === s
+                      ? "border-2 border-brand bg-select-bg"
+                      : "border border-border-strong",
+                  )}
+                >
+                  {s === "A" ? props.names!.a : props.names!.b}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {error && (
+        <p role="alert" className="m-0 text-sm font-semibold text-live-dark">
+          {error}
+        </p>
+      )}
+      <span className="hidden flex-1 md:block" />
+      <div className="flex flex-col gap-2 md:gap-2.5">
+        <div className="flex flex-col-reverse gap-2 md:flex-row md:gap-2.5">
+          <Link
+            href={props.closeHref}
+            className="flex h-12 items-center justify-center text-[15px] font-semibold text-muted-2 no-underline hover:text-muted-2 md:h-[52px] md:flex-1 md:rounded-xl md:border md:border-border-strong md:text-ink"
+          >
+            Cancel
+          </Link>
+          <button
+            type="button"
+            onClick={save}
+            disabled={pending}
+            className="flex h-14 items-center justify-center rounded-[14px] bg-brand text-base font-bold text-white disabled:opacity-50 md:h-[52px] md:flex-[2] md:rounded-xl md:text-[15px]"
+          >
+            {saveLabel}
+          </button>
+        </div>
+        {props.names && (
+          <span className="text-center text-[12.5px] text-muted md:text-left md:text-[13px]">
+            The match page will show &quot;Result edited by {props.adminName}&quot;.
+          </span>
+        )}
+      </div>
+    </>
+  );
+}
