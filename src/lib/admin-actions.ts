@@ -13,6 +13,7 @@ import {
   computeResets,
   writeFixtures,
   writeMatchEdit,
+  writeNoShowDecision,
 } from "@/components/admin/writes";
 import { db } from "@/lib/db";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
@@ -143,4 +144,37 @@ export async function saveMatchEdit(body: z.input<typeof EditBody>): Promise<Act
   if (result) return result;
   revalidatePath("/admin", "layout");
   redirect(`/admin/games/${gameId}`);
+}
+
+// ───────────────────────── No-show (Admin-NoShow) ─────────────────────────
+
+const NoShowBody = z.discriminatedUnion("choice", [
+  z.object({
+    matchId: z.string().min(1),
+    choice: z.literal("RESCHEDULE"),
+    when: z.string(),
+    venue: z.string(),
+  }),
+  z.object({ matchId: z.string().min(1), choice: z.literal("WALKOVER") }),
+  z.object({
+    matchId: z.string().min(1),
+    choice: z.literal("REPLACE"),
+    inEntryId: z.string().min(1).optional(),
+    inPersonId: z.string().min(1).optional(),
+  }),
+]);
+
+/** Admin-NoShow: record the decision on an open no-show report. */
+export async function decideNoShow(body: z.input<typeof NoShowBody>): Promise<ActionResult> {
+  const result = await attempt(async () => {
+    const viewer = await admin();
+    if (!viewer.personId)
+      throw new Forbidden("Sign in with a work account that is on the people list.");
+    const byId = viewer.personId;
+    const input = NoShowBody.parse(body);
+    await db.$transaction((tx) => writeNoShowDecision(tx, byId, input));
+  });
+  if (result) return result;
+  revalidatePath("/admin", "layout");
+  redirect("/admin");
 }

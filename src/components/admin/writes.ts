@@ -287,3 +287,164 @@ export async function writeMatchEdit(
   }
   return match.gameId;
 }
+
+// ───────────────────────── No-show decision ─────────────────────────
+
+export type NoShowInput =
+  | { matchId: string; choice: "RESCHEDULE"; when: string; venue: string }
+  | { matchId: string; choice: "WALKOVER" }
+  | { matchId: string; choice: "REPLACE"; inEntryId?: string; inPersonId?: string };
+
+/** The sides reported missing in the open no-show report. */
+export async function missingSides(
+  tx: Prisma.TransactionClient,
+  matchId: string,
+): Promise<("A" | "B")[]> {
+  const report = await tx.matchEvent.findFirst({
+    where: { matchId, type: "NO_SHOW" },
+    orderBy: { seq: "desc" },
+    select: { payload: true },
+  });
+  const missing = (report?.payload as { missing?: ("A" | "B")[] } | null)?.missing ?? [];
+  return missing.filter((s) => s === "A" || s === "B");
+}
+
+/** The lucky loser: who the no-show beat in the match that sent them here (knockout only). */
+export async function luckyLoser(
+  tx: Prisma.TransactionClient,
+  match: { id: string; entryAId: string | null; entryBId: string | null },
+  side: "A" | "B",
+) {
+  const outId = side === "A" ? match.entryAId : match.entryBId;
+  if (!outId) return null;
+  const feeder = await tx.match.findFirst({
+    where: { nextMatchId: match.id, nextSide: side, winnerEntryId: outId, status: "DONE" },
+    select: { label: true, entryAId: true, entryBId: true },
+  });
+  const loserId = feeder ? (feeder.entryAId === outId ? feeder.entryBId : feeder.entryAId) : null;
+  if (!feeder || !loserId) return null;
+  const loser = await tx.entry.findUnique({
+    where: { id: loserId },
+    select: {
+      id: true,
+      withdrawnAt: true,
+      members: { select: { person: { select: { name: true } } } },
+    },
+  });
+  if (!loser || loser.withdrawnAt) return null;
+  return { entryId: loser.id, name: entryName(loser), feederLabel: feeder.label };
+}
+
+/** Admin-NoShow: Reschedule, Walkover to the player who came, or Replace the no-show. */
+export async function writeNoShowDecision(
+  tx: Prisma.TransactionClient,
+  byId: string,
+  input: NoShowInput,
+): Promise<void> {
+  const match = await tx.match.findUnique({
+    where: { id: input.matchId },
+    select: {
+      id: true,
+      gameId: true,
+      stage: true,
+      status: true,
+      noShowAt: true,
+      venue: true,
+      scorerId: true,
+      entryAId: true,
+      entryBId: true,
+      game: { select: { entryType: true } },
+    },
+  });
+  if (!match) throw new AdminError("This match doesn't exist.");
+  if (!match.noShowAt) throw new AdminError("This no-show has already been decided.");
+  const missing = await missingSides(tx, match.id);
+
+  if (input.choice === "RESCHEDULE") {
+    const scheduledAt = parseWhen(input.when);
+    if (!scheduledAt) {
+      throw new AdminError('Write the new time like "Today, 4:00 pm" or "Thu 10 Dec, 1:00 pm".');
+    }
+    const venue = input.venue || match.venue;
+    await tx.match.update({ where: { id: match.id }, data: { scheduledAt, venue } });
+    await appendMatchEvent(tx, match.id, byId, {
+      type: "RESCHEDULE",
+      scheduledAt: scheduledAt.toISOString(),
+      ...(venue ? { venue } : {}),
+    });
+    return;
+  }
+
+  if (missing.length !== 1) throw new AdminError("Both players are missing. Pick a new time.");
+  const side = missing[0]!;
+  const outEntryId = side === "A" ? match.entryAId : match.entryBId;
+  if (!outEntryId) throw new AdminError("This match is missing a player.");
+
+  if (input.choice === "WALKOVER") {
+    await appendMatchEvent(tx, match.id, byId, { type: "WALKOVER", withdrew: side });
+    return;
+  }
+
+  // Replace: the lucky loser's entry, or a new entry for someone not in this game yet.
+  let inEntryId: string;
+  if (input.inEntryId) {
+    const suggested = await luckyLoser(tx, match, side);
+    if (!suggested || suggested.entryId !== input.inEntryId) {
+      throw new AdminError("Pick the suggested player or someone not in this game.");
+    }
+    inEntryId = suggested.entryId;
+  } else if (input.inPersonId) {
+    if (match.game.entryType !== "SINGLES") {
+      throw new AdminError("For doubles, pick the suggested pair.");
+    }
+    if (input.inPersonId === match.scorerId) {
+      throw new AdminError("The match's scorer can't play in it.");
+    }
+    const already = await tx.entryMember.findFirst({
+      where: { personId: input.inPersonId, entry: { gameId: match.gameId } },
+    });
+    if (already) throw new AdminError("Pick someone who isn't in this game yet.");
+    const out = await tx.entry.findUniqueOrThrow({
+      where: { id: outEntryId },
+      select: { group: true, replacedBy: { select: { id: true } } },
+    });
+    if (out.replacedBy) throw new AdminError("This player has already been replaced.");
+    inEntryId = `e-${match.gameId.replace(/^g-/, "")}-${randomUUID().slice(0, 8)}`;
+    await tx.entry.create({
+      data: {
+        id: inEntryId,
+        gameId: match.gameId,
+        group: out.group,
+        replacesId: outEntryId,
+        members: { create: [{ personId: input.inPersonId }] },
+      },
+    });
+  } else {
+    throw new AdminError("Pick who plays instead.");
+  }
+
+  await tx.match.update({
+    where: { id: match.id },
+    data: side === "A" ? { entryAId: inEntryId } : { entryBId: inEntryId },
+  });
+  if (match.stage === "GROUP") {
+    // Results already played stay; the replacement plays the remaining matches (§9).
+    const open = {
+      gameId: match.gameId,
+      stage: "GROUP" as const,
+      status: { in: ["UPCOMING" as const, "WAITING" as const] },
+    };
+    await tx.match.updateMany({
+      where: { ...open, entryAId: outEntryId },
+      data: { entryAId: inEntryId },
+    });
+    await tx.match.updateMany({
+      where: { ...open, entryBId: outEntryId },
+      data: { entryBId: inEntryId },
+    });
+  } else {
+    // Out of this event only.
+    await tx.entry.update({ where: { id: outEntryId }, data: { withdrawnAt: new Date() } });
+  }
+  await appendMatchEvent(tx, match.id, byId, { type: "REPLACE", side, outEntryId, inEntryId });
+}
