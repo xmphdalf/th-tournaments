@@ -6,14 +6,14 @@ import { lockTournament } from "./fixtures";
 import { EventInput } from "@/lib/match-events";
 import * as tt from "@/lib/scoring/table-tennis";
 import * as pb from "@/lib/scoring/pickleball";
-import * as fb from "@/lib/scoring/foosball";
+import { gameWinner, overrides, type Overrides } from "@/lib/scoring/event-rules";
 import * as carrom from "@/lib/scoring/carrom";
 import { matchWinner, other, type Side, type GameScore } from "@/lib/scoring/types";
 import type { Sport, ScoringMode, Prisma } from "@/generated/prisma/client";
 
 type Action = z.infer<typeof EventInput>;
 type Play = Extract<Action, { type: "START" | "POINT" | "ROUND" | "MODE_CHANGE" | "RETIRE" }>;
-export function replay(sport: Sport, bestOf: number, plays: Play[]) {
+export function replay(sport: Sport, bestOf: number, plays: Play[], rules: Overrides = {}) {
   let first: Side = "A",
     mode: ScoringMode = "SIMPLE",
     started = false,
@@ -68,11 +68,9 @@ export function replay(sport: Sport, bestOf: number, plays: Play[]) {
               current,
             );
       current = carrom.applyRound(current, delta);
-      won = carrom.isGameWon(current);
     } else if (sport === "PICKLEBALL") {
       pickle = pb.rallyWon(pickle, play.side);
       current = { a: pickle.a, b: pickle.b };
-      won = pb.isGameWon(pickle);
     } else {
       if (sport !== "TABLE_TENNIS" && sport !== "FOOSBALL")
         throw new ApiError(400, "Invalid point for this sport.");
@@ -80,11 +78,8 @@ export function replay(sport: Sport, bestOf: number, plays: Play[]) {
         a: current.a + Number(play.side === "A"),
         b: current.b + Number(play.side === "B"),
       };
-      won =
-        sport === "TABLE_TENNIS"
-          ? tt.isGameWon(current)
-          : fb.isGameWon(current, games.length === fb.deciderIndex(bestOf));
     }
+    won = gameWinner(sport, current, games.length === bestOf - 1, rules);
     if (won) {
       games.push(current);
       current = { a: 0, b: 0 };
@@ -105,7 +100,7 @@ export function replay(sport: Sport, bestOf: number, plays: Play[]) {
           scoreCall: pb.scoreCall(pickle),
         }
       : sport === "TABLE_TENNIS"
-        ? { serving: tt.server(first, games.length, current) }
+        ? { serving: tt.server(first, games.length, current, rules.target) }
         : {}),
   };
 }
@@ -194,6 +189,7 @@ export async function appendEvent(id: string, actorId: string, raw: unknown) {
       m.game.sport,
       m.bestOf,
       active.map((e) => e.play),
+      overrides.parse(m.game.rules ?? {}),
     );
     let undoesSeq: number | undefined;
     if (event.type === "UNDO") {
@@ -208,6 +204,7 @@ export async function appendEvent(id: string, actorId: string, raw: unknown) {
       m.game.sport,
       m.bestOf,
       active.map((e) => e.play),
+      overrides.parse(m.game.rules ?? {}),
     );
     let seq = max + 1;
     const now = new Date();

@@ -51,3 +51,5 @@ A walkover takes a missing side. A replacement takes side, outPersonId and inPer
 ## Verification
 
 Run npm run check. Point DATABASE_URL at a separate empty PostgreSQL database with a name ending in _test, apply migrations with npx prisma migrate deploy, then run npm run test:backend.
+
+Fixture setup also accepts target (points or goals per game), deciderCap for foosball, groupBestOf, knockoutBestOf and finalBestOf. Live play and edited results use the saved event rules.

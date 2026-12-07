@@ -30,9 +30,9 @@ export function rallyWon(s: PickleballState, winner: Side): PickleballState {
   return { ...s, serving: other(s.serving), serverNumber: 1 };
 }
 
-export function isGameWon(s: PickleballState): Side | null {
-  if (s.a >= PB_TARGET && s.a - s.b >= 2) return "A";
-  if (s.b >= PB_TARGET && s.b - s.a >= 2) return "B";
+export function isGameWon(s: Pick<PickleballState, "a" | "b">, target = PB_TARGET): Side | null {
+  if (s.a >= target && s.a - s.b >= 2) return "A";
+  if (s.b >= target && s.b - s.a >= 2) return "B";
   return null;
 }
 

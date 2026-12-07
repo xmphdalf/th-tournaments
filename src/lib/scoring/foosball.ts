@@ -7,11 +7,14 @@ import type { GameScore, Side } from "./types";
 export const FOOSBALL_TARGET = 5;
 export const FOOSBALL_DECIDER_CAP = 8;
 
-export function isGameWon(score: GameScore, isDecider: boolean): Side | null {
+export function isGameWon(
+  score: GameScore,
+  isDecider: boolean,
+  target = FOOSBALL_TARGET,
+  cap = FOOSBALL_DECIDER_CAP,
+): Side | null {
   const check = (x: number, y: number) =>
-    isDecider
-      ? (x >= FOOSBALL_TARGET && x - y >= 2) || x >= FOOSBALL_DECIDER_CAP
-      : x >= FOOSBALL_TARGET;
+    isDecider ? (x >= target && x - y >= 2) || x >= cap : x >= target;
   if (check(score.a, score.b)) return "A";
   if (check(score.b, score.a)) return "B";
   return null;

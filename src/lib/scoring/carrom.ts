@@ -36,9 +36,9 @@ export function applyRound(before: GameScore, delta: GameScore): GameScore {
   return { a: Math.max(0, before.a + delta.a), b: Math.max(0, before.b + delta.b) };
 }
 
-export function isGameWon(score: GameScore): Side | null {
-  if (score.a >= CARROM_TARGET && score.a > score.b) return "A";
-  if (score.b >= CARROM_TARGET && score.b > score.a) return "B";
+export function isGameWon(score: GameScore, target = CARROM_TARGET): Side | null {
+  if (score.a >= target && score.a > score.b) return "A";
+  if (score.b >= target && score.b > score.a) return "B";
   return null;
 }
 

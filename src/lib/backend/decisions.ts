@@ -4,10 +4,7 @@ import { db } from "@/lib/db";
 import { ApiError } from "./http";
 import { lockTournament } from "./fixtures";
 import { advance, changeSlot, type Reset } from "./results";
-import * as tt from "@/lib/scoring/table-tennis";
-import * as pb from "@/lib/scoring/pickleball";
-import * as fb from "@/lib/scoring/foosball";
-import * as carrom from "@/lib/scoring/carrom";
+import { finishedWinner, overrides } from "@/lib/scoring/event-rules";
 import { matchWinner } from "@/lib/scoring/types";
 const side = z.enum(["A", "B"]);
 const points = z.number().int().nonnegative().max(10000);
@@ -74,14 +71,12 @@ export async function decide(id: string, actor: string, raw: unknown) {
         if (d.type === "EDIT") {
           const scores = d.games;
           for (const [i, g] of scores.entries()) {
-            const winner =
-              m.game.sport === "TABLE_TENNIS"
-                ? tt.isGameWon(g)
-                : m.game.sport === "CARROM"
-                  ? carrom.isGameWon(g)
-                  : m.game.sport === "FOOSBALL"
-                    ? fb.isGameWon(g, i === m.bestOf - 1)
-                    : pb.isGameWon({ ...g, serving: "A", serverNumber: 2 });
+            const winner = finishedWinner(
+              m.game.sport,
+              g,
+              i === m.bestOf - 1,
+              overrides.parse(m.game.rules ?? {}),
+            );
             if (!winner || matchWinner(scores.slice(0, i), { bestOf: m.bestOf }))
               throw new ApiError(400, "Invalid finished games.");
           }

@@ -91,3 +91,12 @@ describe("carrom", () => {
     expect(carrom.simpleRound("A", 6)).toEqual(detailed);
   });
 });
+
+describe("event rule overrides", () => {
+  it("uses the event target and alternates at custom deuce", () => {
+    expect(tt.isGameWon({ a: 7, b: 5 }, 7)).toBe("A");
+    expect(tt.server("A", 0, { a: 5, b: 5 }, 6)).toBe("B");
+    expect(tt.server("A", 0, { a: 6, b: 5 }, 6)).toBe("A");
+    expect(fb.isGameWon({ a: 7, b: 6 }, true, 5, 7)).toBe("A");
+  });
+});

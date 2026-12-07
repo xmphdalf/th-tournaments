@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { overrides } from "@/lib/scoring/event-rules";
 import { ApiError } from "./http";
 
-const settings = z.object({
+const settings = overrides.extend({
   format: z.enum([
     "KNOCKOUT",
     "ROUND_ROBIN",
@@ -45,6 +46,10 @@ export function makeFixtures(
   sport: string,
   occupied: Slot[],
 ) {
+  if (sport === "FOOSBALL" && (input.deciderCap ?? 8) < (input.target ?? 5))
+    throw new ApiError(400, "Decider cap must be at least the goal target.");
+  if (sport !== "FOOSBALL" && input.deciderCap !== undefined)
+    throw new ApiError(400, "Only foosball has a decider cap.");
   const games: Fixture[] = [];
   const start = Date.parse(input.startsAt),
     end = Date.parse(input.endsAt),
