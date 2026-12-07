@@ -293,8 +293,22 @@ const matchSelect = {
   winnerEntryId: true,
   scorerId: true,
   scorer: { select: { id: true, name: true } },
-  entryA: { select: { id: true, group: true, members: { select: { personId: true, person } } } },
-  entryB: { select: { id: true, group: true, members: { select: { personId: true, person } } } },
+  entryA: {
+    select: {
+      id: true,
+      group: true,
+      withdrawnAt: true,
+      members: { select: { personId: true, person } },
+    },
+  },
+  entryB: {
+    select: {
+      id: true,
+      group: true,
+      withdrawnAt: true,
+      members: { select: { personId: true, person } },
+    },
+  },
 } as const;
 
 /** A game with its matches, for Admin-Game and the sheets over it. */

@@ -80,7 +80,12 @@ type Row = {
 };
 
 function toRow(m: DetailMatch, all: DetailMatch[], now: Date): Row {
-  const withdrew = m.status === "WALKOVER" ? walkoverSide(m.score) : null;
+  // The walkover side is in the score; older rows only mark the entry as withdrawn.
+  const withdrew =
+    m.status !== "WALKOVER"
+      ? null
+      : (walkoverSide(m.score) ??
+        (m.entryA?.withdrawnAt ? "A" : m.entryB?.withdrawnAt ? "B" : null));
   const when =
     m.status === "WALKOVER"
       ? withdrew
@@ -322,9 +327,7 @@ export function GameManage({
                 >
                   Assign scorer
                 </a>
-              ) : (
-                <span className="flex-1" />
-              )}
+              ) : null}
               <Link
                 href={`/admin/matches/${r.id}`}
                 className="inline-flex h-11 items-center px-3.5 text-sm font-semibold no-underline"

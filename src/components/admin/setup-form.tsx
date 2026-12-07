@@ -6,7 +6,7 @@ import type { EntryType, ScoringMode, Sport } from "@/generated/prisma/enums";
 import { generateGameFixtures } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
 import { summarizeFixtures } from "@/lib/fixtures";
-import { FORMAT_CARD } from "./names";
+import { FORMAT_CARD, listLabels } from "./names";
 import type { FormatChoice } from "./setup-rules";
 
 type Person = { id: string; name: string };
@@ -176,8 +176,7 @@ export function SetupForm(props: {
         </div>
         {needPartner > 0 && (
           <div className="hidden text-[13px] text-muted md:block">
-            {single.map((p) => first(p.name)).join(" and ")} can play if someone else needs a
-            partner.
+            {listLabels(single.map((p) => first(p.name)))} can play if someone else needs a partner.
           </div>
         )}
       </section>
