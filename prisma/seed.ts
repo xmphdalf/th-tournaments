@@ -18,12 +18,15 @@ import {
   type GameStatus,
   type MatchEventType,
   type MatchStatus,
-  type Prisma,
+  Prisma,
   type ScoringMode,
   type Sport,
   type Stage,
 } from "../src/generated/prisma/client";
 import { istDayKey } from "../src/lib/format";
+import * as pickleball from "../src/lib/scoring/pickleball";
+import { reduce, type Sport as ScoredSport } from "../src/lib/scoring/reduce";
+import { toReducerEvent } from "../src/lib/match-events";
 
 const db = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -117,6 +120,41 @@ function points(games: G[]): EventRow[] {
       }
     }
   }
+  return out;
+}
+
+/** Pickleball rallies under side-out scoring that end on the game's last point. */
+function rallies(games: G[], first: "A" | "B"): EventRow[] {
+  const out: EventRow[] = [];
+  games.forEach(([a, b], gi) => {
+    const startSide = gi % 2 === 0 ? first : first === "A" ? "B" : "A";
+    let st = pickleball.start(startSide);
+    const aWins = a > b;
+    while (st.a < a || st.b < b) {
+      // The side that should score next (the loser's points first, the winner's last).
+      const want: "A" | "B" = aWins
+        ? st.b < b && (st.b <= st.a || st.a >= a)
+          ? "B"
+          : "A"
+        : st.a < a && (st.a <= st.b || st.b >= b)
+          ? "A"
+          : "B";
+      // Win rallies until that side serves, then it scores.
+      out.push({ type: "POINT", payload: { side: want } });
+      st = pickleball.rallyWon(st, want);
+    }
+    if (gi < games.length - 1) out.push({ type: "GAME_END" });
+  });
+  return out;
+}
+
+/** "Start game N" taps between finished games, as the scorer pad stores them. */
+function withGameEnds(perGame: EventRow[][], live: boolean): EventRow[] {
+  const out: EventRow[] = [];
+  perGame.forEach((g, i) => {
+    out.push(...g);
+    if (i < perGame.length - 1 || live) out.push({ type: "GAME_END" });
+  });
   return out;
 }
 
@@ -593,7 +631,7 @@ async function main() {
     scorer: "Neha",
     status: "LIVE",
     mode: "DETAILED",
-    first: "B",
+    first: "A",
     games: [[11, 8]],
     current: [7, 5],
     started: at(0, "14:40"),
@@ -863,7 +901,7 @@ async function main() {
       },
       {
         type: "ROUND",
-        payload: { winner: "B", coinsLeft: 7, queenCoveredByWinner: false, foulsA: 0, foulsB: 1 },
+        payload: { winner: "B", coinsLeft: 6, queenCoveredByWinner: false, foulsA: 0, foulsB: 1 },
       },
     ],
   });
@@ -1183,21 +1221,29 @@ async function main() {
   }
 
   const events: Prisma.MatchEventCreateManyInput[] = [];
-  for (const { spec: s } of specs) {
+  for (const { game, spec: s } of specs) {
     let list: EventRow[] = [];
     let by = s.scorer ? pid(s.scorer) : "";
     let start = s.started ?? s.when ?? at(0, "12:00");
     if (s.status === "DONE" || s.status === "LIVE") {
       const gs = s.games ?? [];
-      list.push({
-        type: "START",
-        payload: {
-          mode: s.carrom ? "SIMPLE" : (s.mode ?? "SIMPLE"),
-          ...(s.first ? { first: s.first } : {}),
-        },
-      });
-      list.push(...(s.carrom ? rounds(gs) : points(gs)));
-      if (s.current) list.push(...points([s.current]));
+      const mode = s.carrom ? "SIMPLE" : (s.mode ?? "SIMPLE");
+      // Carrom and pickleball always pick who starts; TT Detailed picks the first server.
+      const needsFirst =
+        s.carrom || game === "g-pb-d" || (game.startsWith("g-tt") && mode === "DETAILED");
+      const first = s.first ?? (needsFirst ? "A" : undefined);
+      list.push({ type: "START", payload: { mode, ...(first ? { first } : {}) } });
+      const live = s.status === "LIVE";
+      if (game === "g-pb-d") list.push(...rallies(gs, first ?? "A"));
+      else
+        list.push(
+          ...withGameEnds(
+            gs.map((g) => (s.carrom ? rounds([g]) : points([g]))),
+            live && gs.length > 0,
+          ),
+        );
+      // Live carrom's current game comes from its hand-written rounds (liveEvents).
+      if (s.current && !s.carrom) list.push(...points([s.current]));
       if (s.liveEvents) list.push(...s.liveEvents);
       if (s.status === "DONE") list.push({ type: "PUBLISH" });
     } else if (s.status === "WALKOVER" && s.recorded) {
@@ -1221,6 +1267,26 @@ async function main() {
     );
   }
   await db.matchEvent.createMany({ data: events });
+
+  // Match.score is the reducer's projection of the events (only the reducer writes it).
+  for (const m of await db.match.findMany({
+    include: { game: true, events: { orderBy: { seq: "asc" } } },
+  })) {
+    if (m.game.sport === "CRICKET" || m.events.length === 0) continue;
+    const p = reduce(
+      {
+        sport: m.game.sport as ScoredSport,
+        bestOf: m.bestOf,
+        bothSidesKnown: !!m.entryAId && !!m.entryBId,
+      },
+      m.events.map(toReducerEvent),
+    );
+    if (p.status !== m.status) throw new Error(`${m.id}: events give ${p.status}, not ${m.status}`);
+    await db.match.update({
+      where: { id: m.id },
+      data: { score: p.score ? (p.score as unknown as Prisma.InputJsonValue) : Prisma.DbNull },
+    });
+  }
 
   const counts = {
     people: await db.person.count(),
