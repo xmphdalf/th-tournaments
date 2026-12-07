@@ -1,0 +1,238 @@
+/**
+ * Google Form CSV → registrations (requirements §5). Pure functions: no DB access.
+ * The server action reads the file, calls `parseRegistrations`, shows the summary and issues,
+ * then upserts by email in one transaction.
+ */
+
+export type EventKey =
+  | "TT_SINGLES"
+  | "TT_DOUBLES"
+  | "CARROM_SINGLES"
+  | "CARROM_DOUBLES"
+  | "FOOSBALL_SINGLES"
+  | "PICKLEBALL_DOUBLES"
+  | "CRICKET";
+
+export const DOUBLES: EventKey[] = ["TT_DOUBLES", "CARROM_DOUBLES", "PICKLEBALL_DOUBLES"];
+
+type Field =
+  | "timestamp"
+  | "name"
+  | "email"
+  | "phone"
+  | "gender"
+  | "games"
+  | "partner_TT_DOUBLES"
+  | "partner_CARROM_DOUBLES"
+  | "partner_PICKLEBALL_DOUBLES"
+  | "cricketOwner";
+
+/** Matches form question headers to fields. Order matters: partner questions before "games". */
+const HEADER_RULES: [Field, RegExp][] = [
+  ["timestamp", /^timestamp$/],
+  ["email", /work e-?mail|^e-?mail/],
+  ["name", /full name|^name/],
+  ["phone", /phone/],
+  ["gender", /gender/],
+  ["partner_TT_DOUBLES", /table tennis.*partner|tt.*partner/],
+  ["partner_CARROM_DOUBLES", /carrom.*partner/],
+  ["partner_PICKLEBALL_DOUBLES", /pickleball.*partner/],
+  ["cricketOwner", /own.*cricket|cricket.*own/],
+  ["games", /^games?\b|which games/],
+];
+
+/** Form option text → event. Unknown options are reported, not dropped silently. */
+export function matchGameOption(option: string): EventKey | null {
+  const o = option.toLowerCase();
+  const doubles = /double|pair/.test(o);
+  if (/table tennis|ping ?pong|\btt\b/.test(o)) return doubles ? "TT_DOUBLES" : "TT_SINGLES";
+  if (/carrom/.test(o)) return doubles ? "CARROM_DOUBLES" : "CARROM_SINGLES";
+  if (/foosball/.test(o)) return "FOOSBALL_SINGLES";
+  if (/pickle/.test(o)) return "PICKLEBALL_DOUBLES";
+  if (/cricket/.test(o)) return "CRICKET";
+  return null;
+}
+
+/** Minimal RFC 4180 CSV parser (quoted fields, doubled quotes, CRLF). */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell);
+      cell = "";
+      if (row.some((c) => c.trim() !== "")) rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some((c) => c.trim() !== "")) rows.push(row);
+  return rows;
+}
+
+export type Issue = {
+  email: string;
+  name: string;
+  kind: "PAIR_CONFLICT" | "NO_PARTNER" | "PARTNER_NOT_FOUND" | "NOT_WORK_EMAIL" | "UNKNOWN_GAME";
+  event?: EventKey;
+  detail: string;
+};
+
+export type ParsedPerson = {
+  email: string;
+  name: string;
+  phone: string | null;
+  gender: string | null;
+  submittedAt: string;
+  events: EventKey[];
+  partners: Partial<Record<EventKey, string>>;
+  cricketOwner: boolean | null;
+  raw: Record<string, string>;
+};
+
+export type ParseResult = {
+  columnMap: { question: string; field: Field | null }[];
+  responses: number;
+  people: ParsedPerson[];
+  pairs: Record<string, [string, string][]>; // event → [emailA, emailB]
+  issues: Issue[];
+};
+
+const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+export function parseRegistrations(csv: string, allowedDomain: string): ParseResult {
+  const [header = [], ...rows] = parseCsv(csv);
+  const columnMap = header.map((q) => ({
+    question: q,
+    field: (HEADER_RULES.find(([, re]) => re.test(norm(q)))?.[0] ?? null) as Field | null,
+  }));
+  const col = (f: Field) => columnMap.findIndex((c) => c.field === f);
+  const get = (r: string[], f: Field) => {
+    const i = col(f);
+    return i >= 0 ? (r[i] ?? "").trim() : "";
+  };
+
+  // Latest submission per email wins.
+  const byEmail = new Map<string, ParsedPerson>();
+  const issues: Issue[] = [];
+  for (const r of rows) {
+    const email = get(r, "email").toLowerCase();
+    if (!email) continue;
+    const submittedAt = get(r, "timestamp");
+    const prev = byEmail.get(email);
+    if (prev && Date.parse(prev.submittedAt) > Date.parse(submittedAt)) continue;
+    const events: EventKey[] = [];
+    for (const opt of get(r, "games")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)) {
+      const ev = matchGameOption(opt);
+      if (ev && !events.includes(ev)) events.push(ev);
+      if (!ev)
+        issues.push({
+          email,
+          name: get(r, "name"),
+          kind: "UNKNOWN_GAME",
+          detail: `"${opt}" isn't a known game`,
+        });
+    }
+    const partners: ParsedPerson["partners"] = {};
+    for (const ev of DOUBLES) {
+      const p = get(r, `partner_${ev}` as Field);
+      if (p) partners[ev] = p;
+    }
+    const owner = get(r, "cricketOwner");
+    byEmail.set(email, {
+      email,
+      name: get(r, "name"),
+      phone: get(r, "phone") || null,
+      gender: get(r, "gender") || null,
+      submittedAt,
+      events,
+      partners,
+      cricketOwner: owner ? /^y/i.test(owner) : null,
+      raw: Object.fromEntries(header.map((h, i) => [h, r[i] ?? ""])),
+    });
+  }
+  const people = [...byEmail.values()];
+
+  for (const p of people) {
+    if (!p.email.endsWith(`@${allowedDomain.toLowerCase()}`)) {
+      issues.push({
+        email: p.email,
+        name: p.name,
+        kind: "NOT_WORK_EMAIL",
+        detail: `${p.email} isn't a work email, so they can't sign in`,
+      });
+    }
+  }
+
+  // Pair people who name each other (by name or email).
+  const find = (text: string, ev: EventKey) => {
+    const t = norm(text);
+    return people.find(
+      (q) =>
+        q.events.includes(ev) &&
+        (q.email === t || norm(q.name) === t || norm(q.name).split(" ")[0] === t),
+    );
+  };
+  const pairs: ParseResult["pairs"] = {};
+  for (const ev of DOUBLES) {
+    const done = new Set<string>();
+    pairs[ev] = [];
+    for (const p of people.filter((x) => x.events.includes(ev))) {
+      if (done.has(p.email)) continue;
+      const text = p.partners[ev];
+      if (!text) {
+        issues.push({
+          email: p.email,
+          name: p.name,
+          kind: "NO_PARTNER",
+          event: ev,
+          detail: "no partner named",
+        });
+        continue;
+      }
+      const q = find(text, ev);
+      if (!q) {
+        issues.push({
+          email: p.email,
+          name: p.name,
+          kind: "PARTNER_NOT_FOUND",
+          event: ev,
+          detail: `partner "${text}" isn't on the form`,
+        });
+        continue;
+      }
+      const back = q.partners[ev] ? find(q.partners[ev]!, ev) : undefined;
+      if (back?.email === p.email) {
+        pairs[ev].push([p.email, q.email]);
+        done.add(p.email);
+        done.add(q.email);
+      } else if (!done.has(q.email))
+        issues.push({
+          email: p.email,
+          name: p.name,
+          kind: "PAIR_CONFLICT",
+          event: ev,
+          detail: `${p.name} named ${q.name}, ${q.name} named ${q.partners[ev] ?? "nobody"}`,
+        });
+    }
+  }
+
+  return { columnMap, responses: rows.length, people, pairs, issues };
+}

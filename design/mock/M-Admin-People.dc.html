@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin · People · phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 960px; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #1F2233">
+  <dc-import name="MHeader" mode="admin" active="people" hint-size="390px,104px"></dc-import>
+  <main style="padding: 20px 20px 32px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">People</h1>
+        <div style="font-size: 13px; color: #5F6577; margin-top: 4px">41 people · 1 admin · 5 scorers</div>
+      </div>
+      <button type="button" aria-label="Add a scorer" style="width: 48px; height: 48px; border-radius: 14px; border: 0; background: #3D50E1; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+    </div>
+    <label style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border: 1px solid #D5D8E3; border-radius: 12px; box-sizing: border-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6577" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4"></path></svg>
+      <input type="text" aria-label="Search people" placeholder="Search" style="flex: 1; border: 0; outline: none; font: 400 15px Inter, sans-serif; color: #1F2233; background: transparent">
+    </label>
+    <div>
+      <sc-for list="{{people}}" as="p" hint-placeholder-count="9">
+        <button type="button" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 0; border: 0; border-top: 1px solid #EEF0F4; background: transparent; text-align: left; font-family: Inter, sans-serif; color: #1F2233">
+          <span style="width: 40px; height: 40px; border-radius: 50%; background: #F1F2F5; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex: none">{{p.ini}}</span>
+          <span style="flex: 1; min-width: 0">
+            <span style="display: block; font-size: 15px; font-weight: 600">{{p.name}}</span>
+            <span style="display: block; font-size: 12.5px; color: #5F6577; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.email}} · {{p.games}}</span>
+          </span>
+          <span style="height: 24px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: {{p.rbg}}; color: {{p.rfg}}">{{p.role}}</span>
+        </button>
+      </sc-for>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const RS = { Admin: ['#1F2233', '#FFFFFF'], Scorer: ['#EEF0FC', '#2F3FC4'], Player: ['#F1F2F5', '#4A5068'] };
+    const P = (name, email, role, games) => ({ name, email, role, games, ini: name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase(), rbg: RS[role][0], rfg: RS[role][1] });
+    return {
+      people: [
+        P('Kaushik Shah', 'kaushik@techholding.co', 'Admin', '3 games'),
+        P('Neha Joshi', 'neha@techholding.co', 'Scorer', '1 game'),
+        P('Arjun Rao', 'arjun@techholding.co', 'Scorer', '2 games'),
+        P('Ritu Kapoor', 'ritu@techholding.co', 'Scorer', 'not playing'),
+        P('Ananya Iyer', 'ananya@techholding.co', 'Player', '2 games'),
+        P('Dev Malhotra', 'dev@techholding.co', 'Player', '3 games'),
+        P('Isha Verma', 'isha@techholding.co', 'Player', '3 games'),
+        P('Mihir Desai', 'mihir@techholding.co', 'Player', '2 games'),
+        P('Priya Nair', 'priya@techholding.co', 'Player', '2 games')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

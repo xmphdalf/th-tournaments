@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in · TH Tournaments</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3D50E1}a:hover{color:#2F3FC4}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #EEF0FC; font-family: Inter, system-ui, sans-serif; color: #1F2233; display: flex; align-items: center; justify-content: center; padding: 48px 24px; box-sizing: border-box">
+  <main style="width: 100%; max-width: 420px; background: #FFFFFF; border-radius: 24px; padding: 48px 40px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 28px; text-align: center; box-shadow: 0 1px 3px rgba(31,34,51,0.06)">
+    <svg width="56" height="62" viewBox="250 50 888 980" aria-hidden="true"><path fill="#3D50E1" fill-rule="evenodd" clip-rule="evenodd" d="M1077.99 251.802L752.443 65.5684C716.158 44.8105 671.686 44.8105 635.401 65.5684L309.858 251.802C272.855 272.97 250 312.494 250 355.312V724.687C250 767.508 272.855 807.03 309.858 828.198L635.401 1014.43C671.686 1035.19 716.158 1035.19 752.443 1014.43L1077.99 828.198C1114.99 807.03 1137.84 767.508 1137.84 724.687V355.312C1137.84 312.494 1114.99 272.97 1077.99 251.802ZM893.687 788.168V570.093L796.024 587.389V788.168H893.687ZM591.82 466.643V291.136L494.158 343.354V788.168H591.82V593.055L893.694 539.528V466.653L591.82 466.643ZM893.687 435.396V304.195L796.024 356.535V435.396H893.687Z"></path></svg>
+    <div>
+      <h1 style="margin: 0; font-size: 28px; color: #333333; letter-spacing: -0.01em"><b style="font-weight: 800">TH</b> <span style="font-weight: 400">Tournaments</span></h1>
+      <p style="margin: 10px 0 0; font-size: 15px; line-height: 1.5; color: #5F6577">Office games at Tech Holding. Follow live scores, see your matches.</p>
+    </div>
+    <a href="Main.dc.html" style="width: 100%; height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 12px; background: #3D50E1; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none">Sign in with your work account</a>
+    <p style="margin: 0; font-size: 13px; color: #5F6577">techholding.co accounts only</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

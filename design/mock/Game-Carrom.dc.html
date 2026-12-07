@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Carrom · TH Tournaments</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3D50E1}a:hover{color:#2F3FC4}
+</style>
+</helmet>
+<div style="min-height: 1040px; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #1F2233">
+  <dc-import name="TopBar" mode="site" ini="KS" hint-size="100%,72px"></dc-import>
+  <main style="max-width: 1040px; margin: 0 auto; padding: 40px 32px 80px; display: flex; flex-direction: column; gap: 36px">
+
+    <div style="display: flex; flex-direction: column; gap: 18px">
+      <a href="Main.dc.html" style="font-size: 14px; font-weight: 500; color: #5F6577; text-decoration: none">← Dec 2026</a>
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+        <div style="display: flex; align-items: center; gap: 16px">
+          <span style="width: 56px; height: 56px; border-radius: 16px; background: #F6ECFA; color: #7A2A8F; display: flex; align-items: center; justify-content: center">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM7 7h.01M17 7h.01M7 17h.01M17 17h.01"></path></svg>
+          </span>
+          <div>
+            <h1 style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em">Carrom</h1>
+            <div style="font-size: 14px; color: #5F6577; margin-top: 4px">Singles · 5 players · everyone plays everyone, top 2 in the final · 6 of 10 played</div>
+            <nav aria-label="Event" style="display: flex; gap: 8px; margin-top: 12px"><a href="Game-Carrom.dc.html" aria-current="page" style="height: 36px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; background: #1F2233; color: #FFFFFF; font-size: 13.5px; font-weight: 600; text-decoration: none">Singles</a><a href="#" style="height: 36px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; border: 1px solid #E4E6EE; color: #4A5068; font-size: 13.5px; font-weight: 600; text-decoration: none; box-sizing: border-box">Doubles · from Mon 7 Dec</a></nav>
+          </div>
+        </div>
+        <nav aria-label="View" style="display: flex; gap: 4px; padding: 4px; background: #F1F2F5; border-radius: 12px">
+          <a href="Game-Carrom.dc.html" aria-current="page" style="height: 36px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 9px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(31,34,51,0.1); color: #3D50E1; font-weight: 600; font-size: 14px; text-decoration: none">Table</a>
+          <a href="#" style="height: 36px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 9px; color: #4A5068; font-weight: 600; font-size: 14px; text-decoration: none">Rules</a>
+        </nav>
+      </div>
+    </div>
+
+    <section aria-label="Standings">
+      <table style="width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums">
+        <thead>
+          <tr style="font-size: 13px; color: #5F6577; text-align: right">
+            <th scope="col" style="padding: 0 0 12px; text-align: left; font-weight: 600; width: 40px">#</th>
+            <th scope="col" style="padding: 0 0 12px; text-align: left; font-weight: 600">Player</th>
+            <th scope="col" style="padding: 0 0 12px; font-weight: 600; width: 80px">Played</th>
+            <th scope="col" style="padding: 0 0 12px; font-weight: 600; width: 80px">Won</th>
+            <th scope="col" style="padding: 0 0 12px; font-weight: 600; width: 80px">Lost</th>
+            <th scope="col" style="padding: 0 0 12px; font-weight: 600; width: 100px">Games +/−</th>
+            <th scope="col" style="padding: 0 0 12px; font-weight: 600; width: 80px">Points</th>
+          </tr>
+        </thead>
+        <tbody>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+            <tr style="border-top: 1px solid #EEF0F4; text-align: right; font-size: 16px">
+              <td style="padding: 18px 0; text-align: left; font-weight: 700">{{r.pos}}</td>
+              <td style="padding: 18px 0; text-align: left">
+                <span style="font-weight: 600">{{r.name}}</span>
+                <sc-if value="{{r.live}}"><span style="margin-left: 10px; font-size: 12px; font-weight: 700; color: #B42323">Live</span></sc-if>
+              </td>
+              <td style="padding: 18px 0; color: #4A5068">{{r.p}}</td>
+              <td style="padding: 18px 0; color: #4A5068">{{r.w}}</td>
+              <td style="padding: 18px 0; color: #4A5068">{{r.l}}</td>
+              <td style="padding: 18px 0; color: #4A5068">{{r.gd}}</td>
+              <td style="padding: 18px 0; font-weight: 800">{{r.pts}}</td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+      <p style="margin: 12px 0 0; font-size: 13px; color: #5F6577">2 points per win. Ties: games +/−, then head-to-head. Top 2 play the final on Fri 11 Dec.</p>
+    </section>
+
+    <section aria-labelledby="sched" style="display: flex; flex-direction: column">
+      <h2 id="sched" style="margin: 0 0 12px; font-size: 20px; font-weight: 700">Matches</h2>
+      <sc-for list="{{list}}" as="x" hint-placeholder-count="5">
+        <a href="{{x.href}}" style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 120px 110px; align-items: center; gap: 16px; padding: 16px 0; border-top: 1px solid #EEF0F4; text-decoration: none; color: #1F2233">
+          <span style="font-size: 14px; color: #5F6577">{{x.when}}</span>
+          <span style="font-size: 16px"><b style="font-weight: 600">{{x.a}}</b> <span style="color: #5F6577">vs</span> <b style="font-weight: 600">{{x.b}}</b></span>
+          <span style="font-size: 14px; color: #5F6577">{{x.where}}</span>
+          <span style="justify-self: end; font-size: 14px; font-weight: 600; color: {{x.c}}; font-variant-numeric: tabular-nums">{{x.status}}</span>
+        </a>
+      </sc-for>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      rows: [
+        { pos: 1, name: 'Isha', p: 3, w: 3, l: 0, gd: '+5', pts: 6, live: false },
+        { pos: 2, name: 'Vikram', p: 3, w: 2, l: 1, gd: '+2', pts: 4, live: true },
+        { pos: 3, name: 'Kaushik', p: 3, w: 1, l: 2, gd: '−1', pts: 2, live: false },
+        { pos: 4, name: 'Rahul', p: 1, w: 0, l: 1, gd: '−2', pts: 0, live: true },
+        { pos: 5, name: 'Pooja', p: 2, w: 0, l: 2, gd: '−4', pts: 0, live: false }
+      ],
+      list: [
+        { when: 'Started 4:10 pm', a: 'Rahul', b: 'Vikram', where: 'Board 1', status: 'Live · 1–1', c: '#B42323', href: 'Match-Carrom.dc.html' },
+        { when: 'Today, 5:30 pm', a: 'Kaushik', b: 'Pooja', where: 'Board 2', status: 'Upcoming', c: '#4A5068', href: '#' },
+        { when: 'Wed 2 Dec', a: 'Pooja', b: 'Rahul', where: 'Board 1', status: 'Upcoming', c: '#4A5068', href: '#' },
+        { when: 'Thu 3 Dec', a: 'Isha', b: 'Rahul', where: 'Board 1', status: 'Upcoming', c: '#4A5068', href: '#' },
+        { when: 'Today, 12:30 pm', a: 'Vikram', b: 'Pooja', where: 'Board 1', status: 'Done · 2–0', c: '#1E6B30', href: '#' },
+        { when: 'Mon 30 Nov', a: 'Isha', b: 'Kaushik', where: 'Board 2', status: 'Done · 2–0', c: '#1E6B30', href: '#' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

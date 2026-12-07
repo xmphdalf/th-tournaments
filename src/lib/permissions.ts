@@ -1,0 +1,65 @@
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+
+/** Who is looking, and what they may do (requirements §3). Always checked on the server. */
+export type Viewer = {
+  personId: string | null;
+  name: string;
+  email: string;
+  isAdmin: boolean;
+  /** Assigned to at least one match → sees "Score matches". */
+  isScorer: boolean;
+};
+
+export async function getViewer(): Promise<Viewer | null> {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return null;
+  const email = session.user.email.toLowerCase();
+  const person = await db.person.findUnique({
+    where: { email },
+    select: {
+      id: true,
+      name: true,
+      isAdmin: true,
+      isScorer: true,
+      _count: { select: { scoringFor: true } },
+    },
+  });
+  return {
+    personId: person?.id ?? null,
+    name: person?.name ?? session.user.name,
+    email,
+    isAdmin: person?.isAdmin ?? false,
+    isScorer: (person?.isScorer ?? false) || (person?._count.scoringFor ?? 0) > 0,
+  };
+}
+
+export class Forbidden extends Error {
+  constructor(message = "You can't do that.") {
+    super(message);
+    this.name = "Forbidden";
+  }
+}
+
+export function requireAdmin(viewer: Viewer | null): asserts viewer is Viewer {
+  if (!viewer?.isAdmin) throw new Forbidden();
+}
+
+/**
+ * Pure rule: who may score a match.
+ * The assigned scorer or an admin may score it, but never someone playing in it.
+ */
+export function canScoreMatch(
+  viewer: Pick<Viewer, "personId" | "isAdmin"> | null,
+  match: { scorerId: string | null; playerIds: string[] },
+): boolean {
+  if (!viewer?.personId) return false;
+  if (match.playerIds.includes(viewer.personId)) return false;
+  return viewer.isAdmin || match.scorerId === viewer.personId;
+}
+
+/** Phone numbers are admin-only (requirements §3). Use this before sending a person to the client. */
+export function redactPhone<T extends { phone?: string | null }>(row: T, viewer: Viewer | null): T {
+  return viewer?.isAdmin ? row : { ...row, phone: null };
+}

@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/* Design tokens: docs/design.md §2. Never use a hex outside this block. */
+@theme {
+  --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand: #3d50e1;
+  --color-brand-dark: #2f3fc4;
+  --color-brand-tint: #eef0fc;
+
+  --color-ink: #1f2233;
+  --color-text: #333333;
+  --color-muted: #5f6577;
+  --color-muted-2: #4a5068;
+  --color-surface: #f6f7fa;
+  --color-border: #e4e6ee;
+  --color-divider: #eef0f4;
+
+  --color-live: #e03131;
+  --color-live-dark: #b42323;
+  --color-live-bg: #ffecec;
+  --color-done: #1e6b30;
+  --color-done-bg: #e8f6ec;
+  --color-warn: #8a4b00;
+  --color-warn-bg: #fff8ec;
+  --color-warn-dot: #e8890c;
+
+  --color-tt: #c2410c;
+  --color-tt-bg: #fff0e6;
+  --color-pickleball: #1e6b30;
+  --color-pickleball-bg: #e8f6ec;
+  --color-foosball: #0a6170;
+  --color-foosball-bg: #e5f5f8;
+  --color-carrom: #7a2a8f;
+  --color-carrom-bg: #f6ecfa;
+
+  --radius-row: 12px;
+  --radius-card: 16px;
+}
+
+html {
+  color: var(--color-text);
+  background: #ffffff;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--color-brand);
+}
+a:hover {
+  color: var(--color-brand-dark);
+}
+
+/* Scores and tables */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

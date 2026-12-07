@@ -1,0 +1,144 @@
+# TH Tournaments: Design
+
+This file covers **how it looks**. For the rules and permissions behind each screen, see [requirements.md](requirements.md).
+
+**Mocks:** the original canvas is in Claude Design at https://claude.ai/artifact/4mK62ndUmJmV8te2Pra7mf. A copy lives in [`design/mock/`](../design/mock/) and is described in [design/README.md](../design/README.md).
+
+## 1. Principles
+
+- **Minimal.** Each screen has one main action. Use white space, not boxes inside boxes.
+- **#3D50E1 is the only strong colour.** Sport colours appear only as small tags. Status colours appear only on status chips.
+- **The score is the hero.** Live scores are big, tabular and readable from across a table.
+- **Same product on phone and desktop.** Build one responsive component per screen. Phone mocks are `M-*`; scorer phone mocks are `Scorer-*` and scorer web mocks are `W-Scorer-*`.
+- **Plain words.** Write "Everyone plays everyone", not "round robin". Write "Can't continue?", not "Retire".
+
+## 2. Tokens
+
+Put these in `src/app/globals.css` (`@theme`). Never use a hex that isn't a token.
+
+| Token | Value | Use |
+|---|---|---|
+| `--color-brand` | `#3D50E1` | Primary buttons, links, selected state |
+| `--color-brand-dark` | `#2F3FC4` | Hover, link hover |
+| `--color-brand-tint` | `#EEF0FC` | Selected backgrounds, admin chips |
+| `--color-ink` | `#1F2233` | Headings, scores |
+| `--color-text` | `#333333` | Body |
+| `--color-muted` | `#5F6577` | Secondary text |
+| `--color-muted-2` | `#4A5068` | Secondary buttons, chip text |
+| `--color-surface` | `#F6F7FA` | Page sections, notes |
+| `--color-border` | `#E4E6EE` | Card and input borders |
+| `--color-divider` | `#EEF0F4` | Table row lines |
+| `--color-live` / `-dark` / `-bg` | `#E03131` / `#B42323` / `#FFECEC` | Live dot, chip |
+| `--color-done` / `-bg` | `#1E6B30` / `#E8F6EC` | Done chip, winner |
+| `--color-warn` / `-bg` / `-dot` | `#8A4B00` / `#FFF8EC` / `#E8890C` | Walkover, needs-attention |
+| `--color-tt` / `-bg` | `#C2410C` / `#FFF0E6` | Table Tennis tag |
+| `--color-pickleball` / `-bg` | `#1E6B30` / `#E8F6EC` | Pickleball tag |
+| `--color-foosball` / `-bg` | `#0A6170` / `#E5F5F8` | Foosball tag |
+| `--color-carrom` / `-bg` | `#7A2A8F` / `#F6ECFA` | Carrom tag |
+
+**Type:** Inter, using weights 400, 600 and 700. Scores and tables use `font-variant-numeric: tabular-nums`.
+
+| Style | Size / weight |
+|---|---|
+| Page title | 28–32 / 700, letter-spacing −0.02em |
+| Section title | 16–18 / 700 |
+| Body | 15–16 / 400 |
+| Meta | 13–14 / 400, muted |
+| Live score | 64–96 / 700 tabular on the match page; scorer pad 72+ |
+
+**Shape:**
+- Radius: 12px for inputs and rows, 14–16px for cards and buttons, 999px for chips.
+- Buttons are 48–56px high on phone and 44px minimum everywhere.
+
+**Logo:** the TH hexagon "H" in brand blue is at `public/logo.svg`, taken from the mock top bar. The full brand sheet the user supplied is at `design/brand-logo-sheet.svg`.
+
+## 3. Words
+
+Use this copy exactly.
+
+- **Status:** Live · Upcoming · Waiting · Done · Walkover.
+- **Event status:** Running · Not set up · Coming soon · Ended.
+- **Scoring:** Simple / Detailed · "How do you want to score?" · "Can't continue?" · "Finish & publish" · "Undo" ("Undo last goal" for foosball).
+- **No-show:**
+  - "A player didn't turn up" · "Who isn't here?" · "Pick one or both." · "Report to admin"
+  - Admin card: "[Name] didn't turn up" · Decide
+  - Admin options: Reschedule / Walkover to [Name] / Replace [Name]
+  - Before saving: "What changes"
+  - Public status meanwhile: "Waiting for the organiser"
+- **Walkover rule note:** "A walkover counts as a win (2 pts). Games are recorded as won without playing (1–0 or 2–0, depending on the format), and no round points are recorded."
+- **Formats:** Knockout · Groups, then knockout · Everyone plays everyone, top 2 in a final · Groups.
+- **Edits:**
+  - "Result edited by [admin]"
+  - "Save and reset [match]"
+  - "Games already set up keep their fixtures."
+- **Header links:** Manage · Score matches (on phone: Score) · View site.
+- **Dates:** "Thu 3 Dec, 1:00 pm" · "Today, 5:30 pm" · ranges "30 Nov – 18 Dec".
+
+## 4. Screen map
+
+Routes are suggestions and match the folders in `src/app/`. "Tweaks" are mock props that show other states of one file.
+
+### Site (viewer and player)
+
+| Route | Screen | Desktop mock | Phone mock | States |
+|---|---|---|---|---|
+| `/signin` | Sign in with Google (work account) | `Signin` | `M-Signin` | Default, wrong-domain error |
+| `/` | Home: running tournament, its games, live now, past tournaments; players also see next match and their matches | `Main` (role: player / viewer / scorer), `Home-Viewer` | `M-Home` (role), `M-Home-Viewer`, `M-Home-Scorer` | Viewer, player (Kaushik is also admin), scorer not playing (Ritu); no past tournaments |
+| `/games/[gameId]` | Game: knockout bracket with group stage (TT), or table and matches (Carrom) | `Game-TT` (Singles/Doubles switch), `Game-Carrom` | `M-Game-TT`, `M-Game-Carrom` | Group stage, knockout, Waiting rows, walkover row, tie note |
+| `/games/[gameId]` Pickleball / Foosball | Reuse the layouts above: **Foosball** is a knockout, so use the Game-TT layout; **Pickleball** is groups, so use the Game-Carrom table layout | (reuse) | (reuse) | No dedicated mock |
+| `/matches/[matchId]` | Match: score, games, info, who scores it | `Match-Live` (state: live / upcoming / done / walkover), `Match-Upcoming`, `Match-Done`, `Match-Walkover`, `Match-Carrom` | `M-Match-Live` (state), `M-Match-Upcoming`, `M-Match-Done`, `M-Match-Walkover`, `M-Match-Carrom` | All 4 states. Carrom shows rounds. Edited-result note. "Waiting for the organiser" while a no-show is open |
+| `/cricket` | Box cricket: Coming soon | `Cricket-Soon` | `M-Cricket-Soon` | Only state |
+
+### Scorer
+
+| Route | Screen | Phone mock | Web mock | States |
+|---|---|---|---|---|
+| `/scorer` | My matches | `Scorer-Home` | `W-Scorer-Home` | Today, later, done; none assigned |
+| `/scorer/matches/[matchId]` (before start) | Start match | `Scorer-Start` | `W-Scorer-Start` | Serve/break first (hidden for TT Simple and foosball), Simple/Detailed, "A player didn't turn up" |
+| `/scorer/matches/[matchId]` TT | Live pad | `Scorer-TT` (sport: tt; scoring: detailed / simple) | `W-Scorer-TT` | Serve ring, deuce, undo across games, Can't continue confirm, published |
+| … Foosball | Live pad | `Scorer-Foosball` (Scorer-TT with sport=foosball) | `W-Scorer-TT` | Goal taps, "Undo last goal", decider to 8 |
+| … Pickleball | Live pad | `Scorer-Pickleball`, `Scorer-Pickleball-Simple` | (use the TT web layout) | Score call 4-2-1, server 1/2 |
+| … Carrom | Live pad | `Scorer-Carrom` (view: round / simple / gameover), `Scorer-Carrom-Simple`, `Scorer-Carrom-GameOver` | `W-Scorer-Carrom` | Coins, queen, foul steppers, "Save · Kaushik +6 · Pooja −1"; Simple points chip; game over |
+| `/scorer/matches/[matchId]/no-show` | Report a no-show | `Scorer-NoShow` | (same layout, centred) | One or both missing |
+
+### Admin
+
+| Route | Screen | Desktop mock | Phone mock | States |
+|---|---|---|---|---|
+| `/admin` | Tournament: needs attention, then games | `Admin-Games` | `M-Admin-Games` | No-show card, no-scorer card, not-set-up card; New tournament disabled while running |
+| `/admin/tournaments/new` | New tournament: details, games, CSV | `Admin-NewTournament` (mode: new) | `M-Admin-NewTournament` | Matched questions, per-game summary, 4 rows need a look |
+| `/admin/tournaments/[id]/edit` | Edit tournament and re-upload CSV | `Admin-EditTournament` (mode=edit) | `M-Admin-EditTournament` | "3 new people since last time" |
+| `/admin/games/[gameId]/setup` | Set up a game | `Admin-NewGame` | `M-Admin-NewGame` | Pairs, unpaired person, format, venues, default scoring mode |
+| `/admin/games/[gameId]` | Manage a game: matches and scorers | `Admin-Game` | `M-Admin-Game` | Filter tabs, "Assign scorer", group stage hidden |
+| `/admin/matches/[matchId]` | Edit match (sheet over the game) | `Admin-EditMatch` | `M-Admin-EditMatch` | Players greyed as scorer, result change with reset list, walkover |
+| `/admin/matches/[matchId]/no-show` | No-show decision (sheet) | `Admin-NoShow` | `M-Admin-NoShow` | Reschedule / Walkover / Replace (lucky loser suggested, scorer excluded), What changes |
+| `/admin/people` | People | `Admin-People` | `M-Admin-People` | 41 people, work email, phone (admin only), events, "Add a scorer" |
+
+### Shared parts
+
+| Component | Mock | Props |
+|---|---|---|
+| `TopBar` (desktop) | `TopBar` | `mode` site / admin / scorer, `active`, `ini` (avatar initials), `manage`, `score` |
+| `MHeader` (phone) | `MHeader` | `mode`, `active`, `back`, `backHref`, `ini`, `manage`, `score` |
+
+Other shared pieces, which appear inside screens and have no mock file of their own: status chip, sport tag, match row, bracket column, standings table, score pad button, bottom sheet, segmented switch (Simple/Detailed, Singles/Doubles).
+
+### Parked: cricket (don't build)
+
+`Cricket-Game`, `Cricket-Match`, `Scorer-Cricket`, `W-Scorer-Cricket`, `Admin-Teams`, `Auction-Room`, `Captain-Bid`, and their `M-*` versions.
+
+## 5. Empty and edge states
+
+- **No running tournament:** "No tournament running right now", with past tournaments below. Admins also get "New tournament".
+- **No past tournaments:** hide the section.
+- **Viewer with no matches:** no "Your matches" section. Don't show an empty box.
+- **Scorer with nothing assigned:** "No matches to score right now."
+- **Waiting match:** show the sources ("Winner of QF 2") in place of names. It isn't clickable for scoring.
+- **Game not set up:** viewers see "Starts [date]". Admins see "Set up".
+- **Long names:** truncate with an ellipsis in rows. Show the full name on the match page.
+
+## 6. Known mock shortcuts
+
+- Some rows in the mocks link to `#`, for example Carrom upcoming and done rows and the Pickleball and Foosball tiles. In the app every match row opens its match page.
+- `Scorer-Start` links its no-show entry to a sample for a different match (Arjun vs Rohan). In the app it opens the no-show for the match being started.
+- The mocks use fixed sample people and dates, with "today" = Tue 1 Dec 2026. `prisma/seed.ts` recreates the same data so screens can be compared one to one.

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scorer · Cricket · web</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3D50E1}a:hover{color:#2F3FC4}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #1F2233">
+  <dc-import name="TopBar" mode="scorer" ini="RK" hint-size="100%,72px"></dc-import>
+  <main style="max-width: 1040px; margin: 0 auto; padding: 32px 32px 64px; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px">
+      <a href="W-Scorer-Home.dc.html" style="font-size: 14px; font-weight: 500; color: #5F6577; text-decoration: none">← My matches</a>
+      <span style="flex: 1"></span>
+      <span style="font-size: 14px; color: #5F6577">Team Mihir vs Team Priya · Ground A</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; background: #FFECEC; color: #B42323; font-size: 12.5px; font-weight: 700"><span style="width: 7px; height: 7px; border-radius: 50%; background: #E03131"></span>Live</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start">
+      <section aria-label="Score" style="border-radius: 24px; background: #F6F7FA; padding: 28px; display: flex; flex-direction: column; gap: 20px; font-variant-numeric: tabular-nums">
+        <div>
+          <div style="font-size: 15px; font-weight: 600; color: #5F6577">Team Mihir batting</div>
+          <div style="font-size: 64px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">41/3 <span style="font-size: 20px; font-weight: 500; color: #5F6577; letter-spacing: 0">3.4 of 5 ov</span></div>
+          <div style="font-size: 18px; font-weight: 700; color: #2F3FC4; margin-top: 4px">Need 14 off 8 · target 55</div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 18px; border-top: 1px solid #E4E6EE; font-size: 15px">
+          <div style="display: flex; justify-content: space-between"><span><b>Rohan *</b> <span style="color: #5F6577">on strike</span></span><span>18 (9)</span></div>
+          <div style="display: flex; justify-content: space-between"><span><b style="font-weight: 600">Neha</b></span><span>9 (6)</span></div>
+          <div style="display: flex; justify-content: space-between"><span><b style="font-weight: 600">Isha</b> <span style="color: #5F6577">bowling</span></span><span>1.4 · 16 · 1 wkt</span></div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-size: 13px; color: #5F6577; margin-right: 4px">This over</span>
+          <span style="width: 34px; height: 34px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700">1</span>
+          <span style="width: 34px; height: 34px; border-radius: 50%; background: #3D50E1; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700">4</span>
+          <span style="width: 34px; height: 34px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700">2</span>
+          <span style="width: 34px; height: 34px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700">1</span>
+          <span style="width: 34px; height: 34px; border-radius: 50%; border: 1.5px dashed #C9CDDA; box-sizing: border-box"></span>
+          <span style="width: 34px; height: 34px; border-radius: 50%; border: 1.5px dashed #C9CDDA; box-sizing: border-box"></span>
+        </div>
+        <button type="button" style="align-self: flex-start; height: 40px; padding: 0; border: 0; background: transparent; color: #3D50E1; font: 600 14px Inter, sans-serif">Swap batters · change bowler</button>
+      </section>
+
+      <section aria-label="Record this ball" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 88px; gap: 10px">
+        <button type="button" style="border: 0; border-radius: 18px; background: #F1F2F5; font: 800 32px Inter, sans-serif; color: #1F2233">0</button>
+        <button type="button" style="border: 0; border-radius: 18px; background: #F1F2F5; font: 800 32px Inter, sans-serif; color: #1F2233">1</button>
+        <button type="button" style="border: 0; border-radius: 18px; background: #F1F2F5; font: 800 32px Inter, sans-serif; color: #1F2233">2</button>
+        <button type="button" style="border: 0; border-radius: 18px; background: #F1F2F5; font: 800 32px Inter, sans-serif; color: #1F2233">3</button>
+        <button type="button" style="border: 0; border-radius: 18px; background: #3D50E1; font: 800 32px Inter, sans-serif; color: #FFFFFF">4</button>
+        <button type="button" style="border: 0; border-radius: 18px; background: #3D50E1; font: 800 32px Inter, sans-serif; color: #FFFFFF">6</button>
+        <button type="button" style="border: 1px solid #D5D8E3; border-radius: 18px; background: #FFFFFF; font: 600 16px Inter, sans-serif; color: #1F2233">Wide</button>
+        <button type="button" style="border: 1px solid #D5D8E3; border-radius: 18px; background: #FFFFFF; font: 600 16px Inter, sans-serif; color: #1F2233">No ball</button>
+        <button type="button" style="border: 1px solid #D5D8E3; border-radius: 18px; background: #FFFFFF; font: 600 16px Inter, sans-serif; color: #1F2233">Bye</button>
+        <button type="button" style="border: 1px solid #D5D8E3; border-radius: 18px; background: #FFFFFF; font: 600 16px Inter, sans-serif; color: #1F2233">Leg bye</button>
+        <button type="button" style="border: 0; border-radius: 18px; background: #C92A2A; font: 700 17px Inter, sans-serif; color: #FFFFFF">Wicket</button>
+        <button type="button" style="border: 1px solid #D5D8E3; border-radius: 18px; background: #FFFFFF; font: 600 16px Inter, sans-serif; color: #1F2233">Undo</button>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

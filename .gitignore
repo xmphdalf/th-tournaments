@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+coverage/
+.env
+.env.local
+*.log
+.DS_Store
+.claude/settings.local.json
+src/generated/
+next-env.d.ts
+*.tsbuildinfo

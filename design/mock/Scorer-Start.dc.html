@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scorer · start match</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; overflow: hidden; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #1F2233; display: flex; flex-direction: column">
+  <header style="height: 60px; padding: 0 8px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid #EEF0F4; flex: none">
+    <a href="Scorer-Home.dc.html" aria-label="Back to my matches" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1F2233">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+    </a>
+    <span style="flex: 1; font-size: 15px; font-weight: 600">Start match</span>
+  </header>
+  <main style="flex: 1; padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 20px">
+    <div>
+      <div style="font-size: 13px; color: #5F6577">Carrom singles · Board 2 · Today, 5:30 pm</div>
+      <h1 style="margin: 8px 0 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em">Kaushik vs Pooja</h1>
+      <div style="font-size: 14px; color: #5F6577; margin-top: 6px">Best of 3 · games to 25 · fouls cost 1 point</div>
+    </div>
+    <section aria-labelledby="first" style="display: flex; flex-direction: column; gap: 10px">
+      <h2 id="first" style="margin: 0; font-size: 16px; font-weight: 700">Who breaks first?</h2>
+      <div role="radiogroup" aria-labelledby="first" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <button type="button" role="radio" aria-checked="true" style="height: 56px; border-radius: 14px; border: 2px solid #3D50E1; background: #F7F8FF; color: #1F2233; font: 700 16px Inter, sans-serif">Kaushik</button>
+        <button type="button" role="radio" aria-checked="false" style="height: 56px; border-radius: 14px; border: 1px solid #D5D8E3; background: #FFFFFF; color: #1F2233; font: 600 16px Inter, sans-serif">Pooja</button>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #5F6577">Swaps automatically each game.</p>
+    </section>
+    <section aria-labelledby="mode" style="display: flex; flex-direction: column; gap: 10px">
+      <h2 id="mode" style="margin: 0; font-size: 16px; font-weight: 700">How do you want to score?</h2>
+      <div role="radiogroup" aria-labelledby="mode" style="display: flex; flex-direction: column; gap: 8px">
+        <button type="button" role="radio" aria-checked="true" style="text-align: left; padding: 14px 16px; border-radius: 14px; border: 2px solid #3D50E1; background: #F7F8FF; font-family: Inter, sans-serif; color: #1F2233"><b style="display: block; font-size: 15px">Simple</b><span style="display: block; font-size: 13px; color: #5F6577; margin-top: 2px">Who won the round and the points. No fouls.</span></button>
+        <button type="button" role="radio" aria-checked="false" style="text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px solid #D5D8E3; background: #FFFFFF; font-family: Inter, sans-serif; color: #1F2233"><b style="display: block; font-size: 15px">Detailed</b><span style="display: block; font-size: 13px; color: #5F6577; margin-top: 2px">Coins left, queen and fouls counted for you</span></button>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #5F6577">You can switch any time during the match.</p>
+    </section>
+    <span style="flex: 1"></span>
+    <a href="Scorer-Carrom-Simple.dc.html" style="height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: #3D50E1; color: #FFFFFF; font-size: 16px; font-weight: 700; text-decoration: none">Start match · goes live for everyone</a>
+    <a href="Scorer-NoShow.dc.html" style="height: 48px; display: flex; align-items: center; justify-content: center; color: #4A5068; font-size: 14px; font-weight: 600; text-decoration: none">A player didn't turn up</a>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

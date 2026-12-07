@@ -1,0 +1,279 @@
+# TH Tournaments: Requirements
+
+This file is the source of truth for **what** to build. [design.md](design.md) and [`design/mock/`](../design/mock/) cover **how it looks**.
+If the mock and this file disagree, this file wins. Note the difference in your PR.
+
+Status: design approved (reviewer green, 7 Dec 2026). Version 1.0.
+
+---
+
+## 1. What it is
+
+TH Tournaments is an internal web app for Tech Holding's office sports tournaments.
+
+People use it to:
+- see what's running, follow live scores and check results;
+- know when they play next.
+
+The organisers use it to:
+- import registrations from the Google Form;
+- generate fixtures;
+- assign scorers;
+- handle no-shows and fix results.
+
+It is **minimal on purpose**. Each screen has one main action and there are no extra settings. If a flow seems to need something that isn't here, stop and ask, then record the answer in §13.
+
+It works on desktop and phone. Scorers mostly use phones and sometimes a laptop.
+
+## 2. Hierarchy
+
+```
+Tournament  (e.g. "TH Office Games · Dec 2026", 30 Nov – 18 Dec 2026)
+ ├─ Registrations   ← one Google Form CSV per tournament (re-uploadable)
+ └─ Games (events)  ← e.g. "Table Tennis singles", "Carrom doubles"
+     └─ Matches     ← e.g. "QF 2 · Kaushik vs Mihir · Thu 3 Dec 1:00 pm · Table 1"
+```
+
+- Only **one tournament runs at a time**. Admins can create the next one once the current one has ended. Until then the button shows "New tournament · after 18 Dec" and is disabled.
+- Past tournaments stay viewable, read-only.
+- A *game* (event) is one sport with one entry type, such as TT singles. One sport can have several events.
+
+## 3. Roles and permissions
+
+Everyone signs in with Google. Only `@techholding.co` accounts are allowed (`ALLOWED_EMAIL_DOMAIN`). A person's role comes from their data, not from a role picker.
+
+| Role | Who | Can see | Can do |
+|---|---|---|---|
+| **Viewer** | Any signed-in employee | Running tournament, games, brackets/tables, live scores, results, past tournaments | Nothing else |
+| **Player** | Registered in the running tournament (matched by work email) | Everything a Viewer sees, plus "Your matches" / next-match card on Home | **Never enters scores** |
+| **Scorer** | Assigned by an admin to one or more matches | Viewer view, plus "Score matches" (their assigned matches) | Start a match, score it live, undo, switch Simple/Detailed, report a no-show, report "Can't continue", finish & publish |
+| **Admin** | `Person.isAdmin` | Everything, plus "Manage" | Create/edit tournament, import CSV, set up games and generate fixtures, edit pairs, edit matches (time, place, scorer, result, walkover), assign scorers, decide no-shows, add scorers, manage people |
+
+Rules:
+- Roles combine. Kaushik is Admin + Player. Neha is Scorer + Player. Ritu is Scorer only.
+- **Header links come from the role.** Admins see "Manage". People assigned to at least one match see "Score matches" ("Score" on phone). Everyone sees "View site".
+- **Players in a match can never score it.** The edit sheet greys them out as "playing".
+- Only the assigned scorer, or an admin, can score a match.
+- **Enforce every permission on the server**, in each route handler and server action. Hiding a button is not security.
+- **Phone numbers appear only on admin screens.** Never log them or send them to non-admin clients.
+
+## 4. Games in scope
+
+| Event | Entry | Status |
+|---|---|---|
+| Table Tennis singles | 1 player | In scope |
+| Table Tennis doubles | pair | In scope |
+| Carrom singles | 1 player | In scope |
+| Carrom doubles | pair | In scope |
+| Foosball singles | 1 player (1v1) | In scope |
+| Pickleball doubles | pair | In scope. It's not on the Google Form yet, so organisers add it. |
+| Box cricket | team | **Coming soon.** Only the "Coming soon" page and the disabled tick box exist. Don't build teams, auction or ball-by-ball scoring. The parked designs are in `design/mock/` (canvas page "Cricket · parked for later"). |
+
+## 5. Registrations (Google Form CSV)
+
+Registrations are imported **at tournament level**, on the *New tournament* page (step 3), and again on *Edit tournament & registrations*. They are not imported per game or on People.
+
+**Where the file comes from:** Google Forms › Responses › Download responses (.csv). Each row is one form submission.
+
+**Columns matched** (by header text, case-insensitive and trimmed; show the match to the admin):
+
+| Form question | Field |
+|---|---|
+| Timestamp | submission time (used for "latest wins") |
+| Full Name (Name Surname) | name |
+| Work email | email, used to sign in. Lower-cased. |
+| Phone Number | phone (admin-only) |
+| Gender | gender |
+| Games (checkbox: multi-select, comma-separated) | which events they joined. Each option is mapped to an event. |
+| Table Tennis doubles partner | partner text |
+| Carrom doubles partner | partner text |
+| Pickleball partner | partner text |
+| Own a box cricket team without playing? | saved for cricket later; not used now |
+
+**Import rules**
+1. **Idempotent.** Re-uploading the same or a newer file never duplicates people. The key is the lower-cased work email, and the **latest submission per email wins**. Sample: 43 responses → 41 people after removing 2 repeat submissions.
+2. Everyone imported becomes a **Player** in the events they ticked.
+3. **Pairing for doubles.** Pair two people when each names the other (match by name or email, ignoring case and spaces). Flag these as "need a look" and don't block the import:
+   - one-sided or conflicting partner choices (e.g. "Rohan named Kabir, Kabir named Dev"; action: *Choose pair*);
+   - no partner named (*Pick partner*; such a person can still be paired with someone else who needs a partner);
+   - a partner who isn't on the form (*Pick partner*).
+4. **A non-work email** (not on the allowed domain) is flagged "isn't a work email, so they can't sign in" (*Edit email*). The person is still imported.
+5. Show a per-game summary before saving: signed up, ready, and how many need a look.
+6. The admin can fix flagged rows now or later in People. The tournament can be created with open issues.
+7. **Re-upload on Edit:** add new people and update changed rows. **Games already set up keep their fixtures.** New people in an event that's already set up appear in that event's setup as unplaced, and the admin decides.
+8. Validate each row with zod. Never fail the whole file because of one bad row; list the bad rows instead.
+
+## 6. Game set-up and fixtures
+
+For each event the admin opens **Set up** (*Admin-NewGame*):
+1. **Entries.** Check the entries: players, or pairs from the import. Fix pairs here.
+2. **Format.** Choose one:
+   - **Knockout.** Byes go to the top of the draw when the number isn't a power of 2.
+   - **Groups, then knockout.** The top N per group go through.
+   - **Everyone plays everyone** (round robin), optionally with a **top 2 final**.
+   - **Groups** only.
+
+   Show the consequence, e.g. "5 pairs · 10 league matches + 1 final · each pair plays 4 · about 4½ hours of board time".
+3. **When and where.** Set start and end dates and the number of tables or boards (venues).
+4. **Rules.** Use the sport defaults from §7 (editable). Also set the **default scoring mode**, Simple or Detailed; scorers can switch.
+5. **Generate N fixtures.** This creates the matches:
+   - Later knockout rounds start as **Waiting**, with sources like "Winner of QF 2".
+   - Times and venues are spread across the date range so that nobody plays two matches at once.
+
+**Standings** (groups and round robin):
+- A win is 2 points and a loss is 0.
+- Ties are broken by:
+  1. head-to-head;
+  2. games won − games lost;
+  3. point difference.
+
+  Walkover matches don't count toward point difference (§9).
+- Show a tie note when a tie-break decided a place.
+
+## 7. Scoring rules (per sport)
+
+These are pure functions in `src/lib/scoring/`, with tests. The defaults are below; admins can edit them per event.
+
+**Table tennis**
+- Games go to 11 and must be won by 2.
+- Group matches are 1 game. Knockout matches are best of 3. The final can be best of 5.
+- **Serve:** it changes every 2 points, and every point from 10–10. The first server alternates each game. The scorer picks the first server at Start.
+- Doubles: a side serves as a unit. The design doesn't track individual servers.
+
+**Pickleball (doubles)**
+- **Side-out scoring.** Only the serving side scores.
+- Games go to 11, win by 2.
+- The game starts at **0-0-2**: the first serving side has only one server.
+- Server 1 then server 2; side out after both have faulted.
+- Score call: "serving score – receiving score – server number", e.g. **4-2-1**.
+
+**Foosball (singles)**
+- Games go to **5**. Best of 3.
+- **Decider:** must be won by 2, capped at **8**, so 8–7 wins.
+
+**Carrom**
+- Games go to **25**, best of 3. **There is no round limit.**
+- **Round points** = the opponent's coins left on the board, **+3 for the queen** if the round winner covered it, but only while the winner's game score is **below 22**.
+- **Foul = −1** to the player who fouled. The score can't go below 0.
+- Doubles score per pair.
+
+**Walkover:** see §9.
+
+## 8. Live scoring: Simple and Detailed
+
+Every sport has a **Simple / Detailed** switch.
+- The admin sets the default per event.
+- The scorer can switch at Start or at any time during the match.
+- **Both modes store the same result for the same play.** Detailed only adds inputs and feedback.
+- Switching never loses data.
+
+| Sport | Simple | Detailed |
+|---|---|---|
+| Table tennis | Tap the side that won the point. No serve tracking. | Serve ring, deuce hint, first-server choice |
+| Pickleball | Tap the side that won the rally. Side-outs and the server are handled silently. | Score call (4-2-1), server 1/2 shown |
+| Foosball | Goal taps only (same in both modes) | Same as Simple |
+| Carrom | Round winner + points chip (1–12). **Fouls aren't counted in Simple. Switch to Detailed if one happens.** | Coins left, queen covered (and by whom), foul steppers per player |
+
+**Scorer flow**
+1. **My matches.** The scorer sees their assigned matches: today's first, then upcoming. Done matches are shown for reference.
+2. **Start.**
+   - Confirm the players and the venue.
+   - Pick who serves or breaks first. Skip this for TT Simple and for foosball.
+   - Choose Simple or Detailed.
+   - Or report "A player didn't turn up" (§9).
+3. **Live.**
+   - Big tap targets: at least 44px, and the scoring buttons are larger.
+   - The score is published to the site **live**.
+   - **Undo** works step by step, **including across game boundaries**. For foosball it reads "Undo last goal".
+4. **Game end.** The next game starts automatically.
+5. **Can't continue?** Use this when a player is injured or has to leave. It needs a confirm step. The admin then records it as a walkover or edits the result.
+6. **Finish & publish.** The match becomes Done and the winner advances. After that, **only an admin can change the result**.
+
+**Storage:** each match has an append-only list of **MatchEvents**:
+- START, POINT, ROUND, FOUL, MODE_CHANGE, GAME_END
+- UNDO, which references the event it undoes
+- RETIRE, WALKOVER, PUBLISH, EDIT
+
+The current score is always derived from the events. Undo appends an event; nothing is ever deleted.
+
+**Live updates:** viewers see the score change without reloading. Polling every few seconds or server-sent events are both fine. A score must reach the site within about 5 seconds.
+
+## 9. No-shows, walkovers and replacements
+
+**1. Report.**
+- The scorer waits **10 minutes** after the start time, then taps *A player didn't turn up*.
+- They choose who isn't there: **one or both** players.
+- They tap *Report to admin*. The admin sees a "Needs attention" card on the tournament page.
+
+**2. Until decided.** The public site shows the match as **Upcoming · "Waiting for the organiser"**.
+
+**3. The admin decides** (*Admin-NoShow*). The options are:
+
+- **Reschedule.** A new time, and optionally a new venue. Nothing else changes.
+- **Walkover.** The player or pair who showed up wins.
+  - Knockout: the winner advances.
+  - In standings, a walkover counts as **a win (2 pts)**. Games are recorded as won without playing (**1–0 or 2–0, depending on the format**). **No round points are recorded**, so it doesn't affect point difference.
+  - The match page shows "Walkover" and "[Name] withdrew · no games played".
+- **Replace.** Someone else takes the no-show's place.
+  - **Knockout:** suggest the **lucky loser**, the player the no-show beat in the previous round (e.g. Vikram lost to Rohan in QF 3). Or pick anyone **not already in that event**, **except the match's own scorer**. The replacement takes the bracket slot. Same time and venue if they're free; otherwise the admin picks a new time.
+  - **Groups and round robin:** results the no-show already played **stay**. The replacement takes over their row and plays **only the remaining matches**.
+  - **Doubles:** replace just the missing partner. The pair keeps its slot.
+  - The no-show is out of **this event only**. Their other events aren't affected.
+- **Both players missing:** offer Reschedule. A double walkover (both lose; in a knockout the next match gets a bye) is the proposed rule, but there is no mock for it yet. See §13.
+
+**4. Withdrawing from a whole event** (groups and round robin):
+- If they played **fewer than half** their matches, all their results are **removed** from the standings.
+- Otherwise, played results stay and the rest become walkovers to their opponents.
+
+**5. Preview.** Before saving, show **"What changes"**: the new pairing, the time, who scores it, and anything that resets.
+
+## 10. Editing a match (admin)
+
+*Admin-EditMatch* changes the time, the venue, the scorer or the result, or records a walkover.
+- The players can't be changed here. That's what Replace in §9 is for.
+- **A new result that changes who goes through resets the dependent later matches.** Show the list before saving, e.g. "SF 1 resets to Rohan vs winner of QF 2. It hasn't been played, so nothing else is lost." The save button names it: "Save and reset SF 1".
+- If a reset match was already played, say so clearly, because its result will be lost.
+- The public match page shows "Result edited by [admin]". The edit is stored as an EDIT event.
+
+## 11. Status words
+
+Use these everywhere, and only these:
+
+| Status | Meaning |
+|---|---|
+| **Live** | Being scored now (red) |
+| **Upcoming** | Scheduled and both sides are known |
+| **Waiting** | One side isn't known yet ("Winner of QF 2") |
+| **Done** | Published result (green) |
+| **Walkover** | Decided without play (amber) |
+
+Events and tournaments use **Running**, **Not set up**, **Coming soon** and **Ended**.
+
+## 12. Non-functional
+
+- **Stack:** Next.js (App Router) and React; TypeScript; Tailwind v4; Prisma with Postgres; Better Auth with Google; zod; Vitest. See `package.json`.
+- **Time zone:** store UTC and display in **Asia/Kolkata**. The format follows the mock: "Thu 3 Dec, 1:00 pm" and "Today, 5:30 pm".
+- **Accessibility:**
+  - Touch targets ≥ 44px and text contrast ≥ 4.5:1.
+  - Real buttons and labels, with `aria-label` on icon buttons.
+  - Never use colour alone to show state.
+- **Performance:** the home page and a game page load in under 2 s on office Wi-Fi on a phone. Live scores update within about 5 s.
+- **Privacy:** phone numbers are admin-only (§3). No analytics on personal data.
+- **Scale:** about 50–200 people per tournament and one tournament at a time. Keep it simple: no queues, no microservices.
+
+## 13. Open questions and decisions
+
+**Decisions**
+- Foosball is **singles only** (1v1).
+- Pickleball doubles **stays**. The form will get it.
+- The form adds a **Work email** question and **one partner question per doubles game**.
+- The CSV import is **tournament level**.
+- Players never enter scores.
+- Carrom has **no 8-round limit**. Games go to 25.
+- Cricket is parked as "Coming soon".
+
+**Open (ask before building)**
+- Both players missing: confirm the double-walkover rule (§9) and how the admin screen shows it. The current mock covers only one missing player.
+- Exact tie-break order for each event (§6 is the default). Confirm with the organisers.
+- Do players get any notification (email or Slack) for their next match? **Not in v1** unless asked.
+- Should past tournaments keep player phone numbers after they end? The suggested default is to clear them 30 days after the end.

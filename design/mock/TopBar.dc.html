@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Top bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<header style="border-bottom: 1px solid #EEF0F4; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #1F2233">
+  <div style="max-width: {{maxW}}; margin: 0 auto; padding: 0 32px; min-height: 72px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px">
+    <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #333333">
+      <svg width="28" height="31" viewBox="250 50 888 980" aria-hidden="true"><path fill="#3D50E1" fill-rule="evenodd" clip-rule="evenodd" d="M1077.99 251.802L752.443 65.5684C716.158 44.8105 671.686 44.8105 635.401 65.5684L309.858 251.802C272.855 272.97 250 312.494 250 355.312V724.687C250 767.508 272.855 807.03 309.858 828.198L635.401 1014.43C671.686 1035.19 716.158 1035.19 752.443 1014.43L1077.99 828.198C1114.99 807.03 1137.84 767.508 1137.84 724.687V355.312C1137.84 312.494 1114.99 272.97 1077.99 251.802ZM893.687 788.168V570.093L796.024 587.389V788.168H893.687ZM591.82 466.643V291.136L494.158 343.354V788.168H591.82V593.055L893.694 539.528V466.653L591.82 466.643ZM893.687 435.396V304.195L796.024 356.535V435.396H893.687Z"></path></svg>
+      <span style="font-size: 17px"><b style="font-weight: 800">TH</b> <span style="font-weight: 400">Tournaments</span></span>
+    </a>
+    <sc-if value="{{isAdmin}}" hint-placeholder-val="{{false}}">
+      <span style="height: 24px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 999px; background: #1F2233; color: #FFFFFF; font-size: 12px; font-weight: 700">Admin</span>
+      <nav aria-label="Admin" style="display: flex; flex-wrap: wrap; gap: 2px">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+          <a href="{{t.href}}" style="padding: 8px 12px; border-radius: 8px; font-size: 14.5px; text-decoration: none; font-weight: {{t.w}}; color: {{t.c}}; background: {{t.bg}}">{{t.label}}</a>
+        </sc-for>
+      </nav>
+    </sc-if>
+    <sc-if value="{{isScorer}}" hint-placeholder-val="{{false}}">
+      <span style="height: 24px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 999px; background: #EEF0FC; color: #2F3FC4; font-size: 12px; font-weight: 700">Scorer</span>
+    </sc-if>
+    <span style="flex: 1"></span>
+    <sc-if value="{{showSite}}" hint-placeholder-val="{{false}}">
+      <a href="Main.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 4px; font-size: 14px; font-weight: 600; color: #3D50E1; text-decoration: none">View site</a>
+    </sc-if>
+    <sc-if value="{{showScore}}" hint-placeholder-val="{{false}}">
+      <a href="W-Scorer-Home.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 4px; font-size: 14px; font-weight: 600; color: #3D50E1; text-decoration: none">Score matches</a>
+    </sc-if>
+    <sc-if value="{{showManage}}" hint-placeholder-val="{{false}}">
+      <a href="Admin-Games.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 4px; font-size: 14px; font-weight: 600; color: #3D50E1; text-decoration: none">Manage</a>
+    </sc-if>
+    <button type="button" aria-label="Account" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: #1F2233; color: #FFFFFF; font: 700 13px Inter, sans-serif; flex: none">{{ini}}</button>
+  </div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["site","admin","scorer"],"default":"site"},"active":{"editor":"enum","options":["tournament","people","teams","auction"],"default":"tournament"},"ini":{"editor":"text","default":"KS"},"manage":{"editor":"boolean","default":false},"score":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":72}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const mode = this.props.mode ?? 'site';
+    const a = this.props.active ?? 'tournament';
+    const T = [['tournament', 'Tournament', 'Admin-Games.dc.html'], ['people', 'People', 'Admin-People.dc.html']];
+    return {
+      isAdmin: mode === 'admin',
+      isScorer: mode === 'scorer',
+      showManage: mode === 'site' && (this.props.manage ?? false),
+      showScore: mode === 'site' && (this.props.score ?? false),
+      showSite: mode !== 'site',
+      maxW: mode === 'admin' ? '1280px' : '1040px',
+      ini: this.props.ini ?? 'KS',
+      tabs: T.map(([id, label, href]) => ({ label, href, w: id === a ? 600 : 500, c: id === a ? '#3D50E1' : '#4A5068', bg: id === a ? '#EEF0FC' : 'transparent' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

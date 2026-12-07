@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mihir vs Priya · phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1060px; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #1F2233">
+  <dc-import name="MHeader" mode="site" back="Cricket" back-href="M-Cricket-Game.dc.html" hint-size="390px,56px"></dc-import>
+  <main style="padding: 20px 20px 32px; display: flex; flex-direction: column; gap: 22px; font-variant-numeric: tabular-nums">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span style="flex: 1; font-size: 13.5px; color: #5F6577">League · Ground A</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; background: #FFECEC; color: #B42323; font-size: 12px; font-weight: 700"><span style="width: 6px; height: 6px; border-radius: 50%; background: #E03131"></span>Live</span>
+    </div>
+
+    <section aria-label="Score" style="border-radius: 24px; background: #F6F7FA; padding: 22px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; justify-content: space-between; font-size: 14px; color: #5F6577"><span style="font-weight: 600">Team Priya</span><span>64/5 (6 ov)</span></div>
+      <div>
+        <div style="font-size: 14px; font-weight: 600">Team Mihir · batting</div>
+        <div style="font-size: 48px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em">41/3 <span style="font-size: 16px; font-weight: 500; color: #5F6577; letter-spacing: 0">(3.4 ov)</span></div>
+      </div>
+      <div style="padding-top: 12px; border-top: 1px solid #E4E6EE">
+        <div style="font-size: 17px; font-weight: 700; color: #2F3FC4">Need 14 off 8 balls</div>
+        <div style="font-size: 13px; color: #5F6577; margin-top: 4px">Reduced to 5 overs · revised target 55</div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px">
+        <span style="font-size: 12.5px; color: #5F6577; margin-right: 4px">This over</span>
+        <span style="width: 30px; height: 30px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">1</span>
+        <span style="width: 30px; height: 30px; border-radius: 50%; background: #3D50E1; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">4</span>
+        <span style="width: 30px; height: 30px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">2</span>
+        <span style="width: 30px; height: 30px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">1</span>
+        <span style="width: 30px; height: 30px; border-radius: 50%; border: 1.5px dashed #C9CDDA; box-sizing: border-box"></span>
+        <span style="width: 30px; height: 30px; border-radius: 50%; border: 1.5px dashed #C9CDDA; box-sizing: border-box"></span>
+      </div>
+    </section>
+
+    <section aria-labelledby="bat">
+      <h2 id="bat" style="margin: 0 0 4px; font-size: 17px; font-weight: 700">Batting · Team Mihir</h2>
+      <table style="width: 100%; border-collapse: collapse; font-size: 15px">
+        <thead><tr style="font-size: 12px; color: #5F6577; text-align: right"><th scope="col" style="text-align: left; padding: 8px 0; font-weight: 600">Batter</th><th scope="col" style="padding: 8px 0; font-weight: 600; width: 36px">R</th><th scope="col" style="padding: 8px 0; font-weight: 600; width: 36px">B</th><th scope="col" style="padding: 8px 0; font-weight: 600; width: 56px">SR</th></tr></thead>
+        <tbody>
+          <sc-for list="{{bat}}" as="b" hint-placeholder-count="5">
+            <tr style="border-top: 1px solid #EEF0F4; text-align: right">
+              <td style="text-align: left; padding: 10px 0"><span style="font-weight: {{b.w}}">{{b.name}}</span><span style="display: block; font-size: 12px; color: #5F6577">{{b.how}}</span></td>
+              <td style="padding: 10px 0; font-weight: 700">{{b.r}}</td><td style="padding: 10px 0; color: #4A5068">{{b.b}}</td><td style="padding: 10px 0; color: #4A5068">{{b.sr}}</td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+      <div style="padding-top: 10px; border-top: 1px solid #EEF0F4; font-size: 13px; color: #5F6577">Extras 3 (wides)</div>
+    </section>
+
+    <section aria-labelledby="bowl">
+      <h2 id="bowl" style="margin: 0 0 4px; font-size: 17px; font-weight: 700">Bowling · Team Priya</h2>
+      <table style="width: 100%; border-collapse: collapse; font-size: 15px">
+        <thead><tr style="font-size: 12px; color: #5F6577; text-align: right"><th scope="col" style="text-align: left; padding: 8px 0; font-weight: 600">Bowler</th><th scope="col" style="padding: 8px 0; font-weight: 600; width: 40px">O</th><th scope="col" style="padding: 8px 0; font-weight: 600; width: 36px">R</th><th scope="col" style="padding: 8px 0; font-weight: 600; width: 36px">W</th></tr></thead>
+        <tbody>
+          <sc-for list="{{bowl}}" as="b" hint-placeholder-count="3">
+            <tr style="border-top: 1px solid #EEF0F4; text-align: right">
+              <td style="text-align: left; padding: 12px 0; font-weight: {{b.w}}">{{b.name}}</td>
+              <td style="padding: 12px 0; color: #4A5068">{{b.o}}</td><td style="padding: 12px 0; color: #4A5068">{{b.r}}</td><td style="padding: 12px 0; font-weight: 700">{{b.wk}}</td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </section>
+    <p style="margin: 0; font-size: 13px; color: #5F6577">Scored live by Ritu</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      bat: [
+        { name: 'Rohan *', how: 'not out · on strike', r: 18, b: 9, sr: '200.0', w: 700 },
+        { name: 'Neha', how: 'not out', r: 9, b: 6, sr: '150.0', w: 700 },
+        { name: 'Arjun', how: 'b Isha', r: 6, b: 3, sr: '200.0', w: 500 },
+        { name: 'Kavya', how: 'c Sana b Divya', r: 5, b: 3, sr: '166.7', w: 500 },
+        { name: 'Siddharth', how: 'run out (Dev)', r: 0, b: 1, sr: '0.0', w: 500 }
+      ],
+      bowl: [
+        { name: 'Isha · bowling', o: '1.4', r: 16, wk: 1, w: 700 },
+        { name: 'Divya', o: '1', r: 13, wk: 1, w: 500 },
+        { name: 'Dev', o: '1', r: 12, wk: 0, w: 500 }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

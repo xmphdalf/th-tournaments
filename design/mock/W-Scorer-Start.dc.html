@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scorer · start match · web</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3D50E1}a:hover{color:#2F3FC4}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #1F2233">
+  <dc-import name="TopBar" mode="scorer" ini="NJ" hint-size="100%,72px"></dc-import>
+  <main style="max-width: 640px; margin: 0 auto; padding: 40px 32px 80px; display: flex; flex-direction: column; gap: 28px">
+    <a href="W-Scorer-Home.dc.html" style="display: inline-flex; align-items: center; height: 44px; font-size: 14px; font-weight: 500; color: #5F6577; text-decoration: none">← My matches</a>
+    <div>
+      <div style="font-size: 14px; color: #5F6577">Carrom singles · Board 2 · Today, 5:30 pm</div>
+      <h1 style="margin: 8px 0 0; font-size: 36px; font-weight: 700; letter-spacing: -0.02em">Kaushik vs Pooja</h1>
+      <div style="font-size: 15px; color: #5F6577; margin-top: 6px">Best of 3 · games to 25 · fouls cost 1 point</div>
+    </div>
+    <section aria-labelledby="first" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 id="first" style="margin: 0; font-size: 18px; font-weight: 700">Who breaks first?</h2>
+      <div role="radiogroup" aria-labelledby="first" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <button type="button" role="radio" aria-checked="true" style="height: 60px; border-radius: 14px; border: 2px solid #3D50E1; background: #F7F8FF; color: #1F2233; font: 700 17px Inter, sans-serif">Kaushik</button>
+        <button type="button" role="radio" aria-checked="false" style="height: 60px; border-radius: 14px; border: 1px solid #D5D8E3; background: #FFFFFF; color: #1F2233; font: 600 17px Inter, sans-serif">Pooja</button>
+      </div>
+      <p style="margin: 0; font-size: 14px; color: #5F6577">Swaps automatically each game.</p>
+    </section>
+    <section aria-labelledby="mode" style="display: flex; flex-direction: column; gap: 10px">
+      <h2 id="mode" style="margin: 0; font-size: 18px; font-weight: 700">How do you want to score?</h2>
+      <div role="radiogroup" aria-labelledby="mode" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+        <button type="button" role="radio" aria-checked="true" style="text-align: left; padding: 14px 16px; border-radius: 14px; border: 2px solid #3D50E1; background: #F7F8FF; font-family: Inter, sans-serif; color: #1F2233"><b style="display: block; font-size: 15px">Simple</b><span style="display: block; font-size: 13px; color: #5F6577; margin-top: 2px">Who won the round and the points. No fouls.</span></button>
+        <button type="button" role="radio" aria-checked="false" style="text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px solid #D5D8E3; background: #FFFFFF; font-family: Inter, sans-serif; color: #1F2233"><b style="display: block; font-size: 15px">Detailed</b><span style="display: block; font-size: 13px; color: #5F6577; margin-top: 2px">Coins left, queen and fouls counted for you</span></button>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #5F6577">You can switch any time during the match.</p>
+    </section>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 8px">
+      <a href="W-Scorer-Carrom.dc.html" style="height: 56px; display: inline-flex; align-items: center; padding: 0 28px; border-radius: 14px; background: #3D50E1; color: #FFFFFF; font-size: 16px; font-weight: 700; text-decoration: none">Start match · goes live for everyone</a>
+      <a href="Scorer-NoShow.dc.html" style="height: 48px; display: inline-flex; align-items: center; padding: 0 8px; color: #4A5068; font-size: 14px; font-weight: 600; text-decoration: none">A player didn't turn up</a>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin · Tournament</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3D50E1}a:hover{color:#2F3FC4}
+</style>
+</helmet>
+<div style="min-height: 1180px; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #1F2233">
+  <dc-import name="TopBar" mode="admin" active="tournament" ini="KS" hint-size="100%,72px"></dc-import>
+  <main style="max-width: 1280px; margin: 0 auto; padding: 40px 32px 80px; display: flex; flex-direction: column; gap: 36px">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <h1 style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em">TH Office Games · Dec 2026</h1>
+      <span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; background: #E8F6EC; color: #1E6B30; font-size: 12.5px; font-weight: 700"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2F9E44"></span>Running</span>
+      <span style="flex: 1"></span>
+      <span title="One tournament runs at a time" style="display: inline-flex; align-items: center; height: 44px; padding: 0 14px; font-size: 14px; font-weight: 500; color: #5F6577">New tournament · after 18 Dec</span>
+      <a href="Admin-EditTournament.dc.html" style="display: inline-flex; align-items: center; height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #D5D8E3; color: #1F2233; font-size: 14px; font-weight: 600; text-decoration: none; box-sizing: border-box">Edit tournament &amp; registrations</a>
+    </div>
+
+    <section aria-labelledby="todo" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px">
+      <h2 id="todo" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Needs attention</h2>
+      <a href="Admin-NoShow.dc.html" style="display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 16px; background: #FFECEC; text-decoration: none; color: #1F2233">
+        <span style="width: 10px; height: 10px; border-radius: 50%; background: #E03131; flex: none"></span>
+        <span style="flex: 1"><b style="font-weight: 600">Rohan didn't turn up</b><span style="display: block; font-size: 14px; color: #5F6577; margin-top: 2px">Foosball singles SF 2 · reported by Meera, 1:12 pm</span></span>
+        <span style="font-size: 14px; font-weight: 600; color: #3D50E1">Decide</span>
+      </a>
+      <a href="Admin-Game.dc.html" style="display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 16px; background: #FFF8EC; text-decoration: none; color: #1F2233">
+        <span style="width: 10px; height: 10px; border-radius: 50%; background: #E8890C; flex: none"></span>
+        <span style="flex: 1"><b style="font-weight: 600">2 matches have no scorer</b><span style="display: block; font-size: 14px; color: #5F6577; margin-top: 2px">Table Tennis singles semifinals</span></span>
+        <span style="font-size: 14px; font-weight: 600; color: #3D50E1">Assign</span>
+      </a>
+      <a href="Admin-NewGame.dc.html" style="display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 16px; background: #F6F7FA; text-decoration: none; color: #1F2233">
+        <span style="width: 10px; height: 10px; border-radius: 50%; background: #3D50E1; flex: none"></span>
+        <span style="flex: 1"><b style="font-weight: 600">Carrom doubles isn't set up yet</b><span style="display: block; font-size: 14px; color: #5F6577; margin-top: 2px">5 pairs registered · starts Mon 7 Dec</span></span>
+        <span style="font-size: 14px; font-weight: 600; color: #3D50E1">Set up</span>
+      </a>
+    </section>
+
+    <section aria-labelledby="games">
+      <h2 id="games" style="margin: 0 0 12px; font-size: 20px; font-weight: 700">Games</h2>
+      <table style="width: 100%; border-collapse: collapse; font-size: 15px">
+        <thead>
+          <tr style="font-size: 13px; color: #5F6577; text-align: left">
+            <th scope="col" style="padding: 0 0 12px; font-weight: 600">Game</th>
+            <th scope="col" style="padding: 0 0 12px; font-weight: 600">Format</th>
+            <th scope="col" style="padding: 0 0 12px; font-weight: 600">Players</th>
+            <th scope="col" style="padding: 0 0 12px; font-weight: 600">Progress</th>
+            <th scope="col" style="padding: 0 0 12px; font-weight: 600">Scorers</th>
+            <th scope="col" style="padding: 0 0 12px; font-weight: 600"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <sc-for list="{{games}}" as="g" hint-placeholder-count="5">
+            <tr style="border-top: 1px solid #EEF0F4">
+              <td style="padding: 18px 0; font-weight: 700">{{g.name}}</td>
+              <td style="padding: 18px 0; color: #4A5068">{{g.format}}</td>
+              <td style="padding: 18px 0; color: #4A5068; font-variant-numeric: tabular-nums">{{g.players}}</td>
+              <td style="padding: 18px 16px 18px 0; width: 220px">
+                <span style="display: block; font-size: 14px; color: #4A5068; margin-bottom: 6px">{{g.stage}}</span>
+                <span aria-hidden="true" style="display: block; height: 6px; border-radius: 999px; background: #EEF0F4; overflow: hidden"><span style="display: block; height: 100%; background: #3D50E1; border-radius: 999px; width: {{g.pct}}"></span></span>
+              </td>
+              <td style="padding: 18px 0; color: #4A5068">{{g.scorers}}</td>
+              <td style="padding: 18px 0; text-align: right"><sc-if value="{{g.canManage}}" hint-placeholder-val="{{true}}"><a href="{{g.href}}" style="display: inline-flex; align-items: center; height: 44px; font-weight: 600; text-decoration: none">{{g.cta}}</a></sc-if></td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      games: [
+        { name: 'Table Tennis singles', format: 'Groups, then knockout', players: '13', stage: 'Quarterfinals · 2 of 4', pct: '70%', scorers: 'Neha, Arjun', canManage: true, cta: 'Manage', href: 'Admin-Game.dc.html' },
+        { name: 'Table Tennis doubles', format: 'Groups, then knockout', players: '8 pairs', stage: 'Groups · 5 of 12', pct: '30%', scorers: 'Arjun', canManage: true, cta: 'Manage', href: '#' },
+        { name: 'Carrom singles', format: 'Everyone plays everyone, top 2 final', players: '5', stage: '6 of 10 played', pct: '55%', scorers: 'Neha, Meera', canManage: true, cta: 'Manage', href: '#' },
+        { name: 'Carrom doubles', format: 'Not set up', players: '5 pairs', stage: 'Starts Mon 7 Dec', pct: '0%', scorers: '—', canManage: true, cta: 'Set up', href: 'Admin-NewGame.dc.html' },
+        { name: 'Foosball singles', format: 'Knockout', players: '8', stage: 'Semifinals · 1 of 2', pct: '70%', scorers: 'Meera', canManage: true, cta: 'Manage', href: '#' },
+        { name: 'Pickleball doubles', format: 'Groups', players: '6 pairs', stage: 'Groups · 4 of 6', pct: '65%', scorers: 'Sana', canManage: true, cta: 'Manage', href: '#' },
+        { name: 'Box cricket', format: 'Coming soon', players: '24 interested', stage: 'Not started', pct: '0%', scorers: '—', canManage: false, cta: '', href: '#' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

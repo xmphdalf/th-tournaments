@@ -1,0 +1,328 @@
+// TH Tournaments data model.
+// Hierarchy: Tournament → Game (one event, e.g. "Table Tennis singles") → Match.
+// Registrations (Google Form CSV) belong to a Tournament.
+// See docs/requirements.md §2 and §9.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────── Auth (Better Auth) ─────────────────────────
+// Shape follows Better Auth's Prisma adapter. Regenerate with
+// `npx @better-auth/cli generate` if you upgrade Better Auth.
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  person        Person?
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("verification")
+}
+
+// ───────────────────────── People & roles ─────────────────────────
+
+/// Anyone who registered or was added by an admin. Linked to a User by work email at first sign-in.
+model Person {
+  id         String   @id @default(cuid())
+  name       String
+  email      String?  @unique // work email, lower-cased; null until fixed (cannot sign in)
+  phone      String?
+  gender     String?
+  department String?
+  isAdmin    Boolean  @default(false)
+  isScorer   Boolean  @default(false)
+  userId     String?  @unique
+  user       User?    @relation(fields: [userId], references: [id])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  registrations Registration[]
+  entryMembers  EntryMember[]
+  scoringFor    Match[]        @relation("MatchScorer")
+  events        MatchEvent[]
+}
+
+// ───────────────────────── Tournament ─────────────────────────
+
+enum TournamentStatus {
+  DRAFT
+  RUNNING
+  DONE
+}
+
+model Tournament {
+  id        String           @id @default(cuid())
+  name      String // "TH Office Games · Dec 2026"
+  startsOn  DateTime
+  endsOn    DateTime
+  status    TournamentStatus @default(DRAFT)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  games         Game[]
+  registrations Registration[]
+  imports       RegistrationImport[]
+}
+
+/// One uploaded CSV (kept for audit and to re-run matching).
+model RegistrationImport {
+  id           String     @id @default(cuid())
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  fileName     String
+  rowCount     Int
+  columnMap    Json // form question → field
+  uploadedById String?
+  createdAt    DateTime   @default(now())
+}
+
+/// A person's latest form submission for a tournament (latest per email wins).
+model Registration {
+  id                   String             @id @default(cuid())
+  tournamentId         String
+  tournament           Tournament         @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  personId             String
+  person               Person             @relation(fields: [personId], references: [id])
+  submittedAt          DateTime
+  cricketOwnerInterest Boolean? // saved for when cricket launches
+  raw                  Json // original CSV row
+  games                RegistrationGame[]
+
+  @@unique([tournamentId, personId])
+}
+
+/// One ticked game on the form, with the partner they named for doubles.
+model RegistrationGame {
+  id             String       @id @default(cuid())
+  registrationId String
+  registration   Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  gameId         String
+  game           Game         @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  partnerText    String? // as typed on the form; matched to a Person during import
+
+  @@unique([registrationId, gameId])
+}
+
+// ───────────────────────── Games (events) ─────────────────────────
+
+enum Sport {
+  TABLE_TENNIS
+  PICKLEBALL
+  FOOSBALL
+  CARROM
+  CRICKET
+}
+
+enum EntryType {
+  SINGLES
+  DOUBLES
+}
+
+enum GameStatus {
+  COMING_SOON // cricket for now
+  NOT_SET_UP
+  SCHEDULED
+  RUNNING
+  DONE
+}
+
+enum GameFormat {
+  KNOCKOUT
+  GROUPS_THEN_KNOCKOUT
+  ROUND_ROBIN
+  ROUND_ROBIN_THEN_FINAL
+  GROUPS
+}
+
+enum ScoringMode {
+  SIMPLE
+  DETAILED
+}
+
+model Game {
+  id                 String      @id @default(cuid())
+  tournamentId       String
+  tournament         Tournament  @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  sport              Sport
+  entryType          EntryType
+  status             GameStatus  @default(NOT_SET_UP)
+  format             GameFormat?
+  rules              Json? // sport preset + per-round overrides, see src/lib/scoring
+  defaultScoringMode ScoringMode @default(SIMPLE)
+  startsOn           DateTime?
+  endsOn             DateTime?
+  venueCount         Int         @default(1) // tables / courts / boards
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  entries           Entry[]
+  matches           Match[]
+  registrationGames RegistrationGame[]
+
+  @@unique([tournamentId, sport, entryType])
+}
+
+enum EntryStatus {
+  ACTIVE
+  WAITLIST
+  WITHDRAWN
+}
+
+/// A player (singles) or a pair (doubles) in one game.
+model Entry {
+  id         String        @id @default(cuid())
+  gameId     String
+  game       Game          @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  seed       Int?
+  groupLabel String? // "A", "B"… for group stages
+  status     EntryStatus   @default(ACTIVE)
+  members    EntryMember[]
+  matchesA   Match[]       @relation("EntryA")
+  matchesB   Match[]       @relation("EntryB")
+  matchesWon Match[]       @relation("Winner")
+}
+
+model EntryMember {
+  entryId  String
+  entry    Entry  @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  personId String
+  person   Person @relation(fields: [personId], references: [id])
+
+  @@id([entryId, personId])
+}
+
+// ───────────────────────── Matches & live scoring ─────────────────────────
+
+enum MatchStatus {
+  WAITING // players not known yet ("Winner of QF 2")
+  UPCOMING
+  LIVE
+  DONE
+  WALKOVER
+}
+
+model Match {
+  id            String       @id @default(cuid())
+  gameId        String
+  game          Game         @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  label         String // "QF 2", "Group A", "Final"
+  roundOrder    Int // for sorting and bracket columns
+  slot          Int // position within the round
+  entryAId      String?
+  entryA        Entry?       @relation("EntryA", fields: [entryAId], references: [id])
+  entryBId      String?
+  entryB        Entry?       @relation("EntryB", fields: [entryBId], references: [id])
+  sourceA       String? // "Winner of QF 2" while entryA is unknown
+  sourceB       String?
+  nextMatchId   String? // where the winner goes
+  nextSlot      String? // "A" | "B"
+  scheduledAt   DateTime?
+  venue         String? // "Table 2", "Board 1", "Court 1"
+  scorerId      String?
+  scorer        Person?      @relation("MatchScorer", fields: [scorerId], references: [id])
+  status        MatchStatus  @default(WAITING)
+  scoringMode   ScoringMode?
+  winnerEntryId String?
+  winnerEntry   Entry?       @relation("Winner", fields: [winnerEntryId], references: [id])
+  summary       Json? // cached derived score, e.g. { games: [{a:11,b:8}], current: {a:7,b:5} }
+  startedAt     DateTime?
+  publishedAt   DateTime?
+  noShowAt      DateTime? // set when the scorer reports a no-show; cleared when the admin decides
+  editedById    String?
+  editedAt      DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  events MatchEvent[]
+
+  @@index([gameId, roundOrder, slot])
+  @@index([scorerId, status])
+}
+
+enum MatchEventType {
+  START // payload: { firstServer | firstBreak, mode }
+  POINT // payload: { side }
+  ROUND // carrom; payload: { winner, points } or { winner, coinsLeft, queen, foulsA, foulsB }
+  FOUL // payload: { side }
+  MODE_CHANGE // payload: { mode }
+  GAME_END
+  UNDO // payload: { undoesSeq }
+  RETIRE // payload: { side }
+  WALKOVER // payload: { withdrew }
+  PUBLISH
+  EDIT // admin correction; payload: { before, after, resetMatchIds }
+  NO_SHOW // scorer report; payload: { missing: ("A" | "B")[] }
+  RESCHEDULE // admin; payload: { from, to, venue? }
+  REPLACE // admin; payload: { side, outPersonId, inPersonId, luckyLoser: boolean }
+}
+
+/// Append-only log. Scores are derived from it; Undo appends, never deletes.
+model MatchEvent {
+  id          String         @id @default(cuid())
+  matchId     String
+  match       Match          @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  seq         Int
+  type        MatchEventType
+  payload     Json?
+  createdById String
+  createdBy   Person         @relation(fields: [createdById], references: [id])
+  createdAt   DateTime       @default(now())
+
+  @@unique([matchId, seq])
+}
