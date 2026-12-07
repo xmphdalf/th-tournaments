@@ -6,6 +6,7 @@ import {
   istDayKey,
   tournamentStatus,
   formatCalendarDate,
+  initials,
 } from "./format";
 
 // 2026-12-01 is a Tuesday. 12:00 UTC = 17:30 IST.
@@ -43,5 +44,9 @@ describe("IST formatting", () => {
     expect(tournamentStatus(t, new Date("2026-12-18T18:00:00Z"))).toBe("RUNNING"); // 11:30 pm IST on the 18th
     expect(tournamentStatus(t, new Date("2026-12-18T19:00:00Z"))).toBe("ENDED"); // 00:30 IST on the 19th
     expect(tournamentStatus(t, new Date("2026-11-29T12:00:00Z"))).toBe("UPCOMING");
+  });
+  it("makes avatar initials", () => {
+    expect(initials("Kaushik Shah")).toBe("KS");
+    expect(initials("neha")).toBe("N");
   });
 });
