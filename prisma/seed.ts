@@ -644,7 +644,8 @@ async function main() {
     label: "SF 1",
     a: "Ananya",
     next: ["m-tt-s-final", "A"],
-    when: at(8, "13:00"),
+    // Due today and unassigned, so the admin home shows "2 matches have no scorer".
+    when: at(0, "13:00"),
     venue: "Table 1",
     status: "WAITING",
   });
@@ -656,7 +657,7 @@ async function main() {
     label: "SF 2",
     a: "Priya",
     next: ["m-tt-s-final", "B"],
-    when: at(8, "14:00"),
+    when: at(0, "14:00"),
     venue: "Table 1",
     status: "WAITING",
   });
