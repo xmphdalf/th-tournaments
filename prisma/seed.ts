@@ -305,7 +305,7 @@ async function main() {
       entryType: "SINGLES",
       status: "RUNNING",
       format: "ROUND_ROBIN_THEN_FINAL",
-      mode: "DETAILED",
+      mode: "SIMPLE",
       venues: 2,
     },
     {
