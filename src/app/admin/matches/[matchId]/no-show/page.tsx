@@ -2,18 +2,12 @@ import { notFound, redirect } from "next/navigation";
 import { entryName, firstName, matchLabel } from "@/components/admin/names";
 import { NoShowForm } from "@/components/admin/no-show-form";
 import { TournamentOverview } from "@/components/admin/overview";
-import { venueNoun } from "@/components/admin/setup-rules";
 import { luckyLoser, missingSides } from "@/components/admin/writes";
 import { AppHeader } from "@/components/shell/app-header";
 import { Sheet } from "@/components/ui/sheet";
 import { db } from "@/lib/db";
 import { formatDate, formatTime, formatWhen, istDayKey } from "@/lib/format";
 import { gameName } from "@/lib/games";
-
-const PRONOUN: Record<string, { his: string; scoring: string }> = {
-  male: { his: "his", scoring: "he's scoring" },
-  female: { his: "her", scoring: "she's scoring" },
-};
 
 // Mock: design/mock/Admin-NoShow.dc.html and M-Admin-NoShow.dc.html (sheet over Admin-Games).
 export default async function NoShowPage({ params }: { params: Promise<{ matchId: string }> }) {
@@ -22,7 +16,7 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
     select: {
       id: true,
       group: true,
-      members: { select: { personId: true, person: { select: { name: true, gender: true } } } },
+      members: { select: { personId: true, person: { select: { name: true } } } },
     },
   } as const;
   const match = await db.match.findUnique({
@@ -34,16 +28,15 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
       stage: true,
       status: true,
       scheduledAt: true,
-      venue: true,
       noShowAt: true,
       entryAId: true,
       entryBId: true,
-      scorer: { select: { name: true, gender: true } },
+      scorer: { select: { name: true } },
       nextMatch: { select: { label: true, scheduledAt: true } },
       entryA: entry,
       entryB: entry,
       game: {
-        select: { id: true, sport: true, entryType: true, venueCount: true, tournament: true },
+        select: { id: true, sport: true, entryType: true, tournament: true },
       },
       events: {
         where: { type: "NO_SHOW" },
@@ -77,17 +70,7 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
 
   const suggestion =
     presentSide && match.stage === "KNOCKOUT" ? await luckyLoser(db, match, missing[0]!) : null;
-  const others =
-    presentSide && match.game.entryType === "SINGLES"
-      ? await db.person.findMany({
-          where: {
-            entries: { none: { entry: { gameId: match.gameId } } },
-            scoring: { none: { id: match.id } },
-          },
-          select: { id: true, name: true },
-          orderBy: { name: "asc" },
-        })
-      : [];
+  const someoneElse = !!presentSide && match.game.entryType === "SINGLES";
 
   const next = match.nextMatch;
   const nextWord = next?.label === "Final" ? "the final" : (next?.label ?? "the next round");
@@ -98,22 +81,14 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
         : `${present} wins ${name}. ${goneName} is out of ${name}.`
       : `${present} gets the win (2 pts). ${goneName}'s other games aren't affected.`;
 
-  const missingEntry =
-    missing.length === 1 ? (missing[0] === "A" ? match.entryA : match.entryB) : null;
-  const gender = missingEntry?.members.length === 1 ? missingEntry.members[0]!.person.gender : null;
-  const rowPronoun = PRONOUN[gender ?? ""]?.his ?? `${goneName}'s`;
-  const scorerNote = PRONOUN[match.scorer?.gender ?? ""]?.scoring ?? "scoring this match";
-
-  const noun = venueNoun(match.game.sport);
-  const venues = Array.from({ length: match.game.venueCount }, (_, i) => `${noun} ${i + 1}`);
-  if (match.venue && !venues.includes(match.venue)) venues.unshift(match.venue);
-
   return (
     <>
       <div className="hidden md:block">
         <AppHeader mode="admin" active="tournament" />
         <TournamentOverview tournament={match.game.tournament} />
       </div>
+      {/* The shared Sheet title is 22px; the NoShow mock is 24px. Override only here. */}
+      <style>{`#ns-title { font-size: 24px; }`}</style>
       <Sheet
         eyebrow={[name, label, due].filter(Boolean).join(" · ")}
         title={`${goneName} didn't turn up`}
@@ -128,14 +103,10 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
           present={present}
           missing={goneName}
           suggestion={suggestion}
-          others={others.map((o) => ({ id: o.id, name: o.name }))}
+          someoneElse={someoneElse}
           scorer={match.scorer ? firstName(match.scorer.name) : null}
-          scorerNote={scorerNote}
+          scorerNote="scoring this match"
           walkoverText={walkoverText}
-          rowPronoun={rowPronoun}
-          when={match.scheduledAt ? formatWhen(match.scheduledAt) : ""}
-          venue={match.venue ?? venues[0] ?? ""}
-          venues={venues}
           closeHref="/admin"
         />
       </Sheet>

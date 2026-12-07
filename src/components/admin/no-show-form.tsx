@@ -7,9 +7,7 @@ import { cn } from "@/lib/cn";
 
 type Choice = "RESCHEDULE" | "WALKOVER" | "REPLACE";
 
-const FIELD = "flex flex-col gap-1.5 text-[13px] font-semibold";
-const CONTROL =
-  "h-12 min-w-0 rounded-[10px] border border-border-strong bg-white px-3 text-[15px] font-medium text-ink";
+const PLACEHOLDER = "inline-flex h-11 items-center self-start text-sm font-semibold no-underline";
 
 function Option({
   selected,
@@ -53,29 +51,21 @@ export function NoShowForm(props: {
   present: string | null;
   missing: string;
   suggestion: { entryId: string; name: string; feederLabel: string | null } | null;
-  others: { id: string; name: string }[];
+  someoneElse: boolean;
   scorer: string | null;
   scorerNote: string;
   walkoverText: string;
-  rowPronoun: string;
-  when: string;
-  venue: string;
-  venues: string[];
   closeHref: string;
 }) {
   const one = !!props.present;
   const [choice, setChoice] = useState<Choice | null>(
-    one && (props.suggestion || props.others.length) ? "REPLACE" : one ? null : "RESCHEDULE",
+    one && (props.suggestion || props.someoneElse) ? "REPLACE" : one ? null : "RESCHEDULE",
   );
   const [pick, setPick] = useState<"suggested" | "other">(props.suggestion ? "suggested" : "other");
-  const [personId, setPersonId] = useState("");
-  const [when, setWhen] = useState(props.when);
-  const [venue, setVenue] = useState(props.venue);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const other = props.others.find((o) => o.id === personId);
-  const replacement = pick === "suggested" ? props.suggestion?.name : other?.name;
+  const replacement = pick === "suggested" ? props.suggestion?.name : null;
   const scores = props.scorer ? `${props.scorer} still scores it.` : "It has no scorer yet.";
 
   let action = "Decide";
@@ -83,11 +73,10 @@ export function NoShowForm(props: {
   let changes: React.ReactNode = null;
   if (choice === "RESCHEDULE") {
     action = "Reschedule";
-    ready = when.trim() !== "" && when !== props.when;
     changes = (
       <>
-        {props.label} moves to <b className="text-ink">{when || "a new time"}</b>
-        {venue ? `, ${venue}` : ""}; {scores} Nothing else changes.
+        {props.label} moves to <b className="text-ink">a new time</b>; {scores} Nothing else
+        changes.
       </>
     );
   } else if (choice === "WALKOVER") {
@@ -102,33 +91,39 @@ export function NoShowForm(props: {
   } else if (choice === "REPLACE") {
     action = replacement ? `Replace with ${replacement}` : `Replace ${props.missing}`;
     ready = !!replacement;
-    changes = (
-      <>
-        {props.label} becomes{" "}
-        <b className="text-ink">
-          {props.present} vs {replacement ?? "the replacement"}
-        </b>
-        , same time and table if {replacement ?? "they're"} {replacement ? "is " : ""}free (if not,
-        pick a new time);{" "}
-        {props.scorer ? `${props.scorer} still scores it.` : "it has no scorer yet."}{" "}
-        {props.missing}&apos;s other games aren&apos;t affected.
-      </>
-    );
+    if (replacement) {
+      changes = (
+        <>
+          {props.label} becomes{" "}
+          <b className="text-ink">
+            {props.present} vs {replacement}
+          </b>
+          , same time and table if {replacement} is free (if not, pick a new time);{" "}
+          {props.scorer ? `${props.scorer} still scores it.` : "it has no scorer yet."}{" "}
+          {props.missing}&apos;s other games aren&apos;t affected.
+        </>
+      );
+    }
   }
 
   function save() {
-    if (!choice) return;
+    const suggested = props.suggestion;
+    if (choice === "WALKOVER") {
+      setError(null);
+      startTransition(async () => {
+        const result = await decideNoShow({ matchId: props.matchId, choice });
+        if (result?.error) setError(result.error);
+      });
+      return;
+    }
+    if (choice !== "REPLACE" || !suggested) return;
     setError(null);
     startTransition(async () => {
-      const result = await decideNoShow(
-        choice === "RESCHEDULE"
-          ? { matchId: props.matchId, choice, when, venue }
-          : choice === "WALKOVER"
-            ? { matchId: props.matchId, choice }
-            : pick === "suggested"
-              ? { matchId: props.matchId, choice, inEntryId: props.suggestion?.entryId }
-              : { matchId: props.matchId, choice, inPersonId: personId },
-      );
+      const result = await decideNoShow({
+        matchId: props.matchId,
+        choice,
+        inEntryId: suggested.entryId,
+      });
       if (result?.error) setError(result.error);
     });
   }
@@ -142,29 +137,9 @@ export function NoShowForm(props: {
           text="Pick a new time. Nothing else changes."
           onSelect={() => setChoice("RESCHEDULE")}
         >
-          <div className="grid grid-cols-2 gap-2.5">
-            <label className={FIELD}>
-              When
-              <input
-                type="text"
-                value={when}
-                onChange={(e) => setWhen(e.target.value)}
-                className={CONTROL}
-              />
-            </label>
-            <label className={FIELD}>
-              Where
-              <select
-                value={venue}
-                onChange={(e) => setVenue(e.target.value)}
-                className={cn(CONTROL, "px-2.5")}
-              >
-                {props.venues.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <a href="#" className={PLACEHOLDER}>
+            Pick a new time
+          </a>
         </Option>
         {one && (
           <Option
@@ -174,7 +149,7 @@ export function NoShowForm(props: {
             onSelect={() => setChoice("WALKOVER")}
           />
         )}
-        {one && (props.suggestion || props.others.length > 0) && (
+        {one && (props.suggestion || props.someoneElse) && (
           <Option
             selected={choice === "REPLACE"}
             title={`Replace ${props.missing}`}
@@ -207,7 +182,7 @@ export function NoShowForm(props: {
                   <span className="text-xs font-bold text-brand-dark">Suggested</span>
                 </label>
               )}
-              {props.others.length > 0 && (
+              {props.someoneElse && (
                 <label
                   className={cn(
                     "flex min-h-[52px] items-center gap-3 rounded-xl border bg-white px-3.5",
@@ -231,20 +206,10 @@ export function NoShowForm(props: {
                   </span>
                 </label>
               )}
-              {pick === "other" && props.others.length > 0 && (
-                <select
-                  aria-label="Who plays instead"
-                  value={personId}
-                  onChange={(e) => setPersonId(e.target.value)}
-                  className={cn(CONTROL, "px-2.5")}
-                >
-                  <option value="">Pick someone</option>
-                  {props.others.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
-                </select>
+              {pick === "other" && props.someoneElse && (
+                <a href="#" className={PLACEHOLDER}>
+                  Pick someone
+                </a>
               )}
             </div>
           </Option>
@@ -263,7 +228,7 @@ export function NoShowForm(props: {
         A walkover counts as a win (2 pts). Games are recorded as won without playing (1–0 or 2–0,
         depending on the format), and no round points are recorded. In group and
         everyone-plays-everyone games, results {props.missing} already played stay and the
-        replacement takes over {props.rowPronoun} row. Until you decide, the site shows{" "}
+        replacement takes over {props.missing}&apos;s row. Until you decide, the site shows{" "}
         {props.label} as Upcoming · Waiting for the organiser.
       </p>
       {error && (
