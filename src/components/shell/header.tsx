@@ -108,7 +108,7 @@ export function Header({
         className={cn(
           "mx-auto flex h-14 items-center gap-1.5 pr-2 pl-4",
           "md:h-auto md:min-h-[72px] md:flex-wrap md:gap-x-6 md:gap-y-3 md:px-8",
-          isAdmin ? "max-w-[1280px]" : "max-w-[1040px]",
+          isAdmin ? "max-w-[1344px]" : "max-w-[1104px]",
         )}
       >
         {back && (
