@@ -1,0 +1,218 @@
+import { db } from "@/lib/db";
+import { gameName } from "@/lib/games";
+import { istDayKey } from "@/lib/format";
+import { toReducerEvent } from "@/lib/match-events";
+import { reduce, type MatchEvent, type MatchInfo, type Sport } from "@/lib/scoring/reduce";
+
+/** Data for the scorer screens (stream B). Server only. */
+
+const entrySelect = {
+  select: { members: { select: { person: { select: { id: true, name: true } } } } },
+} as const;
+
+type EntryRow = { members: { person: { id: string; name: string } }[] } | null;
+
+const firstName = (name: string) => name.split(/\s+/)[0] ?? name;
+
+/** Members' first names, as the scorer mocks show them: "Dev", "Meera & Aditya". */
+function memberNames(entry: EntryRow): string[] {
+  return (entry?.members ?? []).map((m) => firstName(m.person.name));
+}
+
+/** "Winner of QF 2", "1st in Group A", "2nd in the table" for a side that isn't known yet. */
+function sourceName(seed: string | null, feederLabel: string | undefined): string {
+  if (feederLabel) return `Winner of ${feederLabel}`;
+  const m = seed?.match(/^([A-Z]?)(\d+)$/);
+  if (!m) return "To be decided";
+  const n = Number(m[2]);
+  const place = n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
+  return m[1] ? `${place} in Group ${m[1]}` : `${place} in the table`;
+}
+
+const matchSelect = {
+  id: true,
+  label: true,
+  stage: true,
+  bestOf: true,
+  venue: true,
+  scheduledAt: true,
+  status: true,
+  score: true,
+  seedA: true,
+  seedB: true,
+  scorerId: true,
+  finishedAt: true,
+  winnerEntryId: true,
+  entryAId: true,
+  entryBId: true,
+  game: { select: { sport: true, entryType: true, defaultScoringMode: true } },
+  entryA: entrySelect,
+  entryB: entrySelect,
+  feeders: { select: { label: true, nextSide: true } },
+} as const;
+
+type MatchRow = Awaited<ReturnType<typeof loadMatch>>;
+
+async function loadMatch(matchId: string) {
+  return db.match.findUnique({
+    where: { id: matchId },
+    select: { ...matchSelect, events: { orderBy: { seq: "asc" } } },
+  });
+}
+
+function sides(m: Omit<NonNullable<MatchRow>, "events">) {
+  const feeder = (s: "A" | "B") => m.feeders.find((f) => f.nextSide === s)?.label ?? undefined;
+  const a = memberNames(m.entryA);
+  const b = memberNames(m.entryB);
+  return {
+    nameA: a.length ? a.join(" & ") : sourceName(m.seedA, feeder("A")),
+    nameB: b.length ? b.join(" & ") : sourceName(m.seedB, feeder("B")),
+    membersA: a,
+    membersB: b,
+  };
+}
+
+/** "Winners of SF 1 and SF 2" or "Dev vs Isha". */
+function who(m: Omit<NonNullable<MatchRow>, "events">): string {
+  const { nameA, nameB } = sides(m);
+  const fa = m.feeders.find((f) => f.nextSide === "A")?.label;
+  const fb = m.feeders.find((f) => f.nextSide === "B")?.label;
+  if (!m.entryAId && !m.entryBId && fa && fb) return `Winners of ${fa} and ${fb}`;
+  return `${nameA} vs ${nameB}`;
+}
+
+/** "semis", "quarterfinals", "groups": what a Waiting match waits for. */
+function waitingFor(m: Omit<NonNullable<MatchRow>, "events">): string {
+  const labels = m.feeders.map((f) => f.label ?? "");
+  if (labels.some((l) => l.startsWith("SF"))) return "semis";
+  if (labels.some((l) => l.startsWith("QF"))) return "quarterfinals";
+  if (m.seedA || m.seedB) return m.stage === "KNOCKOUT" ? "groups" : "the table";
+  return "players";
+}
+
+type Score = { games?: { a: number; b: number }[]; current?: { a: number; b: number } | null };
+
+function gamesWon(score: Score | null): [number, number] {
+  let a = 0;
+  let b = 0;
+  for (const g of score?.games ?? []) {
+    if (g.a > g.b) a++;
+    else if (g.b > g.a) b++;
+  }
+  return [a, b];
+}
+
+export type HomeMatch = {
+  id: string;
+  game: string;
+  /** "QF 4" for knockout matches; group matches show the game only. */
+  label: string | null;
+  venue: string | null;
+  scheduledAt: Date | null;
+  who: string;
+};
+
+export type ScorerHome = {
+  live: (HomeMatch & { games: [number, number]; current: { a: number; b: number } | null })[];
+  upNext: (HomeMatch & { startable: boolean; waitingFor: string | null })[];
+  doneToday: (HomeMatch & { winner: string; loser: string; games: [number, number] })[];
+};
+
+/** My matches: live first, then up next (today's first), then the ones done today. */
+export async function getScorerHome(personId: string, now = new Date()): Promise<ScorerHome> {
+  const rows = await db.match.findMany({
+    where: { scorerId: personId, game: { sport: { not: "CRICKET" } } },
+    select: matchSelect,
+    orderBy: [{ scheduledAt: "asc" }, { slot: "asc" }],
+  });
+  const today = istDayKey(now);
+  const base = (m: (typeof rows)[number]): HomeMatch => ({
+    id: m.id,
+    game: gameName(m.game.sport, m.game.entryType),
+    label: m.stage === "KNOCKOUT" ? m.label : null,
+    venue: m.venue,
+    scheduledAt: m.scheduledAt,
+    who: who(m),
+  });
+  const home: ScorerHome = { live: [], upNext: [], doneToday: [] };
+  for (const m of rows) {
+    const score = m.score as Score | null;
+    if (m.status === "LIVE") {
+      home.live.push({ ...base(m), games: gamesWon(score), current: score?.current ?? null });
+    } else if (m.status === "UPCOMING" || m.status === "WAITING") {
+      const isToday = !!m.scheduledAt && istDayKey(m.scheduledAt) === today;
+      home.upNext.push({
+        ...base(m),
+        startable: m.status === "UPCOMING" && isToday,
+        waitingFor: m.status === "WAITING" ? waitingFor(m) : null,
+      });
+    } else if (m.status === "DONE" && m.finishedAt && istDayKey(m.finishedAt) === today) {
+      const { nameA, nameB } = sides(m);
+      const aWon = m.winnerEntryId === m.entryAId;
+      const [ga, gb] = gamesWon(score);
+      home.doneToday.push({
+        ...base(m),
+        winner: aWon ? nameA : nameB,
+        loser: aWon ? nameB : nameA,
+        games: aWon ? [ga, gb] : [gb, ga],
+      });
+    }
+  }
+  // Today's matches first, then the later ones (already in time order).
+  home.upNext.sort((x, y) => Number(y.startable) - Number(x.startable));
+  return home;
+}
+
+/** A match event as sent to the pad (dates as ISO strings). */
+export type PadEvent = Omit<MatchEvent, "at"> & { at: string };
+
+export type ScorerMatch = {
+  id: string;
+  sport: Sport;
+  info: MatchInfo;
+  game: string;
+  label: string | null;
+  venue: string | null;
+  scheduledAt: Date | null;
+  defaultMode: "SIMPLE" | "DETAILED";
+  nameA: string;
+  nameB: string;
+  membersA: string[];
+  membersB: string[];
+  events: PadEvent[];
+  status: string;
+  noShowOpen: boolean;
+  scorerId: string | null;
+  playerIds: string[];
+};
+
+export async function getScorerMatch(matchId: string): Promise<ScorerMatch | null> {
+  const m = await loadMatch(matchId);
+  if (!m || m.game.sport === "CRICKET") return null;
+  const info: MatchInfo = {
+    sport: m.game.sport as Sport,
+    bestOf: m.bestOf,
+    bothSidesKnown: !!m.entryAId && !!m.entryBId,
+  };
+  const events = m.events.map(toReducerEvent);
+  const projection = reduce(info, events);
+  const s = sides(m);
+  return {
+    id: m.id,
+    sport: info.sport,
+    info,
+    game: gameName(m.game.sport, m.game.entryType),
+    label: m.label,
+    venue: m.venue,
+    scheduledAt: m.scheduledAt,
+    defaultMode: m.game.defaultScoringMode,
+    ...s,
+    events: events.map((e) => ({ ...e, at: e.at.toISOString() })),
+    status: projection.status,
+    noShowOpen: !!projection.noShowAt,
+    scorerId: m.scorerId,
+    playerIds: [...(m.entryA?.members ?? []), ...(m.entryB?.members ?? [])].map(
+      (x) => x.person.id,
+    ),
+  };
+}
