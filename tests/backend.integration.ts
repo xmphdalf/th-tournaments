@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { db } from "../src/lib/db";
 import { createTournament, importRegistrations } from "../src/lib/backend/tournaments";
+import { decide } from "../src/lib/backend/decisions";
+import { getStandings } from "../src/lib/backend/results";
 import { appendEvent } from "../src/lib/backend/live";
 import { generateFixtures } from "../src/lib/backend/fixtures";
 async function run() {
@@ -75,6 +77,46 @@ async function run() {
     assert.deepEqual((undone.score as { current: object }).current, { a: 10, b: 0 });
     for (let i = 0; i < 12; i++) await play({ type: "POINT", side: "A" });
     assert.equal((await play({ type: "PUBLISH" })).status, "DONE");
+    // Completing the group seeds the final. A corrected result must invalidate it.
+    await db.match.update({ where: { id: m.id }, data: { stage: "GROUP" } });
+    const final = await db.match.create({
+      data: {
+        gameId: game.id,
+        stage: "KNOCKOUT",
+        round: 2,
+        slot: 1,
+        bestOf: 3,
+        seedA: "1",
+        seedB: "2",
+      },
+    });
+    const change = { type: "WALKOVER", missing: "A" };
+    const previewDecision = await decide(m.id, actor.id, { expectedSeq: seq, decision: change });
+    assert.ok(previewDecision.resets.some((r) => r.id === final.id));
+    assert.equal((await db.match.findUniqueOrThrow({ where: { id: m.id } })).status, "DONE");
+    await decide(m.id, actor.id, { expectedSeq: seq, decision: change, preview: false });
+    const standings = await getStandings(game.id);
+    assert.equal(standings[0]?.entryId, m.entryBId);
+    assert.equal(standings[0]?.points, 2);
+    assert.equal(standings[0]?.pointDifference, 0);
+    const seeded = await db.match.findUniqueOrThrow({ where: { id: final.id } });
+    assert.equal(seeded.status, "UPCOMING");
+    assert.equal(seeded.entryAId, m.entryBId);
+    await decide(m.id, actor.id, {
+      expectedSeq: seq + 1,
+      preview: false,
+      decision: {
+        type: "EDIT",
+        games: [
+          { a: 11, b: 7 },
+          { a: 11, b: 9 },
+        ],
+      },
+    });
+    assert.equal(
+      (await db.match.findUniqueOrThrow({ where: { id: final.id } })).entryAId,
+      m.entryAId,
+    );
   } finally {
     await db.tournament.delete({ where: { id: t.id } });
     await db.person.deleteMany({

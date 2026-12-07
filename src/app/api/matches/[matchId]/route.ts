@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { api, ApiError, body } from "@/lib/backend/http";
+import { verifySchedule } from "@/lib/backend/decisions";
 import { lockTournament } from "@/lib/backend/fixtures";
 type Context = { params: Promise<{ matchId: string }> };
 export const GET = (_: Request, ctx: Context) =>
@@ -42,7 +43,9 @@ export const PATCH = (req: Request, ctx: Context) =>
           if (!(await tx.person.findUnique({ where: { id: scorerId } })))
             throw new ApiError(404, "Scorer not found.");
         }
-        return tx.match.update({ where: { id }, data: { scorerId } });
+        const saved = await tx.match.update({ where: { id }, data: { scorerId } });
+        await verifySchedule(tx, id, ref.game.tournamentId);
+        return saved;
       }),
     );
   });

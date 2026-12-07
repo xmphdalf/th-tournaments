@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { advance } from "./results";
 import { db } from "@/lib/db";
 import { ApiError } from "./http";
 import { lockTournament } from "./fixtures";
@@ -237,7 +238,7 @@ export async function appendEvent(id: string, actorId: string, raw: unknown) {
     const done = event.type === "PUBLISH";
     const winnerEntryId = done ? (score.winner === "A" ? m.entryAId : m.entryBId) : null;
     const status = done ? "DONE" : "LIVE";
-    await tx.match.update({
+    const saved = await tx.match.update({
       where: { id },
       data: {
         status,
@@ -247,33 +248,7 @@ export async function appendEvent(id: string, actorId: string, raw: unknown) {
         finishedAt: done ? now : null,
       },
     });
-    if (done && m.nextMatchId && m.nextSide && winnerEntryId)
-      await placeWinner(tx, m.nextMatchId, m.nextSide, winnerEntryId);
+    if (done) await advance(tx, saved, actorId, []);
     return { seq, status, score };
-  });
-}
-
-export async function placeWinner(
-  tx: Prisma.TransactionClient,
-  id: string,
-  side: Side,
-  entryId: string | null,
-) {
-  const next = await tx.match.findUniqueOrThrow({ where: { id } });
-  const a = side === "A" ? entryId : next.entryAId,
-    b = side === "B" ? entryId : next.entryBId;
-  const conflict =
-    next.scorerId &&
-    (await tx.entryMember.findFirst({
-      where: { entryId: { in: [a, b].filter((x): x is string => !!x) }, personId: next.scorerId },
-    }));
-  await tx.match.update({
-    where: { id },
-    data: {
-      entryAId: a,
-      entryBId: b,
-      status: a && b ? "UPCOMING" : "WAITING",
-      ...(conflict ? { scorerId: null } : {}),
-    },
   });
 }
