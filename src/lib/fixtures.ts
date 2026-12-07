@@ -6,6 +6,7 @@
  * `nextKey` to the real `nextMatchId`.
  */
 import type { EntryType, GameFormat, Sport } from "@/generated/prisma/enums";
+import { computeStandings, type StandingsEntry, type StandingsMatch } from "@/lib/standings";
 
 type Side = "A" | "B";
 type Stage = "GROUP" | "KNOCKOUT";
@@ -514,8 +515,8 @@ export interface ResetItem {
  * through (§10). The next match gets the new winner on the side the old winner held and loses
  * its own result; if that match had a winner, he went on to the match after it, which loses
  * his place and its result in turn, and so on. Nothing else changes. Same winner, or no
- * winner before, resets nothing. Group matches return an empty list: who goes through from a
- * group comes from the standings, not from one match.
+ * winner before, resets nothing. Group matches return an empty list; use
+ * `resetsForGroupResultEdit` when the result may change who qualifies.
  *
  * `newWinnerEntryId` is the winner of the edited result (a walkover included).
  * Save the ids as `resetMatchIds` in the EDIT event.
@@ -563,4 +564,164 @@ export function resetsForResultEdit(
     from = next;
   }
   return items;
+}
+
+/** A stored match the group-stage reset reads: bracket fields plus the score standings needs. */
+export interface ResetMatch extends BracketMatch {
+  bestOf: number;
+  score: unknown;
+}
+
+export type { StandingsEntry };
+
+const PLAYED: ReadonlySet<MatchStatus> = new Set(["LIVE", "DONE", "WALKOVER"]);
+
+function wasPlayed(status: MatchStatus): boolean {
+  return PLAYED.has(status);
+}
+
+function itemStatus(a: ResetSide | null, b: ResetSide | null): "WAITING" | "UPCOMING" {
+  return a?.kind === "entry" && b?.kind === "entry" ? "UPCOMING" : "WAITING";
+}
+
+/** Finishing order per group ("A1") and across a single table ("2"), from computed standings. */
+export function placingsFromStandings(rows: ReturnType<typeof computeStandings>): Placings {
+  const groups: Record<string, string[]> = {};
+  const table: string[] = [];
+  for (const row of rows) {
+    if (row.group) (groups[row.group] ??= []).push(row.entryId);
+    else table.push(row.entryId);
+  }
+  return { groups, table: table.length ? table : undefined };
+}
+
+function asStandingsMatch(m: ResetMatch): StandingsMatch {
+  return {
+    stage: m.stage,
+    status: m.status,
+    bestOf: m.bestOf,
+    entryAId: m.entryAId,
+    entryBId: m.entryBId,
+    winnerEntryId: m.winnerEntryId,
+    score: m.score,
+  };
+}
+
+function sideAfter(
+  m: ResetMatch,
+  side: Side,
+  after: Placings,
+  resetIds: Set<string>,
+  matches: ResetMatch[],
+): ResetSide | null {
+  const seed = side === "A" ? m.seedA : m.seedB;
+  if (seed) {
+    const entryId = resolveSeed(seed, after);
+    return entryId ? { kind: "entry", entryId } : { kind: "seed", seed };
+  }
+  const feeder = matches.find((f) => f.nextMatchId === m.id && f.nextSide === side);
+  if (feeder) {
+    if (resetIds.has(feeder.id) || !feeder.winnerEntryId) {
+      return { kind: "winnerOf", matchId: feeder.id, label: feeder.label };
+    }
+    return { kind: "entry", entryId: feeder.winnerEntryId };
+  }
+  const entryId = side === "A" ? m.entryAId : m.entryBId;
+  return entryId ? { kind: "entry", entryId } : null;
+}
+
+/**
+ * Knockout matches that reset when an admin edits a group (or everyone-plays-everyone)
+ * result and the placings used for seeds like "A1" or "2" change. Standings are computed
+ * before and after the edit; each knockout match whose seed now resolves to a different
+ * entry is reset, and if that match had a winner the walk continues through the matches
+ * he went on to, the same way `resetsForResultEdit` does. Same qualifiers resets nothing.
+ * A seed that was empty and now has a name is included so the slot can be filled.
+ *
+ * Leave whole-event withdrawal (§9.4) to a later decision; this only covers a result edit.
+ */
+export function resetsForGroupResultEdit(
+  entries: StandingsEntry[],
+  matches: ResetMatch[],
+  editedMatchId: string,
+  edit: { winnerEntryId: string; score?: unknown; status?: "DONE" | "WALKOVER" },
+): ResetItem[] {
+  const edited = matches.find((m) => m.id === editedMatchId);
+  if (!edited || edited.stage !== "GROUP") return [];
+
+  const afterMatch: ResetMatch = {
+    ...edited,
+    status: edit.status ?? "DONE",
+    winnerEntryId: edit.winnerEntryId,
+    score: edit.score !== undefined ? edit.score : edited.score,
+  };
+  const beforePlacings = placingsFromStandings(
+    computeStandings(entries, matches.map(asStandingsMatch)),
+  );
+  const afterPlacings = placingsFromStandings(
+    computeStandings(
+      entries,
+      matches.map((m) => asStandingsMatch(m.id === editedMatchId ? afterMatch : m)),
+    ),
+  );
+
+  const resetIds = new Set<string>();
+  for (const m of matches) {
+    if (m.stage !== "KNOCKOUT") continue;
+    for (const seed of [m.seedA, m.seedB]) {
+      if (!seed) continue;
+      if (resolveSeed(seed, beforePlacings) !== resolveSeed(seed, afterPlacings)) {
+        resetIds.add(m.id);
+      }
+    }
+  }
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const id of resetIds) {
+      const m = matches.find((x) => x.id === id);
+      if (m?.winnerEntryId && m.nextMatchId && !resetIds.has(m.nextMatchId)) {
+        resetIds.add(m.nextMatchId);
+        grew = true;
+      }
+    }
+  }
+
+  return matches
+    .filter((m) => resetIds.has(m.id))
+    .map((m) => {
+      const a = sideAfter(m, "A", afterPlacings, resetIds, matches);
+      const b = sideAfter(m, "B", afterPlacings, resetIds, matches);
+      return {
+        matchId: m.id,
+        label: m.label,
+        wasPlayed: wasPlayed(m.status),
+        a,
+        b,
+        status: itemStatus(a, b),
+      };
+    });
+}
+
+/**
+ * The reset list for an edited result, in either stage. Group matches use standings
+ * (before vs after) to see whether who qualifies changed; knockout matches follow
+ * the winner through the bracket. Save the ids as `resetMatchIds` in the EDIT event.
+ */
+export function resetsForEdit(
+  entries: StandingsEntry[],
+  matches: ResetMatch[],
+  matchId: string,
+  newWinnerEntryId: string,
+  newScore?: unknown,
+): ResetItem[] {
+  const edited = matches.find((m) => m.id === matchId);
+  if (!edited) return [];
+  if (edited.stage === "GROUP") {
+    return resetsForGroupResultEdit(entries, matches, matchId, {
+      winnerEntryId: newWinnerEntryId,
+      score: newScore,
+    });
+  }
+  return resetsForResultEdit(matches, matchId, newWinnerEntryId);
 }

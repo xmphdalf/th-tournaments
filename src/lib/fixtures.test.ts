@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   generateFixtures,
+  resetsForEdit,
+  resetsForGroupResultEdit,
   resetsForResultEdit,
   resolveSeed,
   summarizeFixtures,
   type BracketMatch,
   type FixtureInput,
   type GeneratedMatch,
+  type ResetMatch,
+  type StandingsEntry,
 } from "./fixtures";
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `e${i + 1}`);
@@ -670,5 +674,250 @@ describe("resetsForResultEdit", () => {
     sf1.winnerEntryId = sf1.entryAId;
     const [reset] = resetsForResultEdit(stored, sf1.id, sf1.entryBId!);
     expect(reset).toMatchObject({ label: "Final", wasPlayed: false, status: "WAITING" });
+  });
+});
+
+const standingEntry = (id: string, group: string | null = null): StandingsEntry => ({
+  id,
+  group,
+  withdrawnAt: null,
+  replacesId: null,
+});
+
+const resetMatch = (id: string, over: Partial<ResetMatch> = {}): ResetMatch => ({
+  id,
+  label: null,
+  stage: "GROUP",
+  status: "UPCOMING",
+  bestOf: 1,
+  entryAId: null,
+  entryBId: null,
+  seedA: null,
+  seedB: null,
+  nextMatchId: null,
+  nextSide: null,
+  winnerEntryId: null,
+  score: null,
+  ...over,
+});
+
+const played = (
+  id: string,
+  a: string,
+  b: string,
+  winner: string,
+  games: [number, number][] = [[11, 5]],
+): ResetMatch =>
+  resetMatch(id, {
+    stage: "GROUP",
+    status: "DONE",
+    entryAId: a,
+    entryBId: b,
+    winnerEntryId: winner,
+    score: { games: games.map(([x, y]) => ({ a: x, b: y })) },
+  });
+
+describe("resetsForGroupResultEdit", () => {
+  // Everyone plays everyone, top 2 in a final: A beat B, A beat C, B beat C → A then B, Final A vs B.
+  const tableEntries = [standingEntry("A"), standingEntry("B"), standingEntry("C")];
+  const table = (): ResetMatch[] => [
+    played("ab", "A", "B", "A"),
+    played("ac", "A", "C", "A"),
+    played("bc", "B", "C", "B"),
+    resetMatch("final", {
+      stage: "KNOCKOUT",
+      label: "Final",
+      status: "WAITING",
+      bestOf: 5,
+      seedA: "1",
+      seedB: "2",
+      entryAId: "A",
+      entryBId: "B",
+    }),
+  ];
+
+  it("resets the Final when 2nd in the table changes", () => {
+    // C beats B instead: A still 1st, C is 2nd.
+    const items = resetsForGroupResultEdit(tableEntries, table(), "bc", {
+      winnerEntryId: "C",
+      score: { games: [{ a: 5, b: 11 }] },
+    });
+    expect(items).toEqual([
+      {
+        matchId: "final",
+        label: "Final",
+        wasPlayed: false,
+        a: { kind: "entry", entryId: "A" },
+        b: { kind: "entry", entryId: "C" },
+        status: "UPCOMING",
+      },
+    ]);
+  });
+
+  it("resets nothing when the same two go through, even if the score changes", () => {
+    // A still beat B, just a different score: A then B still.
+    expect(
+      resetsForGroupResultEdit(tableEntries, table(), "ab", {
+        winnerEntryId: "A",
+        score: { games: [{ a: 11, b: 8 }] },
+      }),
+    ).toEqual([]);
+  });
+
+  it("says so when the Final was already played", () => {
+    const ms = table();
+    const final = ms[3]!;
+    final.status = "DONE";
+    final.winnerEntryId = "A";
+    const [item] = resetsForGroupResultEdit(tableEntries, ms, "bc", { winnerEntryId: "C" });
+    expect(item).toMatchObject({
+      matchId: "final",
+      wasPlayed: true,
+      b: { kind: "entry", entryId: "C" },
+    });
+  });
+
+  it("fills a Final that was still waiting on the table", () => {
+    const ms = table();
+    ms[3] = resetMatch("final", {
+      stage: "KNOCKOUT",
+      label: "Final",
+      status: "WAITING",
+      bestOf: 5,
+      seedA: "1",
+      seedB: "2",
+    });
+    // Before: B is 2nd (bc is B's win). After editing bc to C, 2nd becomes C. Both seeds change from unresolved?
+    // Before seeds resolve to A and B already from standings even if the Final sides aren't filled.
+    const items = resetsForGroupResultEdit(tableEntries, ms, "bc", { winnerEntryId: "C" });
+    expect(items).toEqual([
+      {
+        matchId: "final",
+        label: "Final",
+        wasPlayed: false,
+        a: { kind: "entry", entryId: "A" },
+        b: { kind: "entry", entryId: "C" },
+        status: "UPCOMING",
+      },
+    ]);
+  });
+
+  it("returns nothing for a knockout match, or an unknown one", () => {
+    expect(
+      resetsForGroupResultEdit(tableEntries, table(), "final", { winnerEntryId: "A" }),
+    ).toEqual([]);
+    expect(resetsForGroupResultEdit(tableEntries, table(), "nope", { winnerEntryId: "A" })).toEqual(
+      [],
+    );
+  });
+
+  it("resets the QF whose seed changed, and follows the old qualifier through later matches he won", () => {
+    // Two groups of 3, top 2: A1 vs B2 and B1 vs A2 in the "finals" as SF (4 qualifiers).
+    // Group A: a1 beat a2, a1 beat a3, a2 beat a3 → a1, a2.
+    // Group B: b1 beat b2, b1 beat b3, b2 beat b3 → b1, b2.
+    const entries = [
+      standingEntry("a1", "A"),
+      standingEntry("a2", "A"),
+      standingEntry("a3", "A"),
+      standingEntry("b1", "B"),
+      standingEntry("b2", "B"),
+      standingEntry("b3", "B"),
+    ];
+    const sf1 = resetMatch("sf1", {
+      stage: "KNOCKOUT",
+      label: "SF 1",
+      status: "DONE",
+      bestOf: 3,
+      seedA: "A1",
+      seedB: "B2",
+      entryAId: "a1",
+      entryBId: "b2",
+      winnerEntryId: "a1",
+      nextMatchId: "final",
+      nextSide: "A",
+      score: {
+        games: [
+          { a: 11, b: 5 },
+          { a: 11, b: 7 },
+        ],
+      },
+    });
+    const sf2 = resetMatch("sf2", {
+      stage: "KNOCKOUT",
+      label: "SF 2",
+      status: "DONE",
+      bestOf: 3,
+      seedA: "B1",
+      seedB: "A2",
+      entryAId: "b1",
+      entryBId: "a2",
+      winnerEntryId: "a2",
+      nextMatchId: "final",
+      nextSide: "B",
+    });
+    const final = resetMatch("final", {
+      stage: "KNOCKOUT",
+      label: "Final",
+      status: "UPCOMING",
+      bestOf: 5,
+      entryAId: "a1",
+      entryBId: "a2",
+    });
+    const ms: ResetMatch[] = [
+      played("a12", "a1", "a2", "a1"),
+      played("a13", "a1", "a3", "a1"),
+      played("a23", "a2", "a3", "a2"),
+      played("b12", "b1", "b2", "b1"),
+      played("b13", "b1", "b3", "b1"),
+      played("b23", "b2", "b3", "b2"),
+      sf1,
+      sf2,
+      final,
+    ];
+    // a3 beats a2: Group A is a1, a3. Seed A2 changes a2 → a3. SF 2 resets and so does the Final (a2 had won SF 2).
+    const items = resetsForGroupResultEdit(entries, ms, "a23", { winnerEntryId: "a3" });
+    expect(items.map((i) => i.matchId)).toEqual(["sf2", "final"]);
+    expect(items[0]).toMatchObject({
+      label: "SF 2",
+      wasPlayed: true,
+      a: { kind: "entry", entryId: "b1" },
+      b: { kind: "entry", entryId: "a3" },
+      status: "UPCOMING",
+    });
+    expect(items[1]).toMatchObject({
+      label: "Final",
+      wasPlayed: false,
+      a: { kind: "entry", entryId: "a1" },
+      b: { kind: "winnerOf", matchId: "sf2", label: "SF 2" },
+      status: "WAITING",
+    });
+  });
+
+  it("is what resetsForEdit uses for a group match, and the knockout path still works", () => {
+    expect(
+      resetsForEdit(tableEntries, table(), "bc", "C", { games: [{ a: 5, b: 11 }] }),
+    ).toHaveLength(1);
+    const ko: ResetMatch[] = [
+      resetMatch("qf1", {
+        stage: "KNOCKOUT",
+        label: "QF 1",
+        status: "DONE",
+        entryAId: "ananya",
+        entryBId: "rohan",
+        winnerEntryId: "ananya",
+        nextMatchId: "sf1",
+        nextSide: "A",
+      }),
+      resetMatch("sf1", {
+        stage: "KNOCKOUT",
+        label: "SF 1",
+        status: "WAITING",
+        entryAId: "ananya",
+      }),
+    ];
+    expect(resetsForEdit([], ko, "qf1", "rohan")[0]).toMatchObject({
+      matchId: "sf1",
+      a: { kind: "entry", entryId: "rohan" },
+    });
   });
 });

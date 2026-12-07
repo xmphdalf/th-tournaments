@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
+import { resetsForEdit, type ResetItem, type ResetMatch } from "@/lib/fixtures";
 import {
   isFresh,
   nextUndo,
@@ -107,11 +108,20 @@ export async function appendMatchEvent(
   const match = await tx.match.findUniqueOrThrow({
     where: { id: matchId },
     select: {
+      id: true,
+      gameId: true,
+      stage: true,
+      status: true,
       bestOf: true,
       entryAId: true,
       entryBId: true,
+      seedA: true,
+      seedB: true,
+      label: true,
       nextMatchId: true,
       nextSide: true,
+      winnerEntryId: true,
+      score: true,
       game: { select: { sport: true } },
       events: { orderBy: { seq: "asc" } },
     },
@@ -164,10 +174,12 @@ export async function appendMatchEvent(
 
   // "Finish & publish: the match becomes Done and the winner advances" (requirements §8, §9).
   // The winner fills the next match's side, if that match is fresh (no events, or none after
-  // its latest RESET). TODO(admin reset logic): an EDIT that changes who goes through should
-  // RESET later matches first, then advance the new winner; that is the edit-match flow.
+  // its latest RESET). An EDIT that changes who goes through, or who qualifies from a group,
+  // resets later matches (requirements §10) and then moves the new winner forward the same way.
   const previousWinnerId = input.type === "RESET" ? winnerId(reduce(info, events), match) : null;
-  if ((input.type === "PUBLISH" || input.type === "WALKOVER") && winnerEntryId) {
+  if (input.type === "EDIT" && winnerEntryId) {
+    await applyEditResets(tx, info, match, input, winnerEntryId);
+  } else if ((input.type === "PUBLISH" || input.type === "WALKOVER") && winnerEntryId) {
     await advanceWinner(tx, info, match.nextMatchId, match.nextSide, winnerEntryId);
   }
   if (input.type === "RESET" && previousWinnerId) {
@@ -216,6 +228,100 @@ async function setNextSides(
     [],
   );
   await tx.match.update({ where: { id: nextMatchId }, data: { entryAId, entryBId, status } });
+}
+
+type LoadedMatch = {
+  id: string;
+  gameId: string;
+  stage: "GROUP" | "KNOCKOUT";
+  status: "WAITING" | "UPCOMING" | "LIVE" | "DONE" | "WALKOVER";
+  bestOf: number;
+  entryAId: string | null;
+  entryBId: string | null;
+  seedA: string | null;
+  seedB: string | null;
+  label: string | null;
+  nextMatchId: string | null;
+  nextSide: "A" | "B" | null;
+  winnerEntryId: string | null;
+  score: unknown;
+};
+
+function entryOf(side: ResetItem["a"]): string | null {
+  return side?.kind === "entry" ? side.entryId : null;
+}
+
+/** Reset the matches `resetsForEdit` names, then advance a knockout winner like publish. */
+async function applyEditResets(
+  tx: Prisma.TransactionClient,
+  info: MatchInfo,
+  match: LoadedMatch,
+  input: Extract<AdminEventInput, { type: "EDIT" }>,
+  winnerEntryId: string,
+) {
+  const rows = await tx.match.findMany({
+    where: { gameId: match.gameId },
+    select: {
+      id: true,
+      label: true,
+      stage: true,
+      status: true,
+      bestOf: true,
+      entryAId: true,
+      entryBId: true,
+      seedA: true,
+      seedB: true,
+      nextMatchId: true,
+      nextSide: true,
+      winnerEntryId: true,
+      score: true,
+    },
+  });
+  // The edited match is already saved; put the pre-edit snapshot back for "before".
+  const before: ResetMatch[] = rows.map((m) =>
+    m.id === match.id
+      ? {
+          ...m,
+          status: match.status,
+          winnerEntryId: match.winnerEntryId,
+          score: match.score,
+        }
+      : m,
+  );
+  const entries = await tx.entry.findMany({
+    where: { gameId: match.gameId },
+    select: { id: true, group: true, withdrawnAt: true, replacesId: true },
+  });
+  const items = resetsForEdit(entries, before, match.id, winnerEntryId, { games: input.games });
+
+  for (const item of items) {
+    const row = rows.find((m) => m.id === item.matchId);
+    if (!row) continue;
+    const entryAId = entryOf(item.a);
+    const entryBId = entryOf(item.b);
+    await tx.matchEvent.deleteMany({ where: { matchId: item.matchId } });
+    const { status } = reduce(
+      { sport: info.sport, bestOf: row.bestOf, bothSidesKnown: !!entryAId && !!entryBId },
+      [],
+    );
+    await tx.match.update({
+      where: { id: item.matchId },
+      data: {
+        entryAId,
+        entryBId,
+        status,
+        winnerEntryId: null,
+        score: Prisma.DbNull,
+        startedAt: null,
+        finishedAt: null,
+        noShowAt: null,
+      },
+    });
+  }
+
+  if (match.stage === "KNOCKOUT") {
+    await advanceWinner(tx, info, match.nextMatchId, match.nextSide, winnerEntryId);
+  }
 }
 
 async function advanceWinner(

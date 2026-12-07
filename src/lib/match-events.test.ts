@@ -6,9 +6,14 @@ import { ScoringError } from "./scoring/reduce";
 type Row = { seq: number; type: string; payload: unknown; byId: string; createdAt: Date };
 type M = {
   id: string;
+  gameId?: string;
+  stage?: "GROUP" | "KNOCKOUT";
   bestOf: number;
   entryAId: string | null;
   entryBId: string | null;
+  seedA?: string | null;
+  seedB?: string | null;
+  label?: string | null;
   nextMatchId: string | null;
   nextSide: "A" | "B" | null;
   status?: string;
@@ -17,8 +22,15 @@ type M = {
   events: Row[];
 };
 
+type EntryRow = {
+  id: string;
+  group: string | null;
+  withdrawnAt: Date | null;
+  replacesId: string | null;
+};
+
 /** In-memory stand-in for the few Prisma calls appendMatchEvent makes. */
-function fakeTx(matches: M[], sport = "TABLE_TENNIS") {
+function fakeTx(matches: M[], sport = "TABLE_TENNIS", entries: EntryRow[] = []) {
   const byId = (id: string) => matches.find((m) => m.id === id);
   const tx = {
     match: {
@@ -31,6 +43,8 @@ function fakeTx(matches: M[], sport = "TABLE_TENNIS") {
         const m = byId(where.id);
         return m ? { ...m, _count: { events: m.events.length } } : null;
       },
+      findMany: async ({ where }: { where: { gameId: string } }) =>
+        matches.filter((m) => (m.gameId ?? "g1") === where.gameId),
       update: async ({ where, data }: { where: { id: string }; data: Partial<M> }) => {
         Object.assign(byId(where.id)!, data);
       },
@@ -39,6 +53,12 @@ function fakeTx(matches: M[], sport = "TABLE_TENNIS") {
       create: async ({ data }: { data: Row & { matchId: string } }) => {
         byId(data.matchId)!.events.push(data);
       },
+      deleteMany: async ({ where }: { where: { matchId: string } }) => {
+        byId(where.matchId)!.events = [];
+      },
+    },
+    entry: {
+      findMany: async () => entries,
     },
   };
   return tx as unknown as Prisma.TransactionClient;
@@ -46,6 +66,9 @@ function fakeTx(matches: M[], sport = "TABLE_TENNIS") {
 
 const qf = (): M => ({
   id: "qf1",
+  gameId: "g1",
+  stage: "KNOCKOUT",
+  label: "QF 1",
   bestOf: 1,
   entryAId: "ananya",
   entryBId: "rohan",
@@ -55,6 +78,9 @@ const qf = (): M => ({
 });
 const sf = (): M => ({
   id: "sf1",
+  gameId: "g1",
+  stage: "KNOCKOUT",
+  label: "SF 1",
   bestOf: 3,
   entryAId: null,
   entryBId: "kaushik",
@@ -176,5 +202,121 @@ describe("appendMatchEvent", () => {
     const tx = fakeTx([m, next]);
     await appendMatchEvent(tx, "qf1", "neha", { type: "WALKOVER", withdrew: "B" });
     expect(next).toMatchObject({ entryAId: "ananya", entryBId: "kaushik", status: "UPCOMING" });
+  });
+
+  it("on EDIT, resets later matches and moves the new winner forward", async () => {
+    const m = qf();
+    const next = sf();
+    const tx = fakeTx([m, next]);
+    await appendMatchEvent(tx, "qf1", "neha", { type: "START", mode: "SIMPLE" });
+    for (let i = 0; i < 11; i++)
+      await appendMatchEvent(tx, "qf1", "neha", { type: "POINT", side: "A" });
+    await appendMatchEvent(tx, "qf1", "neha", { type: "PUBLISH" });
+    expect(next.entryAId).toBe("ananya");
+    const r = await appendMatchEvent(tx, "qf1", "kaushik", {
+      type: "EDIT",
+      games: [
+        { a: 8, b: 11 },
+        { a: 11, b: 9 },
+        { a: 7, b: 11 },
+      ],
+      winner: "B",
+      resetMatchIds: ["sf1"],
+    });
+    expect(r).toMatchObject({ status: "DONE", winner: "B", winnerEntryId: "rohan" });
+    expect(next).toMatchObject({
+      entryAId: "rohan",
+      entryBId: "kaushik",
+      status: "UPCOMING",
+      winnerEntryId: null,
+      events: [],
+    });
+  });
+
+  it("on a group EDIT, resets the Final when 2nd in the table changes", async () => {
+    const entries: EntryRow[] = ["A", "B", "C"].map((id) => ({
+      id,
+      group: null,
+      withdrawnAt: null,
+      replacesId: null,
+    }));
+    const league = (
+      id: string,
+      a: string,
+      b: string,
+      winner: string,
+      games: [number, number],
+    ): M => ({
+      id,
+      gameId: "g1",
+      stage: "GROUP",
+      bestOf: 1,
+      entryAId: a,
+      entryBId: b,
+      nextMatchId: null,
+      nextSide: null,
+      status: "DONE",
+      winnerEntryId: winner,
+      score: { games: [{ a: games[0], b: games[1] }] },
+      events: [],
+    });
+    const ab = league("ab", "A", "B", "A", [11, 5]);
+    const ac = league("ac", "A", "C", "A", [11, 5]);
+    const bc = league("bc", "B", "C", "B", [11, 5]);
+    const final: M = {
+      id: "final",
+      gameId: "g1",
+      stage: "KNOCKOUT",
+      label: "Final",
+      bestOf: 5,
+      entryAId: "A",
+      entryBId: "B",
+      seedA: "1",
+      seedB: "2",
+      nextMatchId: null,
+      nextSide: null,
+      status: "WAITING",
+      events: [
+        { seq: 1, type: "START", payload: { mode: "SIMPLE" }, byId: "neha", createdAt: new Date() },
+      ],
+    };
+    const tx = fakeTx([ab, ac, bc, final], "TABLE_TENNIS", entries);
+    await appendMatchEvent(tx, "bc", "kaushik", {
+      type: "EDIT",
+      games: [{ a: 5, b: 11 }],
+      winner: "B",
+      resetMatchIds: ["final"],
+    });
+    expect(bc).toMatchObject({ status: "DONE", winnerEntryId: "C" });
+    expect(final).toMatchObject({
+      entryAId: "A",
+      entryBId: "C",
+      status: "UPCOMING",
+      winnerEntryId: null,
+      events: [],
+    });
+  });
+
+  it("does not reset later matches when the EDIT keeps the same winner", async () => {
+    const m = qf();
+    m.status = "DONE";
+    m.winnerEntryId = "ananya";
+    m.score = { games: [{ a: 11, b: 8 }] };
+    const next = sf();
+    next.entryAId = "ananya";
+    next.status = "UPCOMING";
+    next.entryBId = "kaushik";
+    next.events = [
+      { seq: 1, type: "START", payload: { mode: "SIMPLE" }, byId: "neha", createdAt: new Date() },
+    ];
+    await appendMatchEvent(fakeTx([m, next]), "qf1", "kaushik", {
+      type: "EDIT",
+      games: [{ a: 11, b: 5 }],
+      winner: "A",
+      resetMatchIds: [],
+    });
+    expect(next.entryAId).toBe("ananya");
+    expect(next.entryBId).toBe("kaushik");
+    expect(next.events).toHaveLength(1);
   });
 });
