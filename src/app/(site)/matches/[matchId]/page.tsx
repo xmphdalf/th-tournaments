@@ -1,11 +1,226 @@
-import { ScreenPlaceholder } from "@/components/screen-placeholder";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AutoRefresh } from "@/components/site/auto-refresh";
+import { AppHeader } from "@/components/shell/app-header";
+import { MatchChip } from "@/components/ui/chip";
+import { cn } from "@/lib/cn";
+import { getMatchPage, type MatchPage } from "@/lib/queries/site";
 
-// Mock: design/mock/Match-Live.dc.html. Full list in docs/design.md §4.
-export default function SiteMatchesMatchidPage() {
+// Mocks: design/mock/Match-Live.dc.html (live, upcoming, done, walkover states),
+// Match-Carrom.dc.html, and the phone versions M-Match-*.dc.html.
+
+const TONE = { ink: "text-ink", live: "text-live-dark", muted: "text-muted" } as const;
+
+export default async function MatchPageRoute({ params }: { params: Promise<{ matchId: string }> }) {
+  const { matchId } = await params;
+  const m = await getMatchPage(matchId);
+  if (!m) notFound();
+  const carrom = m.sport === "CARROM";
+  const backHref = `/games/${m.gameId}`;
+
   return (
-    <ScreenPlaceholder
-      title="Match"
-      mocks="Match-Live (state), Match-Carrom · M-Match-Live, M-Match-Carrom"
-    />
+    <>
+      <AppHeader back={{ label: m.gameName, href: backHref }} />
+      {m.status === "LIVE" && <AutoRefresh />}
+      <main className="mx-auto flex max-w-[1104px] flex-col gap-5 px-5 pt-5 pb-8 leading-[normal] text-ink tabular-nums md:gap-8 md:px-8 md:pt-10 md:pb-20">
+        <div className="flex flex-wrap items-center gap-2.5 md:gap-3.5">
+          <Link
+            href={backHref}
+            className="hidden h-11 items-center text-[14px] font-medium text-muted no-underline hover:text-muted md:inline-flex"
+          >
+            ← {m.gameName}
+          </Link>
+          <span className="flex-1 text-[13.5px] text-muted md:flex-none md:grow md:text-right md:text-[14px]">
+            <span className="md:hidden">{m.infoShort}</span>
+            <span className="hidden md:inline">{m.info}</span>
+          </span>
+          <MatchChip status={m.status} className="h-[26px] text-[12px] md:h-7 md:text-[12.5px]" />
+        </div>
+
+        <Score m={m} carrom={carrom} />
+
+        {carrom ? (
+          <div className="grid gap-5 md:grid-cols-[repeat(auto-fit,minmax(380px,1fr))] md:gap-8">
+            {m.games.length > 0 && <CarromGames m={m} />}
+            {m.rounds && (
+              <section aria-labelledby="rounds">
+                <h2 id="rounds" className="m-0 mb-1.5 text-[17px] font-bold md:mb-2 md:text-[18px]">
+                  {m.rounds.title}
+                </h2>
+                {m.rounds.rows.map((r) => (
+                  <div
+                    key={r.n}
+                    className="flex justify-between border-t border-divider py-3 text-[14.5px] md:py-3.5 md:text-[15px]"
+                  >
+                    <span className="text-muted">{r.n}</span>
+                    <b className="font-semibold">{r.text}</b>
+                  </div>
+                ))}
+              </section>
+            )}
+          </div>
+        ) : (
+          m.games.length > 0 && <Games m={m} />
+        )}
+
+        {m.foot && (
+          <p className="m-0 text-[13px] leading-[1.5] text-muted md:leading-[normal]">{m.foot}</p>
+        )}
+      </main>
+    </>
+  );
+}
+
+function Side({ m, side, carrom }: { m: MatchPage; side: "a" | "b"; carrom: boolean }) {
+  const name = side === "a" ? m.a : m.b;
+  const bold = side === "a" ? m.boldA : m.boldB;
+  const note = side === "a" ? m.noteA : m.noteB;
+  const ini = side === "a" ? m.initialsA : m.initialsB;
+  return (
+    <div className="text-center">
+      {!carrom && (
+        <div className="mx-auto mb-3.5 hidden size-[72px] items-center justify-center rounded-full bg-white text-[22px] font-bold md:flex">
+          {ini}
+        </div>
+      )}
+      <div className={cn("text-[20px] md:text-[28px]", bold ? "font-bold" : "font-medium")}>
+        {name}
+      </div>
+      {!carrom && (
+        <div className="mt-1 h-4 text-[12px] font-semibold text-brand md:mt-1.5 md:h-[18px] md:text-[13px]">
+          {note}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Score({ m, carrom }: { m: MatchPage; carrom: boolean }) {
+  const number = m.scoreline && (
+    <div className="text-[96px] leading-none font-extrabold tracking-[-0.04em] md:text-[120px]">
+      {m.scoreline.a}
+      <span className="mx-3.5 font-normal text-faint md:mx-4">:</span>
+      {m.scoreline.b}
+    </div>
+  );
+  const big = !m.scoreline && m.big && (
+    <>
+      <div className="text-center text-[30px] leading-[1.2] font-extrabold md:hidden">
+        {m.bigLines?.map((l) => (
+          <div key={l}>{l}</div>
+        ))}
+      </div>
+      <div className="hidden text-[44px] leading-[1.1] font-extrabold tracking-[-0.02em] md:block">
+        {m.big}
+      </div>
+    </>
+  );
+  return (
+    <section
+      aria-label="Score"
+      className="flex flex-col items-center gap-[18px] rounded-3xl bg-surface px-5 py-7 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center md:gap-6 md:rounded-[28px] md:px-10 md:py-12"
+    >
+      <div className="grid w-full grid-cols-2 md:contents">
+        <div className="md:order-1">
+          <Side m={m} side="a" carrom={carrom} />
+        </div>
+        <div className="md:order-3">
+          <Side m={m} side="b" carrom={carrom} />
+        </div>
+      </div>
+      <div className="flex flex-col items-center gap-[18px] text-center md:order-2 md:block">
+        {number}
+        {big}
+        <div className="text-[14px] text-muted md:mt-3.5 md:text-[15px]">{m.sub}</div>
+      </div>
+    </section>
+  );
+}
+
+function dash(n: number | null) {
+  return n === null ? "–" : String(n);
+}
+
+function Games({ m }: { m: MatchPage }) {
+  return (
+    <section aria-labelledby="games" className="flex flex-col">
+      <h2 id="games" className="m-0 mb-1.5 text-[17px] font-bold md:mb-2 md:text-[18px]">
+        Games
+      </h2>
+      {m.games.map((g) => (
+        <div
+          key={g.n}
+          className="flex items-center gap-3 border-t border-divider py-3.5 md:grid md:grid-cols-[120px_1fr_1fr_140px] md:gap-4 md:py-4"
+        >
+          <span className="w-16 text-[13.5px] text-muted md:w-auto md:text-[14px]">{g.n}</span>
+          <span className="flex-1 text-[16px] font-semibold md:hidden">
+            {g.a === null ? "–" : `${g.a} – ${g.b}`}
+          </span>
+          <span
+            className={cn(
+              "hidden text-[17px] md:block",
+              g.winner === "a" ? "font-bold" : "font-normal",
+            )}
+          >
+            {m.a} {dash(g.a)}
+          </span>
+          <span
+            className={cn(
+              "hidden text-[17px] md:block",
+              g.winner === "b" ? "font-bold" : "font-normal",
+            )}
+          >
+            {m.b} {dash(g.b)}
+          </span>
+          <span
+            className={cn(
+              "text-[13.5px] font-semibold md:justify-self-end md:text-[14px]",
+              TONE[g.tone],
+            )}
+          >
+            {g.status}
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function CarromGames({ m }: { m: MatchPage }) {
+  return (
+    <section aria-labelledby="games">
+      <h2 id="games" className="m-0 mb-1.5 text-[17px] font-bold md:mb-2 md:text-[18px]">
+        Games
+      </h2>
+      {m.games.map((g) => (
+        <div
+          key={g.n}
+          className="flex justify-between border-t border-divider py-3.5 text-[15px] md:py-4 md:text-[16px]"
+        >
+          <span className="text-muted md:text-[14px]">{g.n}</span>
+          <span className="font-semibold md:hidden">
+            {dash(g.a)} – {dash(g.b)}
+          </span>
+          <span className="hidden md:inline">
+            {g.winner === "a" ? (
+              <b>
+                {m.a} {dash(g.a)}
+              </b>
+            ) : (
+              `${m.a} ${dash(g.a)}`
+            )}{" "}
+            –{" "}
+            {g.winner === "b" ? (
+              <b>
+                {dash(g.b)} {m.b}
+              </b>
+            ) : (
+              `${dash(g.b)} ${m.b}`
+            )}
+          </span>
+          <span className={cn("font-semibold md:text-[14px]", TONE[g.tone])}>{g.status}</span>
+        </div>
+      ))}
+    </section>
   );
 }
