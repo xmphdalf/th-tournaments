@@ -1,17 +1,242 @@
+import Link from "next/link";
+import { AutoRefresh } from "@/components/site/auto-refresh";
 import { AppHeader } from "@/components/shell/app-header";
-import { ScreenPlaceholder } from "@/components/screen-placeholder";
+import { ButtonLink } from "@/components/ui/button";
+import { Chip, LiveTag } from "@/components/ui/chip";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LogoMark } from "@/components/ui/logo";
+import { SportIcon } from "@/components/ui/sport";
+import { cn } from "@/lib/cn";
+import { formatDateRange } from "@/lib/format";
+import { requireSession } from "@/lib/guards";
+import { getHome, type MyMatch } from "@/lib/queries/site";
 
-// Mock: design/mock/Main.dc.html. Full list in docs/design.md §4.
-export default async function SitePage() {
+// Mocks: design/mock/Main.dc.html (role: player / viewer / scorer), Home-Viewer;
+// M-Home.dc.html (role), M-Home-Viewer, M-Home-Scorer.
+export default async function HomePage() {
+  const viewer = await requireSession();
+  const home = await getHome(viewer.personId);
+  const t = home.tournament;
+
   return (
     <>
       <AppHeader />
-      (
-      <ScreenPlaceholder
-        title="Home"
-        mocks="Main, Home-Viewer · M-Home, M-Home-Viewer, M-Home-Scorer"
-      />
-      )
+      {home.live.length > 0 && <AutoRefresh />}
+      <main className="mx-auto flex max-w-[1104px] leading-[normal] flex-col gap-8 pt-5 pb-8 text-ink md:gap-14 md:px-8 md:pt-12 md:pb-20">
+        {home.mine.length > 0 && (
+          <section aria-labelledby="mine" className="flex flex-col gap-3 md:gap-[18px]">
+            <div className="flex items-baseline justify-between px-5 md:px-0">
+              <h2 id="mine" className="m-0 text-[18px] font-bold md:text-[20px]">
+                Your matches
+              </h2>
+              <span className="text-[13px] text-muted md:text-[14px]">
+                {home.mine.length} coming up
+              </span>
+            </div>
+            <div className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-5 md:grid md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] md:gap-3 md:overflow-visible md:px-0">
+              {home.mine.map((m, i) => (
+                <MyMatchCard key={m.id} match={m} next={i === 0} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {t ? (
+          <section aria-labelledby="tour" className="flex flex-col gap-3.5 px-5 md:gap-5 md:px-0">
+            <div className="md:flex md:flex-wrap md:items-center md:gap-3">
+              <h1
+                id="tour"
+                className="m-0 text-[26px] leading-[1.2] font-bold tracking-[-0.02em] md:text-[32px] md:leading-normal"
+              >
+                {t.name}
+              </h1>
+              <div className="mt-2 flex items-center gap-2.5 md:contents">
+                <Chip
+                  tone="done"
+                  dot
+                  className="h-6 gap-1.5 px-[9px] text-[12px] md:h-[26px] md:px-2.5 md:text-[12.5px]"
+                >
+                  Running
+                </Chip>
+                <span className="hidden flex-1 md:block" />
+                <span className="text-[13px] text-muted md:text-[14px]">
+                  {formatDateRange(t.startsOn, t.endsOn)}
+                  <span className="hidden md:inline">
+                    {home.cricketSoon ? " · cricket coming soon" : ""}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            {/* Desktop: cards */}
+            <div className="hidden gap-3 md:grid md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
+              {home.sports.map((s) => (
+                <Link
+                  key={s.sport}
+                  href={s.href}
+                  className="flex flex-col gap-[22px] rounded-[18px] border border-border p-5 text-ink no-underline hover:text-ink"
+                >
+                  <span className="flex items-center justify-between">
+                    <span className="flex size-11 items-center justify-center rounded-xl bg-surface">
+                      <SportIcon sport={s.sport} size={22} />
+                    </span>
+                    {s.live && <LiveTag />}
+                  </span>
+                  <span>
+                    <span className="block text-[16px] font-bold">{s.name}</span>
+                    <span className="mt-1 block text-[14px] text-muted">{s.status}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+
+            {/* Phone: list */}
+            <div className="overflow-hidden rounded-[18px] border border-border md:hidden">
+              {home.sports.map((s, i) => (
+                <Link
+                  key={s.sport}
+                  href={s.href}
+                  className={cn(
+                    "flex items-center gap-3.5 px-4 py-3 text-ink no-underline hover:text-ink",
+                    i > 0 && "border-t border-divider",
+                  )}
+                >
+                  <span className="flex size-10 flex-none items-center justify-center rounded-xl bg-surface">
+                    <SportIcon sport={s.sport} size={20} />
+                  </span>
+                  <span className="flex-1">
+                    <span className="block text-[15.5px] font-bold">{s.name}</span>
+                    <span className="mt-0.5 block text-[13px] text-muted">{s.status}</span>
+                  </span>
+                  {s.live && (
+                    <span className="inline-flex items-center gap-[5px] text-[11.5px] font-bold text-live-dark">
+                      <span aria-hidden="true" className="size-1.5 rounded-full bg-live" />
+                      Live
+                    </span>
+                  )}
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className="text-placeholder"
+                  >
+                    <path d="M9 5l7 7-7 7" />
+                  </svg>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : (
+          <section className="flex flex-col items-start gap-4 px-5 md:px-0">
+            <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] md:text-[32px]">
+              No tournament running right now
+            </h1>
+            {viewer.isAdmin && (
+              <ButtonLink href="/admin/tournaments/new">New tournament</ButtonLink>
+            )}
+          </section>
+        )}
+
+        {home.live.length > 0 && (
+          <section aria-labelledby="live" className="flex flex-col gap-2.5 px-5 md:gap-1.5 md:px-0">
+            <div className="flex items-center gap-2 md:mb-2 md:gap-2.5">
+              <span aria-hidden="true" className="size-2 rounded-full bg-live" />
+              <h2 id="live" className="m-0 text-[18px] font-bold md:text-[20px]">
+                Live now
+              </h2>
+            </div>
+            {home.live.map((m) => (
+              <Link
+                key={m.id}
+                href={`/matches/${m.id}`}
+                className="text-ink no-underline hover:text-ink"
+              >
+                {/* Desktop row */}
+                <span className="hidden grid-cols-[160px_minmax(0,1fr)_auto_minmax(0,1fr)_160px] items-center gap-5 border-t border-divider py-5 md:grid">
+                  <span className="text-[14px] text-muted">{m.title}</span>
+                  <span className="truncate text-right text-[17px] font-semibold">{m.a}</span>
+                  <span className="text-[26px] font-extrabold tracking-[0.02em] tabular-nums">
+                    {m.games}
+                  </span>
+                  <span className="truncate text-[17px] font-semibold">{m.b}</span>
+                  <span className="text-right text-[14px] text-muted tabular-nums">{m.now}</span>
+                </span>
+                {/* Phone card */}
+                <span className="flex flex-col gap-2.5 rounded-card bg-surface p-4 md:hidden">
+                  <span className="flex justify-between text-[13px] text-muted">
+                    <span>{m.title}</span>
+                    <span className="tabular-nums">{m.now}</span>
+                  </span>
+                  <span className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                    <span className="truncate text-[16px] font-semibold">{m.a}</span>
+                    <span className="text-[24px] font-extrabold tabular-nums">{m.games}</span>
+                    <span className="truncate text-right text-[16px] font-semibold">{m.b}</span>
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </section>
+        )}
+
+        <section aria-labelledby="past" className="flex flex-col gap-2.5 px-5 md:gap-3.5 md:px-0">
+          <h2 id="past" className="m-0 text-[18px] font-bold md:text-[20px]">
+            Past tournaments
+          </h2>
+          {home.past.length ? (
+            home.past.map((p) => (
+              <p key={p.id} className="m-0 border-t border-divider py-4 text-[16px] font-semibold">
+                {p.name}
+                <span className="ml-3 text-[14px] font-normal text-muted">
+                  {formatDateRange(p.startsOn, p.endsOn)}
+                </span>
+              </p>
+            ))
+          ) : (
+            <EmptyState className="p-5 text-[14px] md:p-6 md:text-[15px]">
+              None yet. {t?.shortName ?? "This tournament"} will show here once it&apos;s over.
+            </EmptyState>
+          )}
+        </section>
+      </main>
     </>
+  );
+}
+
+function MyMatchCard({ match, next }: { match: MyMatch; next: boolean }) {
+  return (
+    <Link
+      href={`/matches/${match.id}`}
+      className={cn(
+        "relative flex w-[290px] flex-none snap-start flex-col gap-3.5 overflow-hidden rounded-[18px] p-5 no-underline md:w-auto md:gap-[18px] md:rounded-[20px] md:p-6",
+        next ? "bg-brand text-white hover:text-white" : "bg-surface text-ink hover:text-ink",
+      )}
+    >
+      {next && (
+        <LogoMark className="absolute -top-[30px] -right-[30px] hidden h-[166px] w-[150px] text-white opacity-[0.08] md:block" />
+      )}
+      <span
+        className={cn("relative text-[13px] font-semibold", next ? "text-white/85" : "text-muted")}
+      >
+        {match.title}
+      </span>
+      <span className="relative text-[26px] font-bold tracking-[-0.02em] md:text-[30px]">
+        vs {match.opponent}
+      </span>
+      <span
+        className={cn(
+          "relative flex justify-between text-[14px]",
+          next ? "text-white/90" : "text-muted",
+        )}
+      >
+        <b className={cn("font-bold", next ? "text-white" : "text-ink")}>{match.when}</b>
+        <span>{match.venue}</span>
+      </span>
+    </Link>
   );
 }
