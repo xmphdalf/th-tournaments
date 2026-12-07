@@ -338,6 +338,7 @@ enum MatchEventType {
   WALKOVER // { withdrew: "A" | "B" }
   REPLACE // { side, outEntryId, inEntryId }
   EDIT // { games, winner, resetMatchIds }
+  RESET // voids every earlier event on the match (admin reset); the reducer ignores what came before the latest one
 }
 
 /// Append-only. Undo appends an UNDO event; nothing is ever updated or deleted.
