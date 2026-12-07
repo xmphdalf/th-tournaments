@@ -16,6 +16,16 @@
   --color-border: #e4e6ee;
   --color-divider: #eef0f4;
 
+  /* Colours used by the mocks that design.md §2 doesn't list. */
+  --color-ink-2: #3a3f52; /* note text on tinted panels */
+  --color-border-strong: #d5d8e3; /* inputs, secondary buttons, radio cards, dashed empty boxes */
+  --color-chip: #f1f2f5; /* neutral chips, segmented-control track */
+  --color-select-bg: #f7f8ff; /* selected radio card / ticked game */
+  --color-select-border: #c9cff5; /* border of the same */
+  --color-faint: #b8bdd0; /* the ":" between scores */
+  --color-placeholder: #a9aec0;
+  --color-ok-dot: #2f9e44; /* dot in the Running chip */
+
   --color-live: #e03131;
   --color-live-dark: #b42323;
   --color-live-bg: #ffecec;
@@ -24,6 +34,12 @@
   --color-warn: #8a4b00;
   --color-warn-bg: #fff8ec;
   --color-warn-dot: #e8890c;
+  --color-warn-border: #f1d9b0;
+  --color-warn-divider: #f3e4c8;
+  --color-warn-soft: #fffbf3; /* panel behind "rows need a look" */
+  --color-warn-chip: #fff4e0; /* Walkover chip */
+  --color-live-soft: #fff1f1; /* footer strip of a live bracket card */
+  --color-live-border: #f2a3a3; /* border of a live bracket card */
 
   --color-tt: #c2410c;
   --color-tt-bg: #fff0e6;
