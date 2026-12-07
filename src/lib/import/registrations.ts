@@ -4,6 +4,8 @@
  * then upserts by email in one transaction.
  */
 
+import { z } from "zod";
+
 export type EventKey =
   | "TT_SINGLES"
   | "TT_DOUBLES"
@@ -106,6 +108,7 @@ export type ParsedPerson = {
 
 export type ParseResult = {
   columnMap: { question: string; field: Field | null }[];
+  invalidRows: { row: number; reason: string }[];
   responses: number;
   people: ParsedPerson[];
   pairs: Record<string, [string, string][]>; // event → [emailA, emailB]
@@ -129,10 +132,25 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
   // Latest submission per email wins.
   const byEmail = new Map<string, ParsedPerson>();
   const issues: Issue[] = [];
-  for (const r of rows) {
+  const invalidRows: ParseResult["invalidRows"] = [];
+  for (const [index, r] of rows.entries()) {
     const email = get(r, "email").toLowerCase();
-    if (!email) continue;
+
     const submittedAt = get(r, "timestamp");
+    const valid = z
+      .object({ email: z.email(), name: z.string().min(1), timestamp: z.number().finite() })
+      .safeParse({
+        email,
+        name: get(r, "name"),
+        timestamp: Date.parse(submittedAt),
+      });
+    if (!valid.success) {
+      invalidRows.push({
+        row: index + 2,
+        reason: valid.error.issues.map((i) => i.path.join(".")).join(", "),
+      });
+      continue;
+    }
     const prev = byEmail.get(email);
     if (prev && Date.parse(prev.submittedAt) > Date.parse(submittedAt)) continue;
     const events: EventKey[] = [];
@@ -234,5 +252,5 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
     }
   }
 
-  return { columnMap, responses: rows.length, people, pairs, issues };
+  return { columnMap, invalidRows, responses: rows.length, people, pairs, issues };
 }
