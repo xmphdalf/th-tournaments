@@ -106,10 +106,10 @@ export function CarromPad({
       );
       if (ok) setForm(EMPTY);
     });
-  const undo = () => guard("undo", () => send({ type: "UNDO" }));
+  const undo = () => canUndo && guard("undo", () => send({ type: "UNDO" }));
   const queenCounts = w ? (w === "A" ? sa : sb) < QUEEN_LIMIT : true;
 
-  const step = (label: string, onClick: () => void, opts: { off?: boolean; big?: boolean }) => (
+  const step = (label: string, onClick: () => void, opts: { off?: boolean; big?: boolean; webInk?: boolean }) => (
     <button
       type="button"
       aria-label={label}
@@ -117,7 +117,7 @@ export function CarromPad({
       className={cn(
         "size-11 touch-manipulation rounded-xl border border-border-strong bg-white text-[20px] font-semibold",
         opts.big && "md:size-12",
-        opts.off ? "text-placeholder" : "text-ink",
+        opts.off && !opts.webInk ? "text-placeholder" : "text-ink",
       )}
     >
       {label.startsWith("Fewer") || label.startsWith("Remove") ? "−" : "+"}
@@ -158,8 +158,7 @@ export function CarromPad({
       <button
         type="button"
         onClick={undo}
-        disabled={!canUndo}
-        className="h-14 touch-manipulation rounded-[14px] border border-border-strong bg-white text-[15px] font-semibold text-ink disabled:opacity-50"
+        className="h-14 touch-manipulation rounded-[14px] border border-border-strong bg-white text-[15px] font-semibold text-ink"
       >
         Undo
       </button>
@@ -184,7 +183,7 @@ export function CarromPad({
     >
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="m-0 text-[17px] font-bold md:text-[20px]">Round {roundNo}</h2>
-        <span className="truncate text-[12.5px] text-muted md:hidden">{history}</span>
+        <span className="min-w-0 text-[12.5px] text-muted md:hidden">{history}</span>
       </div>
       {winnerRadios}
       {detailed ? (
@@ -240,7 +239,7 @@ export function CarromPad({
                 <div key={s} className="flex items-center justify-between">
                   <span className={cn("text-[15px]", n > 0 ? "font-semibold text-warn" : "text-ink")}>{name(s)}</span>
                   <span className="flex items-center gap-1">
-                    {step(`Remove a foul for ${name(s)}`, () => set({ [key]: Math.max(0, n - 1) }), { off: n === 0 })}
+                    {step(`Remove a foul for ${name(s)}`, () => set({ [key]: Math.max(0, n - 1) }), { off: n === 0, webInk: true })}
                     <span className={cn("w-9 text-center text-[18px] font-extrabold tabular-nums", n > 0 && "text-warn")}>{n}</span>
                     {step(`Add a foul for ${name(s)}`, () => set({ [key]: Math.min(9, n + 1) }), {})}
                   </span>
@@ -344,7 +343,6 @@ export function CarromPad({
           <span className="text-[14px] text-muted">
             {title} · Game {gameNo} to 25
           </span>
-          {modeSwitch(true)}
           <CantContinueButton web onClick={() => view.kind === "playing" && setAsking(true)} />
         </div>
 
@@ -408,8 +406,7 @@ export function CarromPad({
                 <button
                   type="button"
                   onClick={undo}
-                  disabled={!canUndo}
-                  className="h-14 w-full touch-manipulation rounded-[14px] border border-border-strong bg-white text-[15px] font-semibold text-ink disabled:opacity-50 md:w-auto md:min-w-60 md:px-5"
+                  className="h-14 w-full touch-manipulation rounded-[14px] border border-border-strong bg-white text-[15px] font-semibold text-ink md:w-auto md:min-w-60 md:px-5"
                 >
                   {view.kind === "match-over" && view.retired ? "Undo" : "Undo last round"}
                 </button>

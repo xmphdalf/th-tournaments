@@ -209,13 +209,11 @@ export function PublishedPanel({ headline, className = PANEL_EDGE }: { headline:
 export function UndoButton({
   label,
   onClick,
-  disabled,
   className,
   icon = true,
 }: {
   label: string;
   onClick: () => void;
-  disabled?: boolean;
   className?: string;
   icon?: boolean;
 }) {
@@ -223,9 +221,8 @@ export function UndoButton({
     <button
       type="button"
       onClick={onClick}
-      disabled={disabled}
       className={cn(
-        "inline-flex h-[52px] touch-manipulation items-center justify-center gap-2 rounded-[14px] border border-border-strong bg-white px-5 text-[15px] font-semibold text-ink disabled:opacity-50",
+        "inline-flex h-[52px] touch-manipulation items-center justify-center gap-2 rounded-[14px] border border-border-strong bg-white px-5 text-[15px] font-semibold text-ink",
         className,
       )}
     >

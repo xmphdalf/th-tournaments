@@ -179,22 +179,25 @@ export function RallyPad({
       <ModeSwitch web={web} mode={score.mode} onChange={(mode) => send({ type: "MODE_CHANGE", mode })} />
     ) : null;
 
-  const undo = () => guard("undo", () => send({ type: "UNDO" }));
+  const undo = () => canUndo && guard("undo", () => send({ type: "UNDO" }));
 
   return (
     <div className="flex h-dvh flex-col bg-white leading-[normal] text-ink md:h-auto">
       <SaveError message={error} />
       <PadHeader title={title} action={<CantContinueButton onClick={cantContinue} />} />
       {/* Phone: game line and mode switch */}
-      <div className="flex shrink-0 items-center gap-2.5 px-4 pt-2.5 md:hidden">
-        <span className="flex-1 text-[13.5px] tabular-nums text-muted">
+      <div className="flex h-[54px] shrink-0 items-center gap-2.5 px-4 pt-2.5 md:hidden">
+        <span className="flex min-w-0 flex-1 items-baseline overflow-hidden whitespace-nowrap text-[13.5px] tabular-nums text-muted">
           {info1 ?? (
             <>
-              Game {gameNo} · games{" "}
-              <b className="text-ink">
-                {gA}–{gB}
-              </b>{" "}
-              · {prevLine}
+              <span className="shrink-0">
+                Game {gameNo} · games{" "}
+                <b className="text-ink">
+                  {gA}–{gB}
+                </b>
+                {" · "}
+              </span>
+              <span className="min-w-0 truncate">{prevLine}</span>
             </>
           )}
         </span>
@@ -267,7 +270,6 @@ export function RallyPad({
             label={undoLabel}
             icon={!pb}
             onClick={undo}
-            disabled={view.kind === "published" || !canUndo}
             className="flex-1 md:min-w-60 md:flex-none"
           />
         </footer>
