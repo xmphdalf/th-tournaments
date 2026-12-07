@@ -19,7 +19,7 @@ export function devLoginEnabled(): boolean {
 
 /** Seeded accounts (prisma/seed.ts). `viewer` has no Person row: signed in, not registered. */
 export const DEV_USERS = {
-  viewer: { email: "sneha@techholding.co", name: "Sneha Kulkarni" }, // Viewer, not enrolled
+  viewer: { email: "sneha@techholding.co", name: "Sneha Nambiar" }, // Viewer, not enrolled
   player: { email: "isha@techholding.co", name: "Isha Verma" }, // Player: live match, carrom match coming up
   scorer: { email: "neha@techholding.co", name: "Neha Joshi" }, // Scorer + Player, has matches
   admin: { email: "kaushik@techholding.co", name: "Kaushik Shah" }, // Admin + Player
