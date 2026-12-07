@@ -163,3 +163,36 @@ export function gameProgress(format: GameFormat | null, matches: ProgressMatch[]
 export function tournamentShort(name: string): string {
   return name.split(" · ").at(-1) ?? name;
 }
+
+type Scored = { games?: { a: number; b: number }[]; walkover?: { withdrew: "A" | "B" } } | null;
+
+/** Games won by each side: "1–0". */
+export function gamesWon(score: unknown): string {
+  const games = (score as Scored)?.games ?? [];
+  const a = games.filter((g) => g.a > g.b).length;
+  const b = games.filter((g) => g.b > g.a).length;
+  return `${a}–${b}`;
+}
+
+/** The side that withdrew in a walkover, if any. */
+export function walkoverSide(score: unknown): "A" | "B" | null {
+  return (score as Scored)?.walkover?.withdrew ?? null;
+}
+
+/** "Live · 1–0", "Done · 2–1", "Upcoming", "Waiting", "Walkover". */
+export function statusLine(status: MatchStatus, score: unknown): string {
+  if (status === "LIVE") return `Live · ${gamesWon(score)}`;
+  if (status === "DONE") return `Done · ${gamesWon(score)}`;
+  return { UPCOMING: "Upcoming", WAITING: "Waiting", WALKOVER: "Walkover" }[status];
+}
+
+/** The match's name in a table: its label, or its group ("Group A") or "League". */
+export function matchLabel(m: {
+  label: string | null;
+  stage: Stage;
+  entryA?: { group: string | null } | null;
+}) {
+  if (m.label) return m.label;
+  if (m.stage === "GROUP") return m.entryA?.group ? `Group ${m.entryA.group}` : "League";
+  return "Match";
+}

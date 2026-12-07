@@ -272,3 +272,44 @@ export async function tournamentOverview(tournamentId: string) {
 
   return { rows, attention };
 }
+
+const matchSelect = {
+  id: true,
+  stage: true,
+  round: true,
+  slot: true,
+  label: true,
+  bestOf: true,
+  status: true,
+  seedA: true,
+  seedB: true,
+  nextMatchId: true,
+  nextSide: true,
+  scheduledAt: true,
+  venue: true,
+  startedAt: true,
+  score: true,
+  noShowAt: true,
+  winnerEntryId: true,
+  scorerId: true,
+  scorer: { select: { id: true, name: true } },
+  entryA: { select: { id: true, group: true, members: { select: { personId: true, person } } } },
+  entryB: { select: { id: true, group: true, members: { select: { personId: true, person } } } },
+} as const;
+
+/** A game with its matches, for Admin-Game and the sheets over it. */
+export async function gameDetail(gameId: string) {
+  return db.game.findUnique({
+    where: { id: gameId },
+    include: {
+      tournament: true,
+      entries: { where: { replacesId: null }, select: { id: true } },
+      matches: {
+        orderBy: [{ stage: "asc" }, { round: "asc" }, { slot: "asc" }],
+        select: matchSelect,
+      },
+    },
+  });
+}
+export type GameDetail = NonNullable<Awaited<ReturnType<typeof gameDetail>>>;
+export type DetailMatch = GameDetail["matches"][number];
