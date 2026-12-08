@@ -1,6 +1,6 @@
 # Release v0.1: what has to work, and the plan
 
-Branch: `release/v0.1.0`. Pilot: https://api-pilot-71e09ec3.up.railway.app (Railway, project th-tournaments, env pilot).
+Branch: `release/v0.1.0`. Pilot: https://th-tournaments.up.railway.app (Railway, project th-tournaments, env pilot).
 Status on 8 Dec 2026, after the merge of feat/frontend + feat/backend and a live test in Chrome.
 
 ## What already works (tested live)
@@ -44,5 +44,5 @@ Each milestone: build → `npm run check` → API integration tests on a local P
 
 ## Decisions and questions
 - **Rules editor (req §6.4 "editable")**: no mock and the live engine uses the sport defaults (req §7). v0.1 keeps the defaults and hides "Edit". Needs a mock before building.
-- **Sign-in for scorers and players on the pilot**: the pilot has no Google keys, so only operator-made password accounts can sign in (`npm run account:create`). For real use, add `GOOGLE_CLIENT_ID/SECRET` on Railway (needs a Google Cloud OAuth client; redirect `https://api-pilot-71e09ec3.up.railway.app/api/auth/callback/google`).
+- **Sign-in for scorers and players on the pilot**: the pilot has no Google keys, so only operator-made password accounts can sign in (`npm run account:create`). For real use, add `GOOGLE_CLIENT_ID/SECRET` on Railway (needs a Google Cloud OAuth client; redirect `https://th-tournaments.up.railway.app/api/auth/callback/google`).
 - **Both players missing**: still open (req §13). Reschedule works after milestone 3; no double walkover.

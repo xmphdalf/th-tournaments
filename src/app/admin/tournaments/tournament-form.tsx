@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
+import { DatePicker } from "@/components/ui/date-picker";
 import { gameName } from "@/lib/games";
 import { previewRegistrations, type ImportPreview } from "@/lib/import-actions";
 import { EVENT_GAMES } from "@/lib/import/plan";
@@ -105,6 +106,8 @@ export function TournamentForm({
 }) {
   const router = useRouter();
   const [games, setGames] = useState<EventKey[]>(initial.games);
+  const [startsOn, setStartsOn] = useState(initial.startsOn);
+  const [endsOn, setEndsOn] = useState(initial.endsOn);
   const [file, setFile] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -179,26 +182,28 @@ export function TournamentForm({
             Name
             <input type="text" name="name" required defaultValue={initial.name} className={input} />
           </label>
-          <label className={label}>
+          <div className={label}>
             Starts
-            <input
-              type="date"
+            <DatePicker
               name="startsOn"
-              required
-              defaultValue={initial.startsOn}
-              className={input}
+              value={startsOn}
+              onChange={(v) => {
+                setStartsOn(v);
+                if (endsOn < v) setEndsOn(v);
+              }}
+              ariaLabel="Starts"
             />
-          </label>
-          <label className={label}>
+          </div>
+          <div className={label}>
             Ends
-            <input
-              type="date"
+            <DatePicker
               name="endsOn"
-              required
-              defaultValue={initial.endsOn}
-              className={input}
+              value={endsOn}
+              onChange={setEndsOn}
+              min={startsOn}
+              ariaLabel="Ends"
             />
-          </label>
+          </div>
         </div>
       </section>
 

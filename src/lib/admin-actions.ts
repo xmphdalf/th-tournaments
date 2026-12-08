@@ -70,8 +70,8 @@ export async function generateGameFixtures(
     const input = GenerateBody.parse(body);
     const startsOn = parseDay(input.starts);
     const endsOn = parseDay(input.ends);
-    if (!startsOn) throw new AdminError('Write the start date like "Mon 7 Dec".');
-    if (!endsOn) throw new AdminError('Write the end date like "Fri 11 Dec".');
+    if (!startsOn) throw new AdminError("Pick a start date.");
+    if (!endsOn) throw new AdminError("Pick an end date.");
     await db.$transaction((tx) =>
       writeFixtures(tx, {
         gameId: input.gameId,

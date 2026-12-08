@@ -6,7 +6,6 @@ import { SetupForm } from "@/components/admin/setup-form";
 import { RULES_TEXT, suggestFormat, venueLabel } from "@/components/admin/setup-rules";
 import { AppHeader } from "@/components/shell/app-header";
 import { db } from "@/lib/db";
-import { formatCalendarDate } from "@/lib/format";
 import { gameName } from "@/lib/games";
 
 // Mock: design/mock/Admin-NewGame.dc.html and M-Admin-NewGame.dc.html.
@@ -58,8 +57,8 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
           single={single}
           signedUp={signedUp}
           format={suggestFormat(doubles ? pairs.length : single.length)}
-          starts={formatCalendarDate(game.startsOn ?? game.tournament.startsOn)}
-          ends={formatCalendarDate(game.endsOn ?? game.tournament.endsOn)}
+          starts={(game.startsOn ?? game.tournament.startsOn).toISOString().slice(0, 10)}
+          ends={(game.endsOn ?? game.tournament.endsOn).toISOString().slice(0, 10)}
           venueCount={game.venueCount}
           venueLabel={venueLabel(game.sport)}
           rules={RULES_TEXT[game.sport]}

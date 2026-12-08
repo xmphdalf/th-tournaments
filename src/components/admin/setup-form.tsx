@@ -5,6 +5,7 @@ import { useMemo, useState, useTransition } from "react";
 import type { EntryType, ScoringMode, Sport } from "@/generated/prisma/enums";
 import { generateGameFixtures } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
+import { DatePicker, dayLabel } from "@/components/ui/date-picker";
 import { summarizeFixtures } from "@/lib/fixtures";
 import { FORMAT_CARD, listLabels } from "./names";
 import type { FormatChoice } from "./setup-rules";
@@ -127,8 +128,8 @@ export function SetupForm(props: {
         gameId: props.gameId,
         ...format,
         entries,
-        starts,
-        ends,
+        starts: dayLabel(starts),
+        ends: dayLabel(ends),
         venueCount: Number(venues),
         mode,
       });
@@ -323,24 +324,21 @@ export function SetupForm(props: {
           When &amp; where
         </h2>
         <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3">
-          <label className={LABEL}>
+          <div className={LABEL}>
             Starts
-            <input
-              type="text"
+            <DatePicker
               value={starts}
-              onChange={(e) => setStarts(e.target.value)}
-              className={INPUT}
+              onChange={(v) => {
+                setStarts(v);
+                if (ends < v) setEnds(v);
+              }}
+              ariaLabel="Starts"
             />
-          </label>
-          <label className={LABEL}>
+          </div>
+          <div className={LABEL}>
             Ends
-            <input
-              type="text"
-              value={ends}
-              onChange={(e) => setEnds(e.target.value)}
-              className={INPUT}
-            />
-          </label>
+            <DatePicker value={ends} onChange={setEnds} min={starts} ariaLabel="Ends" />
+          </div>
           <label className={cn(LABEL, "col-span-2 md:col-span-1")}>
             {props.venueLabel}
             <input
