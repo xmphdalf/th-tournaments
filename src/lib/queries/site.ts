@@ -399,8 +399,9 @@ export async function getHome(
         title: `${gameName(g.sport, g.entryType)} · ${m.stage === "KNOCKOUT" ? m.label : m.venue}`,
         a,
         b,
-        games: `${ga} – ${gb}`,
-        now: `Game ${gameNo} · ${round}${cur.a}–${cur.b}`,
+        // The score is the hero (design.md §1): the game in play big, the games count small.
+        games: `${cur.a} – ${cur.b}`,
+        now: `Game ${gameNo} · ${round}games ${ga}–${gb}`,
       });
     }
   }
