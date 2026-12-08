@@ -1,3 +1,4 @@
+import { isWorkAddress } from "@/lib/people";
 import type { EntryType, MatchStatus, Sport } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import {
@@ -942,6 +943,8 @@ export type PersonRow = {
   role: "Admin" | "Scorer" | "Player" | "Viewer";
   /** "TT singles, Carrom doubles" in the current tournament. */
   games: string[];
+  /** Not on the allowed domain: they can't sign in until it's fixed (requirements §5.4). */
+  notWorkEmail: boolean;
 };
 
 /** Everyone on the people list, admins first, then scorers, then players. Call only after an admin check. */
@@ -988,6 +991,7 @@ export async function getPeople(q: string | undefined, now = new Date(), gameId?
       phone: p.phone,
       role: p.isAdmin ? "Admin" : p.isScorer ? "Scorer" : games.length ? "Player" : "Viewer",
       games,
+      notWorkEmail: !isWorkAddress(p.email),
     };
   });
   all.sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);

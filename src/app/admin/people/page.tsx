@@ -117,6 +117,7 @@ export default async function AdminPeoplePage({
                     {p.email} ·{" "}
                     {p.games.length ? plural(p.games.length, "game", "games") : "not playing"}
                   </span>
+                  {p.notWorkEmail && <NotWorkEmail />}
                 </span>
                 <RoleChip role={p.role} />
               </Link>
@@ -159,7 +160,10 @@ export default async function AdminPeoplePage({
                     <span className="font-semibold">{p.name}</span>
                   </span>
                 </td>
-                <td className="py-3 text-muted-2">{p.email}</td>
+                <td className="py-3 text-muted-2">
+                  {p.email}
+                  {p.notWorkEmail && <NotWorkEmail />}
+                </td>
                 <td className="py-3 text-muted-2 tabular-nums">{p.phone ?? "—"}</td>
                 <td className="py-3">
                   <RoleChip role={p.role} />
@@ -199,5 +203,15 @@ export default async function AdminPeoplePage({
         </Sheet>
       )}
     </>
+  );
+}
+
+/** "Isn't a work email, so they can't sign in" (requirements §5.4); Edit fixes it. */
+function NotWorkEmail() {
+  return (
+    <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-warn">
+      <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-warn-dot" />
+      Isn&apos;t a work email, so they can&apos;t sign in
+    </span>
   );
 }
