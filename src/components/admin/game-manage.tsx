@@ -171,12 +171,18 @@ export function GameManage({
           <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] md:text-[32px]">{name}</h1>
           <span className="mt-1 text-[13px] text-muted md:mt-0 md:text-[15px]">{sub}</span>
           <span className="hidden flex-1 md:block" />
-          <a href="#" className={cn(quiet, "hidden md:inline-flex")}>
+          <Link
+            href={`/admin/people?game=${game.id}`}
+            className={cn(quiet, "hidden md:inline-flex")}
+          >
             Players
-          </a>
-          <a href="#" className={cn(quiet, "hidden md:inline-flex")}>
+          </Link>
+          <Link
+            href={`/games/${game.id}?view=rules`}
+            className={cn(quiet, "hidden md:inline-flex")}
+          >
             Rules
-          </a>
+          </Link>
           <Link href={`/games/${game.id}`} className={cn(quiet, "hidden md:inline-flex")}>
             View public page
           </Link>
@@ -262,20 +268,20 @@ export function GameManage({
                 <td className="py-3.5 text-muted-2">{r.where}</td>
                 <td className="py-2.5">
                   {r.scorer ? (
-                    <a
-                      href="#"
+                    <Link
+                      href={`/admin/matches/${r.id}#scorer`}
                       className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-white pr-2.5 pl-3 text-sm font-medium text-ink no-underline hover:text-ink"
                     >
                       {r.scorer}
                       <Chevron />
-                    </a>
+                    </Link>
                   ) : r.assign ? (
-                    <a
-                      href="#"
+                    <Link
+                      href={`/admin/matches/${r.id}#scorer`}
                       className="inline-flex h-11 items-center rounded-lg border-[1.5px] border-dashed border-warn-dot bg-warn-bg px-3 text-sm font-semibold text-warn no-underline hover:text-warn"
                     >
                       Assign scorer
-                    </a>
+                    </Link>
                   ) : null}
                 </td>
                 <td className={cn("py-3.5 text-sm font-semibold", STATUS_COLOR[r.status])}>
@@ -313,20 +319,20 @@ export function GameManage({
             </div>
             <div className="flex items-center gap-2">
               {r.scorer ? (
-                <a
-                  href="#"
+                <Link
+                  href={`/admin/matches/${r.id}#scorer`}
                   className="flex h-11 flex-1 items-center justify-between rounded-[10px] border border-border bg-white px-3 text-sm font-medium text-ink no-underline hover:text-ink"
                 >
                   Scorer: {r.scorer}
                   <Chevron />
-                </a>
+                </Link>
               ) : r.assign ? (
-                <a
-                  href="#"
+                <Link
+                  href={`/admin/matches/${r.id}#scorer`}
                   className="flex h-11 flex-1 items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-warn-dot bg-warn-bg text-sm font-semibold text-warn no-underline hover:text-warn"
                 >
                   Assign scorer
-                </a>
+                </Link>
               ) : null}
               <Link
                 href={`/admin/matches/${r.id}`}

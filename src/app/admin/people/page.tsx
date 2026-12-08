@@ -19,14 +19,14 @@ function plural(n: number, one: string, many: string) {
 export default async function AdminPeoplePage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; add?: string; edit?: string }>;
+  searchParams: Promise<{ q?: string; add?: string; edit?: string; game?: string }>;
 }) {
   await requireAdminSession();
-  const { q, add, edit } = await searchParams;
-  const { counts, rows } = await getPeople(q);
+  const { q, add, edit, game } = await searchParams;
+  const { counts, rows, gameLabel } = await getPeople(q, new Date(), game);
   // "Add a scorer" and "Edit" open as a sheet over the list (?add=1, ?edit=<personId>).
   const keep = (extra: string) => {
-    const params = new URLSearchParams(q ? { q } : {});
+    const params = new URLSearchParams({ ...(q ? { q } : {}), ...(game ? { game } : {}) });
     if (extra) params.set(extra.split("=")[0]!, extra.split("=")[1]!);
     const s = params.toString();
     return s ? `/admin/people?${s}` : "/admin/people";
@@ -42,6 +42,7 @@ export default async function AdminPeoplePage({
 
   const search = (className: string) => (
     <form role="search" action="/admin/people" className={className}>
+      {game && <input type="hidden" name="game" value={game} />}
       <label className="flex h-12 items-center gap-2.5 rounded-xl border border-border-strong px-3.5 md:h-11 md:w-[280px] md:rounded-[10px]">
         <SearchIcon />
         <input
@@ -91,6 +92,14 @@ export default async function AdminPeoplePage({
           </Link>
         </div>
 
+        {gameLabel && (
+          <p className="m-0 text-[14px] text-muted-2">
+            Playing in <b className="text-ink">{gameLabel}</b> · {rows.length}{" "}
+            <Link href={q ? `/admin/people?q=${encodeURIComponent(q)}` : "/admin/people"}>
+              Show everyone
+            </Link>
+          </p>
+        )}
         {/* Phone list */}
         <ul className="m-0 list-none p-0 md:hidden">
           {rows.map((p) => (

@@ -932,8 +932,15 @@ export type PersonRow = {
 };
 
 /** Everyone on the people list, admins first, then scorers, then players. Call only after an admin check. */
-export async function getPeople(q: string | undefined, now = new Date()) {
+export async function getPeople(q: string | undefined, now = new Date(), gameId?: string) {
   const tournament = await getCurrentTournament(now);
+  // "Players" on a game's admin page: only the people registered for that game.
+  const game = gameId
+    ? await db.game.findUnique({
+        where: { id: gameId },
+        select: { id: true, sport: true, entryType: true },
+      })
+    : null;
   const people = await db.person.findMany({
     orderBy: { name: "asc" },
     select: {
@@ -977,8 +984,21 @@ export async function getPeople(q: string | undefined, now = new Date()) {
     scorers: people.filter((p) => p.isScorer).length,
   };
   const needle = q?.trim().toLowerCase();
-  const rows = needle
-    ? all.filter((p) => p.name.toLowerCase().includes(needle) || p.email.includes(needle))
-    : all;
-  return { counts, rows };
+  const inGame = game
+    ? new Set(
+        (
+          await db.registrationGame.findMany({
+            where: { gameId: game.id },
+            select: { registration: { select: { personId: true } } },
+          })
+        ).map((r) => r.registration.personId),
+      )
+    : null;
+  const rows = all.filter(
+    (p) =>
+      (!inGame || inGame.has(p.id)) &&
+      (!needle || p.name.toLowerCase().includes(needle) || p.email.includes(needle)),
+  );
+  const gameLabel = game ? `${GAME_SHORT[game.sport]} ${game.entryType.toLowerCase()}` : null;
+  return { counts, rows, gameLabel };
 }

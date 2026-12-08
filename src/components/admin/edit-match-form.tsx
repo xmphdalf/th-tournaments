@@ -131,6 +131,7 @@ export function EditMatchForm(props: {
         <label className={cn(FIELD, "col-span-2")}>
           Scorer
           <select
+            id="scorer"
             value={scorerId}
             onChange={(e) => setScorerId(e.target.value)}
             className={cn(CONTROL, "px-2 md:px-2.5")}
@@ -142,6 +143,12 @@ export function EditMatchForm(props: {
               </option>
             ))}
           </select>
+          <span className="text-[13px] font-normal text-muted">
+            Not on the list?{" "}
+            <Link href="/admin/people?add=1" className="font-semibold no-underline">
+              Add a scorer
+            </Link>
+          </span>
         </label>
       </div>
 
