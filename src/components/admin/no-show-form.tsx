@@ -7,7 +7,15 @@ import { cn } from "@/lib/cn";
 
 type Choice = "RESCHEDULE" | "WALKOVER" | "REPLACE";
 
-const PLACEHOLDER = "inline-flex h-11 items-center self-start text-sm font-semibold no-underline";
+const CONTROL =
+  "h-12 min-w-0 rounded-[10px] border border-border-strong bg-white text-[15px] font-medium text-ink";
+const FIELD = "flex flex-col gap-1.5 text-[13px] font-semibold text-ink";
+
+type Person = { id: string; name: string };
+
+function first(name: string) {
+  return name.split(/\s+/)[0] ?? name;
+}
 
 function Option({
   selected,
@@ -52,6 +60,13 @@ export function NoShowForm(props: {
   missing: string;
   suggestion: { entryId: string; name: string; feederLabel: string | null } | null;
   someoneElse: boolean;
+  /** People not in this game, minus the match's scorer. */
+  candidates: Person[];
+  /** Doubles: the missing pair's two players, to say which one isn't here. */
+  partners: Person[];
+  when: string;
+  venue: string;
+  venues: string[];
   scorer: string | null;
   scorerNote: string;
   walkoverText: string;
@@ -62,10 +77,25 @@ export function NoShowForm(props: {
     one && (props.suggestion || props.someoneElse) ? "REPLACE" : one ? null : "RESCHEDULE",
   );
   const [pick, setPick] = useState<"suggested" | "other">(props.suggestion ? "suggested" : "other");
+  const [when, setWhen] = useState(props.when);
+  const [venue, setVenue] = useState(props.venue);
+  const [inPersonId, setInPersonId] = useState("");
+  const [outPersonId, setOutPersonId] = useState("");
+  const doubles = props.partners.length > 0;
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const replacement = pick === "suggested" ? props.suggestion?.name : null;
+  const other = props.candidates.find((p) => p.id === inPersonId);
+  const outName = props.partners.find((p) => p.id === outPersonId)?.name;
+  const stays = props.partners.find((p) => p.id !== outPersonId)?.name;
+  const replacement =
+    pick === "suggested"
+      ? props.suggestion?.name
+      : other && (!doubles || outName)
+        ? doubles
+          ? `${first(stays!)} & ${first(other.name)}`
+          : other.name
+        : null;
   const scores = props.scorer ? `${props.scorer} still scores it.` : "It has no scorer yet.";
 
   let action = "Decide";
@@ -73,10 +103,11 @@ export function NoShowForm(props: {
   let changes: React.ReactNode = null;
   if (choice === "RESCHEDULE") {
     action = "Reschedule";
+    ready = when.trim().length > 0;
     changes = (
       <>
-        {props.label} moves to <b className="text-ink">a new time</b>; {scores} Nothing else
-        changes.
+        {props.label} moves to <b className="text-ink">{when.trim() || "a new time"}</b>
+        {venue ? ` on ${venue}` : ""}; {scores} Nothing else changes.
       </>
     );
   } else if (choice === "WALKOVER") {
@@ -98,9 +129,11 @@ export function NoShowForm(props: {
           <b className="text-ink">
             {props.present} vs {replacement}
           </b>
-          , same time and table if {replacement} is free (if not, pick a new time);{" "}
+          , same time and table if {replacement} {doubles && pick === "other" ? "are" : "is"} free
+          (if not, pick a new time);{" "}
           {props.scorer ? `${props.scorer} still scores it.` : "it has no scorer yet."}{" "}
-          {props.missing}&apos;s other games aren&apos;t affected.
+          {(doubles && pick === "other" && outName) || props.missing}&apos;s other games aren&apos;t
+          affected.
         </>
       );
     }
@@ -108,6 +141,28 @@ export function NoShowForm(props: {
 
   function save() {
     const suggested = props.suggestion;
+    if (choice === "RESCHEDULE") {
+      setError(null);
+      startTransition(async () => {
+        const result = await decideNoShow({ matchId: props.matchId, choice, when, venue });
+        if (result?.error) setError(result.error);
+      });
+      return;
+    }
+    if (choice === "REPLACE" && pick === "other") {
+      if (!other) return;
+      setError(null);
+      startTransition(async () => {
+        const result = await decideNoShow({
+          matchId: props.matchId,
+          choice,
+          inPersonId: other.id,
+          ...(doubles ? { outPersonId } : {}),
+        });
+        if (result?.error) setError(result.error);
+      });
+      return;
+    }
     if (choice === "WALKOVER") {
       setError(null);
       startTransition(async () => {
@@ -137,9 +192,30 @@ export function NoShowForm(props: {
           text="Pick a new time. Nothing else changes."
           onSelect={() => setChoice("RESCHEDULE")}
         >
-          <a href="#" className={PLACEHOLDER}>
-            Pick a new time
-          </a>
+          <div className="grid grid-cols-2 gap-2.5">
+            <label className={FIELD}>
+              New time
+              <input
+                type="text"
+                value={when}
+                onChange={(e) => setWhen(e.target.value)}
+                placeholder="Thu 10 Dec, 1:00 pm"
+                className={cn(CONTROL, "px-3")}
+              />
+            </label>
+            <label className={FIELD}>
+              Where
+              <select
+                value={venue}
+                onChange={(e) => setVenue(e.target.value)}
+                className={cn(CONTROL, "px-2")}
+              >
+                {props.venues.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+          </div>
         </Option>
         {one && (
           <Option
@@ -207,9 +283,50 @@ export function NoShowForm(props: {
                 </label>
               )}
               {pick === "other" && props.someoneElse && (
-                <a href="#" className={PLACEHOLDER}>
-                  Pick someone
-                </a>
+                <div className="mt-1 flex flex-col gap-2.5">
+                  {doubles && (
+                    <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+                      <legend className="mb-1.5 text-[13px] font-semibold">
+                        Who isn&apos;t here?
+                      </legend>
+                      <div className="grid grid-cols-2 gap-2">
+                        {props.partners.map((p) => (
+                          <label
+                            key={p.id}
+                            className={cn(
+                              "flex h-12 items-center gap-2.5 rounded-xl border bg-white px-3 text-[15px] font-semibold",
+                              outPersonId === p.id ? "border-select-border" : "border-border",
+                            )}
+                          >
+                            <input
+                              type="radio"
+                              name="out"
+                              checked={outPersonId === p.id}
+                              onChange={() => setOutPersonId(p.id)}
+                              className="size-[18px] accent-brand"
+                            />
+                            {first(p.name)}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  )}
+                  <label className={FIELD}>
+                    {doubles ? "Who comes in" : "Who plays instead"}
+                    <select
+                      value={inPersonId}
+                      onChange={(e) => setInPersonId(e.target.value)}
+                      className={cn(CONTROL, "px-2")}
+                    >
+                      <option value="">Pick someone</option>
+                      {props.candidates.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
               )}
             </div>
           </Option>

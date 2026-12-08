@@ -293,7 +293,14 @@ export async function writeMatchEdit(
 export type NoShowInput =
   | { matchId: string; choice: "RESCHEDULE"; when: string; venue: string }
   | { matchId: string; choice: "WALKOVER" }
-  | { matchId: string; choice: "REPLACE"; inEntryId?: string; inPersonId?: string };
+  | {
+      matchId: string;
+      choice: "REPLACE";
+      inEntryId?: string;
+      inPersonId?: string;
+      /** Doubles: the partner who isn't here. The other partner stays and the pair keeps its slot. */
+      outPersonId?: string;
+    };
 
 /** The sides reported missing in the open no-show report. */
 export async function missingSides(
@@ -394,8 +401,9 @@ export async function writeNoShowDecision(
     }
     inEntryId = suggested.entryId;
   } else if (input.inPersonId) {
-    if (match.game.entryType !== "SINGLES") {
-      throw new AdminError("For doubles, pick the suggested pair.");
+    const doubles = match.game.entryType === "DOUBLES";
+    if (match.game.entryType !== "SINGLES" && !doubles) {
+      throw new AdminError("Pick the suggested replacement.");
     }
     if (input.inPersonId === match.scorerId) {
       throw new AdminError("The match's scorer can't play in it.");
@@ -406,9 +414,24 @@ export async function writeNoShowDecision(
     if (already) throw new AdminError("Pick someone who isn't in this game yet.");
     const out = await tx.entry.findUniqueOrThrow({
       where: { id: outEntryId },
-      select: { group: true, replacedBy: { select: { id: true } } },
+      select: {
+        group: true,
+        replacedBy: { select: { id: true } },
+        members: { select: { personId: true } },
+      },
     });
     if (out.replacedBy) throw new AdminError("This player has already been replaced.");
+    // Doubles: "replace just the missing partner. The pair keeps its slot." (req §9)
+    let members = [input.inPersonId];
+    if (doubles) {
+      if (!input.outPersonId || !out.members.some((m) => m.personId === input.outPersonId)) {
+        throw new AdminError("Pick which partner isn't here.");
+      }
+      members = [
+        ...out.members.map((m) => m.personId).filter((id) => id !== input.outPersonId),
+        input.inPersonId,
+      ];
+    }
     inEntryId = `e-${match.gameId.replace(/^g-/, "")}-${randomUUID().slice(0, 8)}`;
     await tx.entry.create({
       data: {
@@ -416,7 +439,7 @@ export async function writeNoShowDecision(
         gameId: match.gameId,
         group: out.group,
         replacesId: outEntryId,
-        members: { create: [{ personId: input.inPersonId }] },
+        members: { create: members.map((personId) => ({ personId })) },
       },
     });
   } else {

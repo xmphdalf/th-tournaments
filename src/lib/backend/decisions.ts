@@ -162,7 +162,12 @@ export async function decide(id: string, actor: string, raw: unknown) {
         actor,
         luckyMember
           ? { matchId: id, choice: "REPLACE", inEntryId: lucky!.entryId }
-          : { matchId: id, choice: "REPLACE", inPersonId: d.inPersonId },
+          : {
+              matchId: id,
+              choice: "REPLACE",
+              inPersonId: d.inPersonId,
+              ...(m.game.entryType === "DOUBLES" ? { outPersonId: d.outPersonId } : {}),
+            },
       );
     }
 

@@ -161,6 +161,7 @@ const NoShowBody = z.discriminatedUnion("choice", [
     choice: z.literal("REPLACE"),
     inEntryId: z.string().min(1).optional(),
     inPersonId: z.string().min(1).optional(),
+    outPersonId: z.string().min(1).optional(),
   }),
 ]);
 

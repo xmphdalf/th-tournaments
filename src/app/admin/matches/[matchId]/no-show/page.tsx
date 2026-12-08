@@ -3,6 +3,7 @@ import { entryName, firstName, matchLabel } from "@/components/admin/names";
 import { NoShowForm } from "@/components/admin/no-show-form";
 import { TournamentOverview } from "@/components/admin/overview";
 import { luckyLoser, missingSides } from "@/components/admin/writes";
+import { venueNoun } from "@/components/admin/setup-rules";
 import { AppHeader } from "@/components/shell/app-header";
 import { Sheet } from "@/components/ui/sheet";
 import { db } from "@/lib/db";
@@ -28,6 +29,8 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
       stage: true,
       status: true,
       scheduledAt: true,
+      venue: true,
+      scorerId: true,
       noShowAt: true,
       entryAId: true,
       entryBId: true,
@@ -36,7 +39,14 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
       entryA: entry,
       entryB: entry,
       game: {
-        select: { id: true, sport: true, entryType: true, tournament: true },
+        select: {
+          id: true,
+          sport: true,
+          entryType: true,
+          venueCount: true,
+          tournament: true,
+          entries: { select: { members: { select: { personId: true } } } },
+        },
       },
       events: {
         where: { type: "NO_SHOW" },
@@ -70,7 +80,26 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
 
   const suggestion =
     presentSide && match.stage === "KNOCKOUT" ? await luckyLoser(db, match, missing[0]!) : null;
-  const someoneElse = !!presentSide && match.game.entryType === "SINGLES";
+  // "Or pick anyone not already in that event, except the match's own scorer" (req §9).
+  const inGame = new Set(match.game.entries.flatMap((e) => e.members.map((m) => m.personId)));
+  const candidates = presentSide
+    ? (
+        await db.person.findMany({
+          orderBy: { name: "asc" },
+          select: { id: true, name: true },
+        })
+      ).filter((p) => !inGame.has(p.id) && p.id !== match.scorerId)
+    : [];
+  const someoneElse = candidates.length > 0;
+  // Doubles: replace just the missing partner, so the admin says which one isn't here.
+  const outEntry = presentSide ? (missing[0] === "A" ? match.entryA : match.entryB) : null;
+  const partners =
+    match.game.entryType === "DOUBLES" && outEntry
+      ? outEntry.members.map((m) => ({ id: m.personId, name: m.person.name }))
+      : [];
+  const noun = venueNoun(match.game.sport);
+  const venues = Array.from({ length: match.game.venueCount }, (_, i) => `${noun} ${i + 1}`);
+  if (match.venue && !venues.includes(match.venue)) venues.unshift(match.venue);
 
   const next = match.nextMatch;
   const nextWord = next?.label === "Final" ? "the final" : (next?.label ?? "the next round");
@@ -104,6 +133,11 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
           missing={goneName}
           suggestion={suggestion}
           someoneElse={someoneElse}
+          candidates={candidates}
+          partners={partners}
+          when={match.scheduledAt ? formatWhen(match.scheduledAt) : ""}
+          venue={match.venue ?? venues[0] ?? ""}
+          venues={venues}
           scorer={match.scorer ? firstName(match.scorer.name) : null}
           scorerNote="scoring this match"
           walkoverText={walkoverText}
