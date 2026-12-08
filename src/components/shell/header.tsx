@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { LogoMark } from "@/components/ui/logo";
+import { AccountMenu } from "./account-menu";
 
 /**
  * The one header, drawn from two mocks: TopBar (desktop, from md up) and MHeader (phone).
@@ -22,6 +23,9 @@ export type HeaderProps = {
   active?: AdminTab;
   /** Avatar initials, e.g. "KS". */
   initials: string;
+  /** Shown in the account menu, above "Sign out". */
+  name?: string;
+  email?: string;
   /** Site mode: show "Manage" (viewer is an admin). */
   manage?: boolean;
   /** Site mode: show "Score matches" / "Score" (viewer is a scorer). */
@@ -77,6 +81,8 @@ export function Header({
   mode = "site",
   active = "tournament",
   initials,
+  name,
+  email,
   manage = false,
   score = false,
   back,
@@ -154,13 +160,7 @@ export function Header({
             Manage
           </Link>
         )}
-        <button
-          type="button"
-          aria-label="Account"
-          className="size-11 flex-none rounded-full bg-ink text-xs font-bold text-white md:text-[13px]"
-        >
-          {initials}
-        </button>
+        <AccountMenu initials={initials} name={name} email={email} />
       </div>
       {isAdmin && (
         <AdminNav

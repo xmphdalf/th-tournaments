@@ -271,6 +271,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
 - Players never enter scores.
 - Carrom has **no 8-round limit**. Games go to 25.
 - Cricket is parked as "Coming soon".
+- **Sign-in on the pilot (8 Dec):** until Google keys are set, techholding.co members create an account with email and password (/signup): registered for the tournament → Player, otherwise Viewer. Admin accounts are made by the operator, never by sign-up. Sign-up doesn't verify the email address, so switch to Google (or add email verification) before a wide rollout. The header avatar opens Sign out.
 
 **Open (ask before building)**
 - Rules editor (§6.4, §7 "editable"): there is no mock, and live scoring uses the sport defaults. v0.1 hides the set-up "Edit" link; build it once a mock and the per-event rules are agreed.

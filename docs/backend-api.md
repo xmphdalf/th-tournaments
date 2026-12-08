@@ -4,7 +4,7 @@ Open `/docs` to sign in and try the API with your browser session. The OpenAPI 3
 
 ## Pilot accounts
 
-Run `make setup` locally and set BETTER_AUTH_URL and BETTER_AUTH_SECRET. To create an account, supply ACCOUNT_EMAIL, ACCOUNT_PASSWORD (12–128 characters), ACCOUNT_NAME and ACCOUNT_ROLE (viewer, scorer or admin) in the process environment and run `npm run account:create`. Clients can call `POST /api/auth/sign-in/email` with email and password, then `GET /api/me` using the session cookie. Use `POST /api/auth/sign-out` to end the session. Registrations link by email. Account creation is restricted to the server operator. Open signup is disabled.
+Run `make setup` locally and set BETTER_AUTH_URL and BETTER_AUTH_SECRET. To create an account, supply ACCOUNT_EMAIL, ACCOUNT_PASSWORD (12–128 characters), ACCOUNT_NAME and ACCOUNT_ROLE (viewer, scorer or admin) in the process environment and run `npm run account:create`. Clients can call `POST /api/auth/sign-in/email` with email and password, then `GET /api/me` using the session cookie. Use `POST /api/auth/sign-out` to end the session. Registrations link by email. Any techholding.co member can also create an account at /signup (POST /api/auth/sign-up/email); an admin's email can't be signed up, admins come from the operator. Sign-up doesn't verify the email address yet.
 
 ## Railway
 

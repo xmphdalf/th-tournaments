@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LogoMark } from "@/components/ui/logo";
 import { googleEnabled } from "@/lib/auth";
@@ -23,6 +24,14 @@ export default async function SigninPage() {
           </p>
         </div>
         {google ? <SignInButton className="hidden md:flex" /> : <PasswordForm />}
+        {!google && (
+          <p className="m-0 text-[14px] text-muted">
+            New here?{" "}
+            <Link href="/signup" className="font-semibold no-underline">
+              Create an account
+            </Link>
+          </p>
+        )}
         <p className="m-0 hidden text-[13px] text-muted md:block">techholding.co accounts only</p>
       </main>
       {google ? <SignInButton className="md:hidden" /> : null}

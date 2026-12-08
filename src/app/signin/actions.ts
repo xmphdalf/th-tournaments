@@ -23,7 +23,7 @@ const PasswordInput = z.object({
   password: z.string().min(1).max(128),
 });
 
-/** Pilot accounts: email and password made by the operator (docs/backend-api.md). */
+/** Email and password (made at /signup, or by the operator for admins). */
 export async function signInWithPassword(
   _prev: PasswordState,
   formData: FormData,
@@ -40,4 +40,53 @@ export async function signInWithPassword(
     throw error;
   }
   redirect("/");
+}
+
+const SignUpInput = z
+  .object({
+    name: z.string().trim().min(1, "Write your name.").max(200),
+    email: z.email("Write your work email.").transform((e) => e.trim().toLowerCase()),
+    password: z.string().min(12, "Use at least 12 characters.").max(128),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, { message: "The passwords don't match." });
+
+export type SignUpState = { error: string; values: { name: string; email: string } } | undefined;
+
+/** Create an account: any techholding.co member. Signs them in and goes home. */
+export async function signUp(_prev: SignUpState, formData: FormData): Promise<SignUpState> {
+  const values = {
+    name: String(formData.get("name") ?? ""),
+    email: String(formData.get("email") ?? ""),
+  };
+  const input = SignUpInput.safeParse({
+    ...values,
+    password: formData.get("password") ?? "",
+    confirm: formData.get("confirm") ?? "",
+  });
+  if (!input.success) return { error: input.error.issues[0]?.message ?? "Check the form.", values };
+  try {
+    await auth.api.signUpEmail({
+      body: { name: input.data.name, email: input.data.email, password: input.data.password },
+      headers: await headers(),
+    });
+  } catch (error) {
+    if (error instanceof APIError) {
+      const exists = /exist/i.test(error.message);
+      return {
+        error: exists
+          ? "There's already an account with this email. Sign in instead."
+          : error.message,
+        values,
+      };
+    }
+    throw error;
+  }
+  redirect("/");
+}
+
+/** Sign out and go to the sign-in page. */
+export async function signOut() {
+  await auth.api.signOut({ headers: await headers() });
+  redirect("/signin");
 }

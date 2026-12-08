@@ -17,15 +17,16 @@ export function googleEnabled(): boolean {
 }
 
 /**
- * Two ways in, both linked to a Person by work email (src/lib/permissions.ts):
+ * Ways in, all linked to a Person by work email (src/lib/permissions.ts):
  * - Google, for techholding.co accounts (requirements §3), when GOOGLE_CLIENT_ID/SECRET are set.
- * - Email and password for pilot accounts. Nobody can sign up: accounts are made by the
- *   operator with `npm run account:create` (docs/backend-api.md).
- * Users created through Better Auth (Google, dev login) must have a work email.
+ * - Email and password: any techholding.co member can create an account (/signup). If they're
+ *   registered for the tournament they're a Player; otherwise a Viewer. Admin accounts are
+ *   made by the operator (`npm run account:create`), never by sign-up.
+ * Every user Better Auth creates (Google, sign-up, dev login) must have a work email.
  */
 export const auth = betterAuth({
   database: prismaAdapter(db, { provider: "postgresql" }),
-  emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12 },
+  emailAndPassword: { enabled: true, minPasswordLength: 12 },
   socialProviders: googleEnabled()
     ? {
         google: {
@@ -38,9 +39,21 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user) => {
+        before: async (user, ctx) => {
           if (!isWorkEmail(user.email)) {
             throw new APIError("FORBIDDEN", { message: `Use your @${allowedDomain} account.` });
+          }
+          // Sign-up doesn't prove the email is yours, so nobody can sign up as an admin.
+          if (ctx?.path === "/sign-up/email") {
+            const admin = await db.person.findFirst({
+              where: { email: user.email.toLowerCase(), isAdmin: true },
+              select: { id: true },
+            });
+            if (admin) {
+              throw new APIError("FORBIDDEN", {
+                message: "Admin accounts are made by the organisers. Ask them for yours.",
+              });
+            }
           }
           return { data: { ...user, email: user.email.toLowerCase() } };
         },

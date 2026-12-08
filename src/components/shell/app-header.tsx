@@ -26,6 +26,8 @@ export async function AppHeader({
       mode={mode}
       active={active}
       initials={initials(viewer.name)}
+      name={viewer.name}
+      email={viewer.email}
       manage={viewer.isAdmin}
       score={viewer.isScorer}
       back={back}

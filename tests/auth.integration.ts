@@ -37,6 +37,28 @@ async function run() {
   );
   assert.ok(signup.status >= 400);
   assert.equal(await db.user.count(), 0);
+  // Any work email can sign up (a Viewer until registered); an admin's email can't.
+  const member = await auth.handler(
+    request("/api/auth/sign-up/email", "POST", "", {
+      email: "new.member@techholding.co",
+      name: "New Member",
+      password,
+    }),
+  );
+  assert.equal(member.status, 200);
+  await db.person.create({
+    data: { email: "boss@techholding.co", name: "Boss", isAdmin: true },
+  });
+  const boss = await auth.handler(
+    request("/api/auth/sign-up/email", "POST", "", {
+      email: "boss@techholding.co",
+      name: "Not the boss",
+      password,
+    }),
+  );
+  assert.equal(boss.status, 403);
+  await db.user.deleteMany({ where: { email: "new.member@techholding.co" } });
+  await db.person.deleteMany({ where: { email: "boss@techholding.co" } });
   const identities: Record<string, { cookie: string; id: string }> = {};
   for (const role of ["admin", "scorer", "viewer"]) {
     const email = role + "@pilot.test";
