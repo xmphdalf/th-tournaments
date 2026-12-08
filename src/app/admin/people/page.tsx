@@ -2,7 +2,11 @@ import Link from "next/link";
 import { PlusIcon, SearchIcon } from "@/components/people/icons";
 import { RoleChip } from "@/components/people/role-chip";
 import { AppHeader } from "@/components/shell/app-header";
+import { AddScorerForm, EditPersonForm } from "@/components/people/person-forms";
+import { Sheet } from "@/components/ui/sheet";
+import { db } from "@/lib/db";
 import { requireAdminSession } from "@/lib/guards";
+import { isWorkAddress } from "@/lib/people";
 import { getPeople } from "@/lib/queries/site";
 
 // Mocks: design/mock/Admin-People.dc.html, M-Admin-People.dc.html.
@@ -15,11 +19,25 @@ function plural(n: number, one: string, many: string) {
 export default async function AdminPeoplePage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; add?: string; edit?: string }>;
 }) {
   await requireAdminSession();
-  const { q } = await searchParams;
+  const { q, add, edit } = await searchParams;
   const { counts, rows } = await getPeople(q);
+  // "Add a scorer" and "Edit" open as a sheet over the list (?add=1, ?edit=<personId>).
+  const keep = (extra: string) => {
+    const params = new URLSearchParams(q ? { q } : {});
+    if (extra) params.set(extra.split("=")[0]!, extra.split("=")[1]!);
+    const s = params.toString();
+    return s ? `/admin/people?${s}` : "/admin/people";
+  };
+  const closeHref = keep("");
+  const editing = edit
+    ? await db.person.findUnique({
+        where: { id: edit },
+        select: { id: true, name: true, email: true, phone: true, isScorer: true },
+      })
+    : null;
   const summary = `${plural(counts.people, "person", "people")} · ${plural(counts.admins, "admin", "admins")} · ${plural(counts.scorers, "scorer", "scorers")}`;
 
   const search = (className: string) => (
@@ -49,7 +67,7 @@ export default async function AdminPeoplePage({
             <div className="mt-1 text-[13px] text-muted">{summary}</div>
           </div>
           <Link
-            href="#"
+            href={keep("add=1")}
             aria-label="Add a scorer"
             className="flex size-12 items-center justify-center rounded-[14px] bg-brand text-white hover:text-white"
           >
@@ -65,7 +83,7 @@ export default async function AdminPeoplePage({
           <span className="flex-1" />
           {search("")}
           <Link
-            href="#"
+            href={keep("add=1")}
             className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-brand px-[18px] text-[14px] font-semibold text-white no-underline hover:bg-brand-dark hover:text-white"
           >
             <PlusIcon size={15} />
@@ -78,7 +96,7 @@ export default async function AdminPeoplePage({
           {rows.map((p) => (
             <li key={p.id}>
               <Link
-                href="#"
+                href={keep(`edit=${p.id}`)}
                 className="flex items-center gap-3 border-t border-divider py-3 text-ink no-underline hover:text-ink"
               >
                 <span className="flex size-10 flex-none items-center justify-center rounded-full bg-chip text-[12px] font-bold">
@@ -139,7 +157,11 @@ export default async function AdminPeoplePage({
                 </td>
                 <td className="py-3 text-muted-2">{p.games.join(", ") || "—"}</td>
                 <td className="py-3 text-right">
-                  <Link href="#" className="py-2 text-[14px] font-semibold text-brand no-underline">
+                  <Link
+                    href={keep(`edit=${p.id}`)}
+                    aria-label={`Edit ${p.name}`}
+                    className="inline-flex h-11 items-center text-[14px] font-semibold text-brand no-underline"
+                  >
                     Edit
                   </Link>
                 </td>
@@ -152,6 +174,21 @@ export default async function AdminPeoplePage({
           you assign them; anyone can be a player and a scorer, but never in their own match.
         </p>
       </main>
+      {add && (
+        <Sheet eyebrow="People" title="Add a scorer" closeHref={closeHref}>
+          <AddScorerForm q={q ?? ""} closeHref={closeHref} />
+        </Sheet>
+      )}
+      {editing && (
+        <Sheet eyebrow="People" title={`Edit ${editing.name}`} closeHref={closeHref}>
+          <EditPersonForm
+            q={q ?? ""}
+            closeHref={closeHref}
+            person={editing}
+            workEmail={isWorkAddress(editing.email)}
+          />
+        </Sheet>
+      )}
     </>
   );
 }

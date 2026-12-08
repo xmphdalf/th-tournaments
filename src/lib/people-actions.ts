@@ -1,0 +1,80 @@
+"use server";
+/**
+ * People page actions: "Add a scorer" and "Edit". Admin-only, checked here (the /admin
+ * layout guard doesn't cover a direct POST to an action).
+ */
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import {
+  AddScorerInput,
+  addScorer,
+  EditPersonInput,
+  PeopleError,
+  updatePerson,
+} from "@/lib/people";
+import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
+
+/** On an error the typed values come back, because React resets the form after an action. */
+export type PeopleFormState = { error: string; values: Record<string, string> } | undefined;
+
+function values(formData: FormData) {
+  return Object.fromEntries(
+    [...formData.entries()].filter(([, v]) => typeof v === "string") as [string, string][],
+  );
+}
+
+async function run(formData: FormData, work: () => Promise<void>): Promise<PeopleFormState> {
+  try {
+    requireAdmin(await getViewer());
+    await work();
+  } catch (error) {
+    if (error instanceof z.ZodError)
+      return { error: error.issues[0]?.message ?? "Check the form.", values: values(formData) };
+    if (error instanceof PeopleError || error instanceof Forbidden)
+      return { error: error.message, values: values(formData) };
+    throw error;
+  }
+}
+
+/** Where to go back to: the People list, keeping the search. */
+function back(formData: FormData) {
+  const q = String(formData.get("q") ?? "").trim();
+  return q ? `/admin/people?q=${encodeURIComponent(q)}` : "/admin/people";
+}
+
+export async function addScorerAction(
+  _prev: PeopleFormState,
+  formData: FormData,
+): Promise<PeopleFormState> {
+  const failed = await run(formData, async () => {
+    const input = AddScorerInput.parse({
+      name: formData.get("name"),
+      email: formData.get("email"),
+    });
+    await db.$transaction((tx) => addScorer(tx, input));
+  });
+  if (failed) return failed;
+  revalidatePath("/admin", "layout");
+  redirect(back(formData));
+}
+
+export async function updatePersonAction(
+  _prev: PeopleFormState,
+  formData: FormData,
+): Promise<PeopleFormState> {
+  const failed = await run(formData, async () => {
+    const input = EditPersonInput.parse({
+      id: formData.get("id"),
+      name: formData.get("name"),
+      email: formData.get("email"),
+      phone: formData.get("phone") ?? "",
+      scorer: formData.get("scorer") === "on",
+    });
+    await db.$transaction((tx) => updatePerson(tx, input));
+  });
+  if (failed) return failed;
+  revalidatePath("/admin", "layout");
+  redirect(back(formData));
+}
