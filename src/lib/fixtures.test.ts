@@ -957,3 +957,13 @@ describe("generateFixtures · other games of the tournament", () => {
     expect(m.scheduledAt.toISOString()).toBe("2026-12-07T05:30:00.000Z");
   });
 });
+
+describe("generateFixtures · not in the past", () => {
+  it("starts at the first slot at or after notBefore", () => {
+    // 7 Dec 2026, 2:40 pm IST: the 11:00 to 2:30 slots that day are gone.
+    const notBefore = new Date("2026-12-07T09:10:00Z");
+    const { matches } = generateFixtures(input({ entryIds: ids(8), notBefore }));
+    for (const m of matches)
+      expect(m.scheduledAt.getTime()).toBeGreaterThanOrEqual(notBefore.getTime());
+  });
+});

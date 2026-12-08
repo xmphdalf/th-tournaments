@@ -86,6 +86,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
     fixtures = generateFixtures({
       entryPeople,
       busy,
+      notBefore: new Date(),
       sport: game.sport,
       entryType: game.entryType,
       format: input.format,

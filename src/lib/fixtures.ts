@@ -65,6 +65,8 @@ export interface FixtureInput {
    * their venue (in the same sport, which shares tables, boards or courts) is taken.
    */
   busy?: { at: Date; sport: Sport; venue: string | null; people: string[] }[];
+  /** No match before this moment (now, when generating), so none lands in the past. */
+  notBefore?: Date;
 }
 
 export interface GeneratedMatch {
@@ -391,13 +393,14 @@ function placeOnCalendar(
   const noun = VENUE_NAME[input.sport];
   const dayZero = dayNumber(input.startsOn) * 86_400_000;
   const times: number[] = [];
+  const earliest = input.notBefore?.getTime() ?? -Infinity;
   for (let d = 0; d < days; d++) {
     for (let k = 0; k < perDay; k++) {
-      times.push(
+      const at =
         dayZero +
-          d * 86_400_000 +
-          (DAY_START_HOUR * 60 + k * SLOT_MINUTES - IST_OFFSET_MINUTES) * 60_000,
-      );
+        d * 86_400_000 +
+        (DAY_START_HOUR * 60 + k * SLOT_MINUTES - IST_OFFSET_MINUTES) * 60_000;
+      if (at >= earliest) times.push(at);
     }
   }
   // What's taken at each time: people and venue names.
