@@ -33,6 +33,8 @@ type EntryRow = {
 function fakeTx(matches: M[], sport = "TABLE_TENNIS", entries: EntryRow[] = []) {
   const byId = (id: string) => matches.find((m) => m.id === id);
   const tx = {
+    // Row lock taken at the start of appendMatchEvent; a no-op here.
+    $queryRaw: async () => [],
     match: {
       findUniqueOrThrow: async ({ where }: { where: { id: string } }) => {
         const m = byId(where.id);

@@ -10,10 +10,10 @@ export type SportKey = "table-tennis" | "pickleball" | "foosball" | "carrom";
 /** Simple = fewest taps; Detailed = rule-aware extras (serve, score call, coins/queen/fouls). */
 export type ScoringMode = "simple" | "detailed";
 
-export interface GameScore {
+export type GameScore = {
   a: number;
   b: number;
-}
+};
 
 export interface MatchFormat {
   /** Best of N games, e.g. 3 or 5. */

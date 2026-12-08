@@ -80,7 +80,12 @@ const rowSchema = z.object({
 export function planImport(csv: string, allowedDomain: string): ImportPlan {
   const parsed = parseRegistrations(csv, allowedDomain);
   const people: PlanPerson[] = [];
-  const badRows: BadRow[] = [];
+  // Rows without a valid email never become people; list them so nothing is lost silently.
+  const badRows: BadRow[] = parsed.invalidRows.map((r) => ({
+    email: "",
+    name: `Row ${r.row}`,
+    reason: "No valid email",
+  }));
 
   for (const p of parsed.people) {
     const result = rowSchema.safeParse({

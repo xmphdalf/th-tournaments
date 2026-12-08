@@ -22,7 +22,9 @@ make dev      # http://localhost:3000
 No Node on your machine? `make up` runs Postgres and the app in Docker (`make logs`, `make down`).
 Run `make` to see every command.
 
-**Google OAuth:** create a Web client in Google Cloud Console and set its redirect URI to `http://localhost:3000/api/auth/callback/google`. Put the keys in `.env`. Only `@techholding.co` accounts can sign in (`ALLOWED_EMAIL_DOMAIN`).
+**Sign-in:** with Google keys in `.env`, people sign in with Google (only `@techholding.co`, `ALLOWED_EMAIL_DOMAIN`); create a Web client in Google Cloud Console with the redirect URI `http://localhost:3000/api/auth/callback/google`. Without them, the sign-in page takes pilot email/password accounts made with `npm run account:create`. Locally, `DEV_LOGIN=1` adds `/api/auth/dev-login?as=viewer|player|scorer|admin`.
+
+**API and deployment:** the REST API, the `/docs` explorer and the Railway setup are in [the backend guide](docs/backend-api.md). The API and the screens share one scoring engine.
 
 ## Checks
 
@@ -37,6 +39,7 @@ make check    # typecheck + lint + tests (CI runs the same)
 - Server-side permission helpers (`src/lib/permissions.ts`)
 - **Scoring rules** for all four sports, with tests (`src/lib/scoring`)
 - The **CSV registration parser**, with tests (`src/lib/import`)
-- A placeholder page for every route in the screen map
+- [Local backend APIs](docs/backend-api.md) for tournament registration, fixtures, scoring, standings and organiser decisions
+- Every screen in the design: site, scorer pads and admin (desktop and phone)
 
 Build each screen with `/build-screen <route>` in Claude Code.

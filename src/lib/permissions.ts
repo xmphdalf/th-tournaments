@@ -8,14 +8,16 @@ export type Viewer = {
   name: string;
   email: string;
   isAdmin: boolean;
+  isPlayer: boolean;
   /** Assigned to at least one match → sees "Score matches". */
   isScorer: boolean;
 };
 
-export async function getViewer(): Promise<Viewer | null> {
-  const session = await auth.api.getSession({ headers: await headers() });
+export async function getViewer(requestHeaders?: Headers): Promise<Viewer | null> {
+  const session = await auth.api.getSession({ headers: requestHeaders ?? (await headers()) });
   if (!session) return null;
   const email = session.user.email.toLowerCase();
+  const today = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }));
   const person = await db.person.findUnique({
     where: { email },
     select: {
@@ -23,7 +25,14 @@ export async function getViewer(): Promise<Viewer | null> {
       name: true,
       isAdmin: true,
       isScorer: true,
-      _count: { select: { scoring: true } },
+      _count: {
+        select: {
+          scoring: true,
+          registrations: {
+            where: { tournament: { startsOn: { lte: today }, endsOn: { gte: today } } },
+          },
+        },
+      },
     },
   });
   return {
@@ -31,6 +40,7 @@ export async function getViewer(): Promise<Viewer | null> {
     name: person?.name ?? session.user.name,
     email,
     isAdmin: person?.isAdmin ?? false,
+    isPlayer: (person?._count.registrations ?? 0) > 0,
     isScorer: (person?.isScorer ?? false) || (person?._count.scoring ?? 0) > 0,
   };
 }

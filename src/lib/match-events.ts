@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
-import { resetsForEdit, type ResetItem, type ResetMatch } from "@/lib/fixtures";
+import {
+  placingsFromStandings,
+  resetsForEdit,
+  resolveSeed,
+  type ResetItem,
+  type ResetMatch,
+} from "@/lib/fixtures";
+import { computeStandings } from "@/lib/standings";
 import {
   isFresh,
   nextUndo,
@@ -39,6 +46,17 @@ export const EventInput = z.discriminatedUnion("type", [
   z.object({ type: z.literal("PUBLISH") }),
 ]);
 export type EventInput = z.infer<typeof EventInput>;
+
+/**
+ * API clients send `{ requestId, expectedSeq, event }`: a retried tap with the same requestId
+ * and event is answered without saving it twice, and a stale expectedSeq gets 409.
+ * The scorer pads send the event on its own. Both go through the one event reducer.
+ */
+export const EventCommand = z.object({
+  requestId: z.string().min(1).max(128),
+  expectedSeq: z.number().int().nonnegative(),
+  event: EventInput,
+});
 
 /** Admin events (no-show decision, edit match). Payloads as in prisma/schema.prisma. */
 export const AdminEventInput = z.discriminatedUnion("type", [
@@ -104,7 +122,11 @@ export async function appendMatchEvent(
   matchId: string,
   byId: string,
   input: EventInput | AdminEventInput,
+  /** Stored with the event but not read by the reducer, e.g. an API client's retry key. */
+  meta?: { requestId?: string },
 ): Promise<AppendResult> {
+  // One writer per match at a time, so a read-then-append can't interleave with another.
+  await tx.$queryRaw`SELECT id FROM "Match" WHERE id = ${matchId} FOR UPDATE`;
   const match = await tx.match.findUniqueOrThrow({
     where: { id: matchId },
     select: {
@@ -144,6 +166,9 @@ export async function appendMatchEvent(
   }
   const payload = payloadOf(stored);
   const next = toReducerEvent({ seq, type: input.type, payload, createdAt: at });
+  const storedPayload: Prisma.InputJsonObject | null = meta?.requestId
+    ? { ...(payload ?? {}), requestId: meta.requestId }
+    : payload;
   const projection = reduce(info, [...events, next]);
   const winnerEntryId =
     projection.winner === "A" ? match.entryAId : projection.winner === "B" ? match.entryBId : null;
@@ -153,7 +178,7 @@ export async function appendMatchEvent(
       matchId,
       seq,
       type: input.type,
-      payload: payload ?? Prisma.DbNull,
+      payload: storedPayload ?? Prisma.DbNull,
       byId,
       createdAt: at,
     },
@@ -181,12 +206,72 @@ export async function appendMatchEvent(
     await applyEditResets(tx, info, match, input, byId, winnerEntryId);
   } else if ((input.type === "PUBLISH" || input.type === "WALKOVER") && winnerEntryId) {
     await advanceWinner(tx, info, match.nextMatchId, match.nextSide, winnerEntryId);
+    if (match.stage === "GROUP") await fillGroupSeeds(tx, info, match.gameId);
   }
   if (input.type === "RESET" && previousWinnerId) {
     await withdrawWinner(tx, info, match.nextMatchId, match.nextSide, previousWinnerId);
   }
 
   return { ...projection, winnerEntryId };
+}
+
+/**
+ * When the last group (or everyone-plays-everyone) match is finished, put the qualifiers into
+ * the knockout matches seeded "A1", "B2" or "1", "2". A place still tied after every tie-break
+ * stays empty for the organiser to decide. Only fresh (unplayed) matches are filled.
+ */
+export async function fillGroupSeeds(
+  tx: Prisma.TransactionClient,
+  info: MatchInfo,
+  gameId: string,
+): Promise<void> {
+  const [entries, matches] = await Promise.all([
+    tx.entry.findMany({
+      where: { gameId },
+      select: { id: true, group: true, withdrawnAt: true, replacesId: true },
+    }),
+    tx.match.findMany({
+      where: { gameId },
+      select: {
+        id: true,
+        stage: true,
+        status: true,
+        bestOf: true,
+        entryAId: true,
+        entryBId: true,
+        seedA: true,
+        seedB: true,
+        winnerEntryId: true,
+        score: true,
+        events: { select: { type: true } },
+      },
+    }),
+  ]);
+  const withdrawn = new Set(entries.filter((e) => e.withdrawnAt).map((e) => e.id));
+  const groupMatches = matches.filter((m) => m.stage === "GROUP");
+  const open = groupMatches.some(
+    (m) =>
+      m.status !== "DONE" &&
+      m.status !== "WALKOVER" &&
+      !withdrawn.has(m.entryAId ?? "") &&
+      !withdrawn.has(m.entryBId ?? ""),
+  );
+  if (open || groupMatches.length === 0) return;
+
+  const rows = computeStandings(entries, groupMatches);
+  const undecided = new Set(rows.filter((r) => r.tieBreak === "UNDECIDED").map((r) => r.entryId));
+  const placings = placingsFromStandings(rows.filter((r) => !r.withdrawn));
+  for (const m of matches) {
+    if (m.stage !== "KNOCKOUT" || (!m.seedA && !m.seedB) || !isFresh(m.events)) continue;
+    const resolve = (seed: string | null, current: string | null) => {
+      if (!seed) return current;
+      const id = resolveSeed(seed, placings);
+      return id && !undecided.has(id) ? id : null;
+    };
+    const a = resolve(m.seedA, m.entryAId);
+    const b = resolve(m.seedB, m.entryBId);
+    if (a !== m.entryAId || b !== m.entryBId) await setNextSides(tx, info, m.id, m.bestOf, a, b);
+  }
 }
 
 function winnerId(

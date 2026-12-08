@@ -4,6 +4,8 @@
  * then upserts by email in one transaction.
  */
 
+import { z } from "zod";
+
 export type EventKey =
   | "TT_SINGLES"
   | "TT_DOUBLES"
@@ -106,6 +108,7 @@ export type ParsedPerson = {
 
 export type ParseResult = {
   columnMap: { question: string; field: Field | null }[];
+  invalidRows: { row: number; reason: string }[];
   responses: number;
   people: ParsedPerson[];
   pairs: Record<string, [string, string][]>; // event → [emailA, emailB]
@@ -129,10 +132,22 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
   // Latest submission per email wins.
   const byEmail = new Map<string, ParsedPerson>();
   const issues: Issue[] = [];
-  for (const r of rows) {
+  const invalidRows: ParseResult["invalidRows"] = [];
+  for (const [index, r] of rows.entries()) {
     const email = get(r, "email").toLowerCase();
-    if (!email) continue;
+
     const submittedAt = get(r, "timestamp");
+    const valid = z
+      // Name and timestamp are checked by planImport (parseSubmittedAt reads Google's local formats).
+      .object({ email: z.email() })
+      .safeParse({ email });
+    if (!valid.success) {
+      invalidRows.push({
+        row: index + 2,
+        reason: valid.error.issues.map((i) => i.path.join(".")).join(", "),
+      });
+      continue;
+    }
     const prev = byEmail.get(email);
     if (prev && Date.parse(prev.submittedAt) > Date.parse(submittedAt)) continue;
     const events: EventKey[] = [];
@@ -184,11 +199,12 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
   // Pair people who name each other (by name or email).
   const find = (text: string, ev: EventKey) => {
     const t = norm(text);
-    return people.find(
+    const matches = people.filter(
       (q) =>
         q.events.includes(ev) &&
         (q.email === t || norm(q.name) === t || norm(q.name).split(" ")[0] === t),
     );
+    return matches.length === 1 ? matches[0] : undefined;
   };
   const pairs: ParseResult["pairs"] = {};
   for (const ev of DOUBLES) {
@@ -219,11 +235,11 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
         continue;
       }
       const back = q.partners[ev] ? find(q.partners[ev]!, ev) : undefined;
-      if (back?.email === p.email) {
+      if (q.email !== p.email && back?.email === p.email) {
         pairs[ev].push([p.email, q.email]);
         done.add(p.email);
         done.add(q.email);
-      } else if (!done.has(q.email))
+      } else
         issues.push({
           email: p.email,
           name: p.name,
@@ -234,5 +250,5 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
     }
   }
 
-  return { columnMap, responses: rows.length, people, pairs, issues };
+  return { columnMap, invalidRows, responses: rows.length, people, pairs, issues };
 }
