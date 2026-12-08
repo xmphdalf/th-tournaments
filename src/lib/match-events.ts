@@ -246,12 +246,14 @@ export async function fillGroupSeeds(
         seedB: true,
         winnerEntryId: true,
         score: true,
+        counts: true,
         events: { select: { type: true } },
       },
     }),
   ]);
   const withdrawn = new Set(entries.filter((e) => e.withdrawnAt).map((e) => e.id));
-  const groupMatches = matches.filter((m) => m.stage === "GROUP");
+  // Friendlies added by hand don't decide who goes through (§13).
+  const groupMatches = matches.filter((m) => m.stage === "GROUP" && m.counts);
   const open = groupMatches.some(
     (m) =>
       m.status !== "DONE" &&

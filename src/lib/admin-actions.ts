@@ -16,6 +16,13 @@ import {
   writeMatchEdit,
   writeNoShowDecision,
 } from "@/components/admin/writes";
+import {
+  planSwapFor,
+  writeAddMatch,
+  writeDeleteMatch,
+  writeRedo,
+  writeSwap,
+} from "@/components/admin/draw-writes";
 import { db } from "@/lib/db";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
 import { ScoringError } from "@/lib/scoring/reduce";
@@ -300,4 +307,125 @@ export async function saveGameRules(gameId: string, body: unknown): Promise<Acti
   if (result) return result;
   revalidatePath(`/admin/games/${gameId}`);
   revalidatePath(`/games/${gameId}`);
+}
+
+// ───────────────────────── Hand edits to the draw (requirements §13, 8 Dec) ─────────────────────────
+
+const Side = z.enum(["A", "B"]);
+const Id = z.string().min(1).max(100);
+
+export type SwapPreview =
+  | { error: string }
+  | {
+      lines: { label: string; before: string; after: string; note?: string }[];
+      x: string;
+      y: string;
+    };
+
+/** "What changes" for a swap, without saving. */
+export async function previewSwap(
+  matchId: string,
+  side: string,
+  otherId: string,
+): Promise<SwapPreview> {
+  await admin();
+  try {
+    return await db.$transaction(async (tx) => {
+      const p = await planSwapFor(
+        tx,
+        Id.parse(matchId),
+        Side.parse(side),
+        Id.parse(otherId),
+        false,
+      );
+      return { lines: p.lines, x: entryName(p.x), y: entryName(p.y) };
+    });
+  } catch (error) {
+    if (error instanceof AdminError) return { error: error.message };
+    throw error;
+  }
+}
+
+/** Swap two players or pairs in the draw; every match of theirs not started changes. */
+export async function saveSwap(
+  matchId: string,
+  side: string,
+  otherId: string,
+): Promise<ActionResult> {
+  let gameId = "";
+  const result = await attempt(async () => {
+    await admin();
+    await db.$transaction(async (tx) => {
+      const m = await tx.match.findUnique({
+        where: { id: Id.parse(matchId) },
+        select: { gameId: true },
+      });
+      gameId = m?.gameId ?? "";
+      await writeSwap(tx, Id.parse(matchId), Side.parse(side), Id.parse(otherId));
+    });
+  });
+  if (result) return result;
+  revalidatePath("/admin", "layout");
+  revalidatePath(`/games/${gameId}`);
+  redirect(`/admin/games/${gameId}`);
+}
+
+const AddBody = z.object({
+  gameId: Id,
+  entryAId: Id,
+  entryBId: Id,
+  counts: z.boolean(),
+  when: z.string().max(80),
+  venue: z.string().max(60),
+  scorerId: z.string().max(100),
+});
+
+/** Add a match by hand: a play-off that counts, or a friendly that doesn't. */
+export async function addGameMatch(body: z.input<typeof AddBody>): Promise<ActionResult> {
+  const result = await attempt(async () => {
+    await admin();
+    const input = AddBody.parse(body);
+    const at = input.when ? parseWhen(input.when) : null;
+    if (input.when && !at) throw new AdminError("Pick a day and time.");
+    await db.$transaction((tx) =>
+      writeAddMatch(tx, {
+        gameId: input.gameId,
+        entryAId: input.entryAId,
+        entryBId: input.entryBId,
+        counts: input.counts,
+        at,
+        venue: input.venue || null,
+        scorerId: input.scorerId || null,
+      }),
+    );
+  });
+  if (result) return result;
+  revalidatePath("/admin", "layout");
+  revalidatePath(`/games/${body.gameId}`);
+  redirect(`/admin/games/${body.gameId}`);
+}
+
+/** Delete a match that hasn't started and isn't part of a bracket. */
+export async function deleteGameMatch(matchId: string): Promise<ActionResult> {
+  let gameId = "";
+  const result = await attempt(async () => {
+    await admin();
+    gameId = await db.$transaction((tx) => writeDeleteMatch(tx, Id.parse(matchId)));
+  });
+  if (result) return result;
+  revalidatePath("/admin", "layout");
+  revalidatePath(`/games/${gameId}`);
+  redirect(`/admin/games/${gameId}`);
+}
+
+/** Redo the draw while nothing has been played: back to set-up. */
+export async function redoGameDraw(gameId: string): Promise<ActionResult> {
+  const result = await attempt(async () => {
+    await admin();
+    await db.$transaction((tx) => writeRedo(tx, Id.parse(gameId)), { timeout: 30_000 });
+  });
+  if (result) return result;
+  revalidatePath("/admin", "layout");
+  revalidatePath(`/games/${gameId}`);
+  redirect(`/admin/games/${gameId}/setup`);
 }

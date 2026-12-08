@@ -30,6 +30,8 @@ export type StandingsMatch = {
   winnerEntryId: string | null;
   /** Match.score JSON: `{ mode, games: [{ a, b }], current: { a, b } }`. Only `games` is read. */
   score: unknown;
+  /** False for a friendly added by hand: it never touches the table (§13). */
+  counts?: boolean;
 };
 
 /** The first rule that put a row ahead of its neighbour on equal points. */
@@ -127,7 +129,8 @@ export function computeStandings(
   const group = matches.flatMap((m) => {
     const a = m.entryAId ? rowOf.get(m.entryAId) : undefined;
     const b = m.entryBId ? rowOf.get(m.entryBId) : undefined;
-    if (m.stage !== "GROUP" || a === undefined || b === undefined || a === b) return [];
+    if (m.stage !== "GROUP" || m.counts === false || a === undefined || b === undefined || a === b)
+      return [];
     return [{ m, a, b }];
   });
   for (const { m, a, b } of group) {

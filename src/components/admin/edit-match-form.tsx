@@ -28,6 +28,9 @@ export function EditMatchForm(props: {
   scorers: { id: string; name: string; playing: boolean }[];
   canWalkover: boolean;
   adminName: string;
+  /** Hand edits for a match not started (§13): "Change who plays", "Delete match". */
+  swapHref?: string | null;
+  deleteHref?: string | null;
 }) {
   const start = useMemo(
     () =>
@@ -271,6 +274,26 @@ export function EditMatchForm(props: {
         </section>
       )}
 
+      {(props.swapHref || props.deleteHref) && (
+        <div className="-my-2 flex flex-wrap gap-x-6">
+          {props.swapHref && (
+            <Link
+              href={props.swapHref}
+              className="inline-flex h-11 items-center text-sm font-semibold no-underline"
+            >
+              Change who plays
+            </Link>
+          )}
+          {props.deleteHref && (
+            <Link
+              href={props.deleteHref}
+              className="inline-flex h-11 items-center text-sm font-semibold no-underline"
+            >
+              Delete match
+            </Link>
+          )}
+        </div>
+      )}
       {error && (
         <p role="alert" className="m-0 text-sm font-semibold text-live-dark">
           {error}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { whyNotRedo } from "@/lib/draw-edits";
 import type { MatchStatus } from "@/generated/prisma/enums";
 import { cn } from "@/lib/cn";
 import { formatTime, formatWhen } from "@/lib/format";
@@ -9,6 +10,7 @@ import {
   entryName,
   entryTypeWord,
   gameProgress,
+  isFriendly,
   matchLabel,
   matchPlayers,
   statusLine,
@@ -121,7 +123,7 @@ export function GameManage({
 }) {
   const now = new Date();
   const progress = gameProgress(game.format, game.matches);
-  const group = game.matches.filter((m) => m.stage === "GROUP");
+  const group = game.matches.filter((m) => m.stage === "GROUP" && !isFriendly(m));
   const knockout = game.matches.filter((m) => m.stage === "KNOCKOUT");
   // Once the groups are over, the knockout is what's left to run: hide the group stage.
   const canHide = group.length > 0 && knockout.length > 0;
@@ -132,7 +134,7 @@ export function GameManage({
       : "Group stage";
   const groupsDone = group.every((m) => m.status === "DONE" || m.status === "WALKOVER");
   const groupsShown = !canHide || (showGroups ?? !groupsDone);
-  const visible = game.matches.filter((m) => groupsShown || m.stage !== "GROUP");
+  const visible = game.matches.filter((m) => groupsShown || m.stage !== "GROUP" || isFriendly(m));
   const rows = visible
     .filter((m) => IN_FILTER[filter](m.status))
     .sort(
@@ -145,6 +147,8 @@ export function GameManage({
     .map((m) => toRow(m, game.matches, now));
 
   const base = `/admin/games/${game.id}`;
+  // Only while nothing has been played (§13).
+  const canRedo = whyNotRedo(game.matches) === null;
   const href = (f: MatchFilter, groups = showGroups) => {
     const q = new URLSearchParams();
     if (f !== "all") q.set("show", f);
@@ -188,6 +192,14 @@ export function GameManage({
           >
             Rules
           </Link>
+          <Link href={`${base}/add`} className={cn(quiet, "hidden md:inline-flex")}>
+            Add match
+          </Link>
+          {canRedo && (
+            <Link href={`${base}/redo`} className={cn(quiet, "hidden md:inline-flex")}>
+              Redo the draw
+            </Link>
+          )}
           <Link href={`/games/${game.id}`} className={cn(quiet, "hidden md:inline-flex")}>
             View public page
           </Link>
@@ -361,8 +373,8 @@ export function GameManage({
         </p>
       )}
 
-      {/* Phone: Players and Rules, which desktop has as header buttons (not in M-Admin-Game). */}
-      <div className="flex gap-6 md:hidden">
+      {/* Phone: the header buttons desktop has (not in M-Admin-Game). */}
+      <div className="flex flex-wrap gap-x-6 md:hidden">
         <Link
           href={`/admin/people?game=${game.id}`}
           className="inline-flex h-11 items-center text-sm font-semibold no-underline"
@@ -375,6 +387,20 @@ export function GameManage({
         >
           Rules
         </Link>
+        <Link
+          href={`${base}/add`}
+          className="inline-flex h-11 items-center text-sm font-semibold no-underline"
+        >
+          Add match
+        </Link>
+        {canRedo && (
+          <Link
+            href={`${base}/redo`}
+            className="inline-flex h-11 items-center text-sm font-semibold no-underline"
+          >
+            Redo the draw
+          </Link>
+        )}
       </div>
 
       <p className="m-0 hidden text-[13px] text-muted md:block">

@@ -184,6 +184,7 @@ export async function loadForReset(tx: Prisma.TransactionClient, gameId: string)
         nextSide: true,
         winnerEntryId: true,
         score: true,
+        counts: true,
       },
     }),
     tx.entry.findMany({

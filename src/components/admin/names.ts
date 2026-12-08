@@ -123,7 +123,18 @@ export function isFinished(status: MatchStatus): boolean {
   return FINISHED.has(status);
 }
 
-export type ProgressMatch = { stage: Stage; round: number; status: MatchStatus };
+export type ProgressMatch = {
+  stage: Stage;
+  round: number;
+  status: MatchStatus;
+  /** Added by hand; with counts false it's a friendly, outside any stage (§13). */
+  added?: boolean;
+  counts?: boolean;
+};
+
+/** A friendly added by hand: listed, but part of no stage or table. */
+export const isFriendly = (m: { added?: boolean; counts?: boolean }) =>
+  !!m.added && m.counts === false;
 
 export interface Progress {
   /** "Quarterfinals", "Groups", "League", "Ended". */
@@ -135,7 +146,8 @@ export interface Progress {
 }
 
 /** Where a running game is: the first knockout round with matches left, or the group stage. */
-export function gameProgress(format: GameFormat | null, matches: ProgressMatch[]): Progress {
+export function gameProgress(format: GameFormat | null, all: ProgressMatch[]): Progress {
+  const matches = all.filter((m) => !isFriendly(m));
   const done = matches.filter((m) => isFinished(m.status)).length;
   const pct = matches.length ? Math.round((done / matches.length) * 100) : 0;
   const group = matches.filter((m) => m.stage === "GROUP");

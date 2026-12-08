@@ -669,6 +669,8 @@ export function resetsForResultEdit(
 
 /** A stored match the group-stage reset reads: bracket fields plus the score standings needs. */
 export interface ResetMatch extends BracketMatch {
+  /** False for a friendly added by hand (left out of the standings). */
+  counts?: boolean;
   bestOf: number;
   score: unknown;
 }
@@ -705,6 +707,7 @@ function asStandingsMatch(m: ResetMatch): StandingsMatch {
     entryBId: m.entryBId,
     winnerEntryId: m.winnerEntryId,
     score: m.score,
+    counts: m.counts,
   };
 }
 

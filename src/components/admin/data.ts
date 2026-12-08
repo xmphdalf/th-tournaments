@@ -113,7 +113,10 @@ export async function signupsByEvent(
     }
   }
   return Object.fromEntries(
-    [...byEvent].map(([e, list]) => [e, { signedUp: list.length, pairs: pairUp(list).pairs.length }]),
+    [...byEvent].map(([e, list]) => [
+      e,
+      { signedUp: list.length, pairs: pairUp(list).pairs.length },
+    ]),
   );
 }
 
@@ -142,7 +145,14 @@ export type GameRow = {
 export type Attention =
   | { kind: "noShow"; matchId: string; title: string; detail: string; detailPhone: string }
   | { kind: "noScorer"; href: string; title: string; detail: string }
-  | { kind: "setUp"; sport: string; href: string; title: string; titlePhone: string; detail: string }
+  | {
+      kind: "setUp";
+      sport: string;
+      href: string;
+      title: string;
+      titlePhone: string;
+      detail: string;
+    }
   | { kind: "unplaced"; href: string; title: string; detail: string };
 
 /** Everything on the admin tournament page (Admin-Games). */
@@ -442,6 +452,9 @@ const matchSelect = {
   noShowAt: true,
   winnerEntryId: true,
   scorerId: true,
+  added: true,
+  counts: true,
+  _count: { select: { feeders: true } },
   scorer: { select: { id: true, name: true } },
   entryA: {
     select: {

@@ -14,6 +14,7 @@ import {
 import { venueNoun } from "@/components/admin/setup-rules";
 import { AppHeader } from "@/components/shell/app-header";
 import { db } from "@/lib/db";
+import { whyNotDelete } from "@/lib/draw-edits";
 import { formatWhen } from "@/lib/format";
 import { gameName } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
@@ -54,6 +55,7 @@ export default async function EditMatchPage({
   const both = !!match.entryA && !!match.entryB;
   const score = match.score as { games?: { a: number; b: number }[] } | null;
   const closeHref = `/admin/games/${game.id}`;
+  const notStarted = match.status === "UPCOMING" || match.status === "WAITING";
   const { filter, showGroups } = readFilter(await searchParams);
 
   return (
@@ -85,6 +87,23 @@ export default async function EditMatchPage({
           scorers={scorers}
           canWalkover={both && match.status !== "WALKOVER"}
           adminName={firstName(viewer.name)}
+          swapHref={
+            notStarted &&
+            !match.added &&
+            (match.entryA || match.entryB) &&
+            // Everyone plays everyone: a swap would change nobody's matches.
+            !(
+              match.stage === "GROUP" &&
+              (game.format === "ROUND_ROBIN" || game.format === "ROUND_ROBIN_THEN_FINAL")
+            )
+              ? `/admin/matches/${match.id}/swap`
+              : null
+          }
+          deleteHref={
+            whyNotDelete({ ...match, fed: match._count.feeders > 0 }) === null
+              ? `/admin/matches/${match.id}/delete`
+              : null
+          }
         />
       </EditSheet>
     </>

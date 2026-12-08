@@ -25,17 +25,20 @@ export function EditSheet({
   eyebrow,
   title,
   closeHref,
+  bar = "Edit match",
   children,
 }: {
   eyebrow: string;
   title: string;
   closeHref: string;
+  /** The phone bar's title. */
+  bar?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="leading-[normal] text-ink md:fixed md:inset-0 md:z-40 md:bg-[rgba(21,26,58,0.35)]">
       <header className="flex h-[60px] items-center border-b border-divider pr-2 pl-5 md:hidden">
-        <span className="flex-1 text-base font-bold">Edit match</span>
+        <span className="flex-1 text-base font-bold">{bar}</span>
         <Link
           href={closeHref}
           aria-label="Close"

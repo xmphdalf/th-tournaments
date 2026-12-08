@@ -231,7 +231,7 @@ The current score is always derived from the events. Undo appends an event; noth
 ## 10. Editing a match (admin)
 
 *Admin-EditMatch* changes the time, the venue, the scorer or the result, or records a walkover.
-- The players can't be changed here. That's what Replace in §9 is for.
+- The players can't be changed here directly. For a no-show use Replace (§9); before a match starts, "Change who plays" swaps places in the draw (§13).
 - **A new result that changes who goes through resets the dependent later matches.** Show the list before saving, e.g. "SF 1 resets to Rohan vs winner of QF 2. It hasn't been played, so nothing else is lost." The save button names it: "Save and reset SF 1".
 - If a reset match was already played, say so clearly, because its result will be lost.
 - The public match page shows "Result edited by [admin]". The edit is stored as an EDIT event.
@@ -287,7 +287,12 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - The registrations CSV is optional when creating a tournament; it can be uploaded later on Edit.
   - **Add to calendar (8 Dec):** an upcoming match with a time and both sides known has an "Add to calendar" button on its match page and on the "Your matches" next-match card. On iPhone it opens the .ics file in iOS's own Add to Calendar sheet; on Android it opens Google Calendar filled in; on a laptop it offers Google Calendar or Apple/Outlook (.ics). The entry links to the match page, since a time can still move. A self-updating subscription link is a possible later step.
   - **Rules editor (8 Dec, built):** set-up's "Edit" on Rules & scoring, and a Rules page per game after fixtures (`/admin/games/[id]/rules`). Saving names how many matches it changes ("Save · 9 matches not started").
-  - **Hand edits (8 Dec, planned):** admins can edit a game's rules in set-up and after fixtures (only matches not started take the new rules); after fixtures they can change who plays in a match not started, add or delete a match, and redo the draw while nothing has been played.
+  - **Hand edits after fixtures (8–9 Dec, built):**
+    - **Change who plays** (Edit match › "Change who plays"): swap one side of a match not started with another player or pair of the game. The two swap places in the draw, so every not-started match of theirs in that stage changes (and their groups too). Refused once either has played in that stage, while a no-show is open, or when it changes nothing (same group, or everyone plays everyone).
+    - **Add match** (game page): two sides, a time, a place and a scorer. "Counts in the table" is on for a play-off (same group only) and off for a friendly, which is listed but never counts. Knockout-only games add friendlies.
+    - **Delete match** (Edit match): only a match not started and outside a bracket (group, league or added). Knockout matches use Redo the draw.
+    - **Redo the draw** (game page): only while nothing has been played. Matches and the draw go; sign-ups and rules stay; the game goes back to set-up.
+    - Each shows "What changes" before saving.
   - **Sports first (#53):** the New/Edit tournament page ticks sports, not games. Singles, doubles or both is picked in each sport's set-up (`/admin/tournaments/[id]/sports/[sport]`), and the other kind can be added later. A sport with a game already set up can't be unticked. Until a sport's games are picked, the admin page shows "[Sport] isn't set up yet" and Home shows the sport as "Not set up".
 
 **Open (ask before building)**

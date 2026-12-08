@@ -113,6 +113,7 @@ Routes are suggestions and match the folders in `src/app/`. "Tweaks" are mock pr
 | `/admin/games/[gameId]/rules` | A game's rules after fixtures (no mock; Admin-NewGame's header and its Rules & scoring editor) | — | — | Not started count on Save; started matches keep their rules |
 | `/admin/games/[gameId]` | Manage a game: matches and scorers | `Admin-Game` | `M-Admin-Game` | Filter tabs, "Assign scorer", group stage hidden. Phone adds Players and Rules links at the bottom (desktop has them as header buttons) |
 | `/admin/matches/[matchId]` | Edit match (sheet over the game) | `Admin-EditMatch` | `M-Admin-EditMatch` | Players greyed as scorer, result change with reset list, walkover |
+| `/admin/matches/[matchId]/swap`, `/delete`; `/admin/games/[gameId]/add`, `/redo` | Hand edits after fixtures: Change who plays, Delete match, Add match, Redo the draw (no mocks; Admin-EditMatch's sheet, fields and "What changes") | — | — | Preview before saving; refused with a reason |
 | `/admin/matches/[matchId]/no-show` | No-show decision (sheet) | `Admin-NoShow` | `M-Admin-NoShow` | Reschedule / Walkover / Replace (lucky loser suggested, scorer excluded), What changes |
 | `/admin/people` | People | `Admin-People` | `M-Admin-People` | 41 people, work email, phone (admin only), events, "Add a scorer" |
 

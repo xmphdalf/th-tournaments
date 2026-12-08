@@ -137,6 +137,8 @@ const matchSelect = {
   startedAt: true,
   finishedAt: true,
   noShowAt: true,
+  counts: true,
+  added: true,
   seedA: true,
   seedB: true,
   entryAId: true,
@@ -619,7 +621,10 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
   const current = g.entries.filter((e) => !replaced.has(e.id));
   const matches = g.matches as MatchBase[];
   const knockout = matches.filter((m) => m.stage === "KNOCKOUT");
-  const group = matches.filter((m) => m.stage === "GROUP");
+  // Friendlies added by hand are listed with the matches but never in a table (§13).
+  const group = matches.filter(
+    (m) => m.stage === "GROUP" && (m as { counts?: boolean }).counts !== false,
+  );
 
   const layout: GamePage["layout"] =
     g.status === "NOT_SET_UP" || !g.format

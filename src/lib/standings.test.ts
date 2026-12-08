@@ -282,3 +282,15 @@ describe("a match a player couldn't finish", () => {
     expect(row(rows, "b")).toMatchObject({ lost: 1, gamesLost: 1, pointDiff: 0 });
   });
 });
+
+describe("matches added by hand (§13)", () => {
+  it("a friendly never touches the table; a play-off counts", () => {
+    const friendly = { ...done("c", "a", [[11, 2]]), counts: false };
+    const rows = computeStandings(abc, [done("a", "b", [[11, 5]]), friendly]);
+    expect(row(rows, "c").played).toBe(0);
+    expect(row(rows, "a").won).toBe(1);
+    const playoff = { ...done("c", "a", [[11, 2]]), counts: true };
+    const after = computeStandings(abc, [done("a", "b", [[11, 5]]), playoff]);
+    expect(row(after, "c").won).toBe(1);
+  });
+});
