@@ -343,6 +343,8 @@ export function CarromPad({
           <span className="text-[14px] text-muted">
             {title} · Game {gameNo} to 25
           </span>
+          {/* The scorer can switch at any time (requirements §8), on the web too. */}
+          {modeSwitch(true)}
           <CantContinueButton web onClick={() => view.kind === "playing" && setAsking(true)} />
         </div>
 
