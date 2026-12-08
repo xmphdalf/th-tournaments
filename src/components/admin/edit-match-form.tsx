@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { checkClash, previewMatchEdit, saveMatchEdit, type EditPreview } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
+import { WhenPicker } from "@/components/ui/when-picker";
 import { listLabels } from "./names";
 
 type Game = { a: string; b: string };
@@ -19,6 +20,8 @@ export function EditMatchForm(props: {
   bestOf: number;
   games: { a: number; b: number }[];
   when: string;
+  /** The match's time as an ISO instant, for the calendar. */
+  at: string | null;
   venue: string;
   venues: string[];
   scorerId: string;
@@ -126,16 +129,11 @@ export function EditMatchForm(props: {
   return (
     <>
       <div className="grid grid-cols-2 gap-2.5 md:gap-3">
-        <label className={FIELD}>
-          When
-          <input
-            type="text"
-            value={when}
-            onChange={(e) => setWhen(e.target.value)}
-            className={cn(CONTROL, "px-2.5 md:px-3")}
-          />
-        </label>
-        <label className={FIELD}>
+        <div className={cn(FIELD, "col-span-2 md:col-span-1")}>
+          <span id="em-when">When</span>
+          <WhenPicker at={props.at} onChange={setWhen} labelledBy="em-when" />
+        </div>
+        <label className={cn(FIELD, "col-span-2 md:col-span-1")}>
           Where
           <select
             value={venue}
@@ -263,6 +261,13 @@ export function EditMatchForm(props: {
               ))}
             </div>
           </div>
+          {withdrew && props.names && (
+            <p role="status" className="m-0 rounded-xl bg-surface px-4 py-3 text-sm text-ink-2">
+              <b className="text-ink">What changes:</b> a walkover to{" "}
+              <b className="text-ink">{withdrew === "A" ? props.names.b : props.names.a}</b>, with
+              no games played. A walkover counts as a win (2 pts).
+            </p>
+          )}
         </section>
       )}
 

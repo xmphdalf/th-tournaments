@@ -104,6 +104,8 @@ export type ParsedPerson = {
   partners: Partial<Record<EventKey, string>>;
   cricketOwner: boolean | null;
   raw: Record<string, string>;
+  /** The sheet row this answer came from (header is row 1), for messages. */
+  row?: number;
 };
 
 export type ParseResult = {
@@ -212,6 +214,7 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
     }
     const owner = get(r, "cricketOwner");
     byEmail.set(email, {
+      row: index + 2,
       email,
       name: get(r, "name"),
       phone: get(r, "phone") || null,

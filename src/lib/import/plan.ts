@@ -97,7 +97,9 @@ export function planImport(csv: string, allowedDomain: string): ImportPlan {
       const reason = result.error.issues
         .map((i) => (i.path[0] === "submittedAt" ? "No valid timestamp" : i.message))
         .join(", ");
-      badRows.push({ email: p.email, name: p.name, reason });
+      // Same shape as the other bad rows: "Name (row 31)" or "email (row 31)" (#7).
+      const who = p.name || p.email;
+      badRows.push({ email: p.email, name: p.row ? `${who} (row ${p.row})` : who, reason });
       continue;
     }
     people.push({

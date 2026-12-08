@@ -15,10 +15,17 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
   if (!m) notFound();
   if (!canScoreMatch(viewer, m)) redirect("/scorer");
   if (m.status !== "UPCOMING" && m.status !== "WAITING") redirect(`/scorer/matches/${m.id}`);
+  // Reporting opens 10 minutes after the start time (requirements §9.1; the server checks too).
+  const opensAt = m.scheduledAt ? new Date(m.scheduledAt.getTime() + 10 * 60_000) : null;
+  const tooEarly = !!opensAt && opensAt > new Date();
 
   return (
     <div className="flex min-h-dvh flex-col leading-[normal] text-ink md:block">
-      <PadHeader title="Didn't turn up" back={`/scorer/matches/${m.id}`} backLabel="Back to the match" />
+      <PadHeader
+        title="Didn't turn up"
+        back={`/scorer/matches/${m.id}`}
+        backLabel="Back to the match"
+      />
       <div className="hidden md:block">
         <AppHeader mode="scorer" />
       </div>
@@ -37,10 +44,16 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
           matchId={m.id}
           nameA={m.nameA}
           nameB={m.nameB}
+          tooEarly={tooEarly}
           note={
             <div className="rounded-[14px] bg-surface px-4 py-3.5 text-[14px] leading-[1.55] text-ink-2">
-              Wait 10 minutes after the start time first. It&apos;s {formatTime(new Date())} now.
-              <br />
+              {tooEarly && opensAt && (
+                <>
+                  Wait 10 minutes after the start time first: you can report from{" "}
+                  {formatTime(opensAt)}.
+                  <br />
+                </>
+              )}
               The admin decides what happens next: a new time, a walkover, or a replacement player.
             </div>
           }

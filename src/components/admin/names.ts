@@ -110,7 +110,7 @@ export function entryCount(n: number, t: EntryType, short = false): string {
   return short ? `${n}` : `${n} ${n === 1 ? "player" : "players"}`;
 }
 
-/** Knockout round name from how many matches it has. */
+/** Knockout round name from how many matches a full bracket has in it (1, 2, 4, 8…). */
 export function roundName(matchesInRound: number): string {
   if (matchesInRound === 1) return "Final";
   if (matchesInRound === 2) return "Semifinals";
@@ -154,7 +154,8 @@ export function gameProgress(format: GameFormat | null, matches: ProgressMatch[]
     rounds.find((r) => knockout.some((m) => m.round === r && !isFinished(m.status))) ??
     rounds.at(-1)!;
   const inRound = knockout.filter((m) => m.round === current);
-  const name = roundName(inRound.length);
+  // Named by the bracket, not by the matches left after byes (5 matches is still the last 16).
+  const name = roundName(2 ** (rounds.at(-1)! - current));
   const n = inRound.filter((m) => isFinished(m.status)).length;
   return { stage: name, text: `${name} · ${n} of ${inRound.length}`, pct };
 }
@@ -226,4 +227,19 @@ export function resetPlayers(
 export function listLabels(labels: string[]): string {
   if (labels.length <= 1) return labels.join("");
   return `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
+}
+
+/**
+ * Short names for a list: first names, with the surname's initial where two people share a
+ * first name ("Isha V.", "Isha R."), so nobody is mistaken for someone else.
+ */
+export function shortNames(names: string[]): (name: string) => string {
+  const count = new Map<string, number>();
+  for (const n of new Set(names)) count.set(firstName(n), (count.get(firstName(n)) ?? 0) + 1);
+  return (name) => {
+    const f = firstName(name);
+    if ((count.get(f) ?? 0) < 2) return f;
+    const last = name.trim().split(/\s+/).at(-1);
+    return last && last !== f ? `${f} ${last[0]}.` : f;
+  };
 }

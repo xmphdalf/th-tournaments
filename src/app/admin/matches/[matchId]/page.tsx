@@ -6,6 +6,7 @@ import { GameManage, readFilter } from "@/components/admin/game-manage";
 import {
   entryName,
   firstName,
+  shortNames,
   matchLabel,
   matchPlayers,
   tournamentShort,
@@ -40,11 +41,12 @@ export default async function EditMatchPage({
   });
   const players = [...(match.entryA?.members ?? []), ...(match.entryB?.members ?? [])];
   const playerIds = new Set(players.map((p) => p.personId));
+  const short = shortNames([...pool.map((p) => p.name), ...players.map((p) => p.person.name)]);
   const scorers = [
     ...pool
       .filter((p) => !playerIds.has(p.id))
-      .map((p) => ({ id: p.id, name: firstName(p.name), playing: false })),
-    ...players.map((p) => ({ id: p.personId, name: firstName(p.person.name), playing: true })),
+      .map((p) => ({ id: p.id, name: short(p.name), playing: false })),
+    ...players.map((p) => ({ id: p.personId, name: short(p.person.name), playing: true })),
   ];
   const noun = venueNoun(game.sport);
   const venues = Array.from({ length: game.venueCount }, (_, i) => `${noun} ${i + 1}`);
@@ -76,6 +78,7 @@ export default async function EditMatchPage({
           bestOf={match.bestOf}
           games={score?.games ?? []}
           when={match.scheduledAt ? formatWhen(match.scheduledAt) : ""}
+          at={match.scheduledAt?.toISOString() ?? null}
           venue={match.venue ?? venues[0] ?? ""}
           venues={venues}
           scorerId={match.scorerId ?? ""}

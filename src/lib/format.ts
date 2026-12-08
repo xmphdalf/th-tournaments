@@ -115,3 +115,8 @@ export function initials(name: string): string {
     .join("")
     .toUpperCase();
 }
+
+/** The verb that agrees with a player or a pair: agree("Rohan & Kabir", "wins", "win"). */
+export function agree(who: string, one: string, many: string): string {
+  return who.includes(" & ") ? many : one;
+}

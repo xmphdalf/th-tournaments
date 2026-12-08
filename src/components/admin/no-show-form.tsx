@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { decideNoShow } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
+import { WhenPicker } from "@/components/ui/when-picker";
 
 type Choice = "RESCHEDULE" | "WALKOVER" | "REPLACE";
 
@@ -65,6 +66,8 @@ export function NoShowForm(props: {
   /** Doubles: the missing pair's two players, to say which one isn't here. */
   partners: Person[];
   when: string;
+  /** The match's time as an ISO instant, for the calendar. */
+  at: string | null;
   venue: string;
   venues: string[];
   scorer: string | null;
@@ -98,6 +101,11 @@ export function NoShowForm(props: {
         : null;
   const scores = props.scorer ? `${props.scorer} still scores it.` : "It has no scorer yet.";
 
+  // Name the match, not just its round: "Group A moves to…" read as if the whole group moved.
+  const what =
+    (/^(Group|League)/.test(props.label) || !props.label) && props.present
+      ? `${props.present} vs ${props.missing}`
+      : props.label || props.missing;
   let action = "Decide";
   let ready = false;
   let changes: React.ReactNode = null;
@@ -106,7 +114,7 @@ export function NoShowForm(props: {
     ready = when.trim().length > 0;
     changes = (
       <>
-        {props.label} moves to <b className="text-ink">{when.trim() || "a new time"}</b>
+        {what} moves to <b className="text-ink">{when.trim() || "a new time"}</b>
         {venue ? ` on ${venue}` : ""}; {scores} Nothing else changes.
       </>
     );
@@ -115,8 +123,8 @@ export function NoShowForm(props: {
     ready = true;
     changes = (
       <>
-        {props.label} is recorded as a walkover to <b className="text-ink">{props.present}</b>, with
-        no games played. {props.walkoverText}
+        {what} is recorded as a walkover to <b className="text-ink">{props.present}</b>, with no
+        games played. {props.walkoverText}
       </>
     );
   } else if (choice === "REPLACE") {
@@ -125,7 +133,7 @@ export function NoShowForm(props: {
     if (replacement) {
       changes = (
         <>
-          {props.label} becomes{" "}
+          {what} becomes{" "}
           <b className="text-ink">
             {props.present} vs {replacement}
           </b>
@@ -193,17 +201,11 @@ export function NoShowForm(props: {
           onSelect={() => setChoice("RESCHEDULE")}
         >
           <div className="grid grid-cols-2 gap-2.5">
-            <label className={FIELD}>
-              New time
-              <input
-                type="text"
-                value={when}
-                onChange={(e) => setWhen(e.target.value)}
-                placeholder="Thu 10 Dec, 1:00 pm"
-                className={cn(CONTROL, "px-3")}
-              />
-            </label>
-            <label className={FIELD}>
+            <div className={cn(FIELD, "col-span-2")}>
+              <span id="ns-when">New time</span>
+              <WhenPicker at={props.at} onChange={setWhen} labelledBy="ns-when" />
+            </div>
+            <label className={cn(FIELD, "col-span-2")}>
               Where
               <select
                 value={venue}
@@ -229,7 +231,11 @@ export function NoShowForm(props: {
           <Option
             selected={choice === "REPLACE"}
             title={`Replace ${props.missing}`}
-            text={`Someone else plays ${props.present} in ${props.label}. ${props.missing} is out of ${props.gameName}.`}
+            text={
+              doubles
+                ? `Someone takes the missing partner's place, and the pair keeps its slot in ${what}.`
+                : `Someone else plays ${props.present} in ${what}. ${props.missing} is out of ${props.gameName}.`
+            }
             onSelect={() => setChoice("REPLACE")}
           >
             <div className="flex flex-col gap-1.5">
@@ -345,8 +351,8 @@ export function NoShowForm(props: {
         A walkover counts as a win (2 pts). Games are recorded as won without playing (1–0 or 2–0,
         depending on the format), and no round points are recorded. In group and
         everyone-plays-everyone games, results {props.missing} already played stay and the
-        replacement takes over {props.missing}&apos;s row. Until you decide, the site shows{" "}
-        {props.label} as Upcoming · Waiting for the organiser.
+        replacement takes over {props.missing}&apos;s row. Until you decide, the site shows {what}{" "}
+        as Upcoming · Waiting for the organiser.
       </p>
       {error && (
         <p role="alert" className="m-0 text-sm font-semibold text-live-dark">

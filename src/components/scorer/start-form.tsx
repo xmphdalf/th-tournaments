@@ -29,12 +29,15 @@ export function StartForm({
   defaultMode,
   nameA,
   nameB,
+  bestOf = 3,
 }: {
   matchId: string;
   sport: Sport;
   defaultMode: Mode;
   nameA: string;
   nameB: string;
+  /** One-game matches don't say that the first server swaps each game (#25). */
+  bestOf?: number;
 }) {
   const router = useRouter();
   const [first, setFirst] = useState<Side>("A");
@@ -85,7 +88,9 @@ export function StartForm({
               </button>
             ))}
           </div>
-          <p className="m-0 text-[13px] text-muted md:text-[14px]">Swaps automatically each game.</p>
+          {bestOf > 1 && (
+            <p className="m-0 text-[13px] text-muted md:text-[14px]">Swaps automatically each game.</p>
+          )}
         </section>
       )}
       {sport !== "FOOSBALL" && (

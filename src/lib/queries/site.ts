@@ -2,6 +2,7 @@ import { isWorkAddress } from "@/lib/people";
 import type { EntryType, MatchStatus, Sport } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import {
+  agree,
   formatCalendarDate,
   formatDate,
   formatDay,
@@ -481,6 +482,8 @@ export type BracketColumn = {
   cards: BracketCard[];
   /** First scheduled time in this round. */
   startsAt: Date | null;
+  /** Every match in the round is finished. */
+  done: boolean;
 };
 
 export type TableRow = StandingsRow & { name: string };
@@ -622,6 +625,7 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
       round,
       cards: ms.map((m) => bracketCard(m, defaultBestOf, now)),
       startsAt: times.length ? new Date(Math.min(...times.map((d) => d.getTime()))) : null,
+      done: ms.every((m) => m.status === "DONE" || m.status === "WALKOVER"),
     };
   });
 
@@ -756,7 +760,11 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
   const knockout = m.stage === "KNOCKOUT";
   const scorer = m.scorer ? firstName(m.scorer.name) : null;
 
-  const infoParts = [knockout ? m.label : null, m.venue, `Best of ${m.bestOf}`];
+  const infoParts = [
+    knockout ? m.label : null,
+    m.venue,
+    m.bestOf === 1 ? "1 game" : `Best of ${m.bestOf}`,
+  ];
   const info = [...infoParts, carrom ? `games to ${CARROM_TARGET}` : null]
     .filter(Boolean)
     .join(" · ");
@@ -847,7 +855,7 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
         ? ga
           ? ` · games ${ga}–${gb}`
           : ""
-        : ` · ${ga > gb ? a : b} leads ${Math.max(ga, gb)}–${Math.min(ga, gb)} in games`;
+        : ` · ${ga > gb ? a : b} ${agree(ga > gb ? a : b, "leads", "lead")} ${Math.max(ga, gb)}–${Math.min(ga, gb)} in games`;
     page.sub = carrom
       ? `Game ${gameNo} · Round ${(score.rounds?.length ?? 0) + 1} in play · games ${ga}–${gb}`
       : `Game ${gameNo}${tally}`;
@@ -860,14 +868,19 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
       .join(" · ");
   } else if (m.status === "DONE") {
     const aWon = m.winnerEntryId === m.entryAId;
-    page.scoreline = { a: ga, b: gb };
+    // A one-game match shows that game's score, not "1:0" in games (#26).
+    const only =
+      m.bestOf === 1 && score.games.length === 1 && !score.retired ? score.games[0]! : null;
+    page.scoreline = only ? { a: only.a, b: only.b } : { a: ga, b: gb };
     page.boldA = aWon;
     page.boldB = !aWon;
     if (aWon) page.noteA = "Winner";
     else page.noteB = "Winner";
     page.sub = score.retired
       ? `${score.retired === "A" ? a : b} couldn't continue`
-      : `${aWon ? a : b} wins ${Math.max(ga, gb)}–${Math.min(ga, gb)} in games`;
+      : only
+        ? `${aWon ? a : b} ${agree(aWon ? a : b, "wins", "win")}`
+        : `${aWon ? a : b} ${agree(aWon ? a : b, "wins", "win")} ${Math.max(ga, gb)}–${Math.min(ga, gb)} in games`;
     page.games = gameRows(false);
     const fin = m.finishedAt
       ? `finished ${formatTime(m.finishedAt)} ${istDayKey(m.finishedAt) === istDayKey(now) ? "today" : `on ${formatDate(m.finishedAt)}`}`
@@ -883,7 +896,8 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     const aWon = m.winnerEntryId === m.entryAId;
     page.boldA = aWon;
     page.boldB = !aWon;
-    const note = knockout ? "Goes through" : "Winner";
+    // A final has nowhere to go through to: the walkover winner is the Winner (#49).
+    const note = knockout && m.nextMatch ? "Goes through" : "Winner";
     if (aWon) page.noteA = note;
     else page.noteB = note;
     page.big = "Walkover";
@@ -909,9 +923,13 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
         sourceName(otherSide === "A" ? nm.seedA : nm.seedB, feeder).replace(/^W/, "the w");
       page.sub = `Winner plays ${other} in ${nm.label}`;
     }
-    page.foot = scorer
-      ? `Scorer: ${scorer}. The live score shows here as soon as ${scorer} starts the match.`
-      : "The live score shows here as soon as the match starts.";
+    page.foot = m.noShowAt
+      ? scorer
+        ? `Scorer: ${scorer}.`
+        : ""
+      : scorer
+        ? `Scorer: ${scorer}. The live score shows here as soon as ${scorer} starts the match.`
+        : "The live score shows here as soon as the match starts.";
   }
 
   if (carrom && score.rounds?.length && (m.status === "LIVE" || m.status === "DONE")) {

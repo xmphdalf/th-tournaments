@@ -262,10 +262,14 @@ export async function writeMatchEdit(
 
   // Time and venue: the columns, plus a RESCHEDULE event for the history.
   const whenText = input.when.trim();
-  const sameWhen = match.scheduledAt ? whenText === formatWhen(match.scheduledAt) : whenText === "";
+  // Same instant, however it's written ("Today, 11:30 am" or a re-picked "Tue 8 Dec, 11:30 am").
+  const sameWhen = match.scheduledAt
+    ? whenText === formatWhen(match.scheduledAt) ||
+      parseWhen(whenText)?.getTime() === match.scheduledAt.getTime()
+    : whenText === "";
   const scheduledAt = sameWhen ? match.scheduledAt : parseWhen(whenText);
   if (!sameWhen && !scheduledAt) {
-    throw new AdminError('Write the time like "Today, 11:30 am" or "Thu 3 Dec, 1:00 pm".');
+    throw new AdminError("Pick a day and time.");
   }
   const venue = input.venue || match.venue;
   if (scheduledAt && (!sameWhen || venue !== match.venue)) {
@@ -398,7 +402,7 @@ export async function writeNoShowDecision(
   if (input.choice === "RESCHEDULE") {
     const scheduledAt = parseWhen(input.when);
     if (!scheduledAt) {
-      throw new AdminError('Write the new time like "Today, 4:00 pm" or "Thu 10 Dec, 1:00 pm".');
+      throw new AdminError("Pick a day and time.");
     }
     const venue = input.venue || match.venue;
     await tx.match.update({ where: { id: match.id }, data: { scheduledAt, venue } });

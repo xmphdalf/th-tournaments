@@ -30,7 +30,8 @@ export default async function HomePage({
 
   return (
     <>
-      <AppHeader />
+      {/* A past tournament gets the phone header's back link, as game pages do. */}
+      <AppHeader back={ended ? { label: "Home", href: "/" } : undefined} />
       {home.live.length > 0 && <AutoRefresh />}
       <main className="mx-auto flex max-w-[1104px] leading-[normal] flex-col gap-8 pt-5 pb-8 text-ink md:gap-14 md:px-8 md:pt-12 md:pb-20">
         {home.mine.length > 0 && (
@@ -54,7 +55,10 @@ export default async function HomePage({
         {t ? (
           <section aria-labelledby="tour" className="flex flex-col gap-3.5 px-5 md:gap-5 md:px-0">
             {ended && (
-              <Link href="/" className="text-[14px] font-medium text-muted no-underline">
+              <Link
+                href="/"
+                className="hidden h-11 items-center self-start text-[14px] font-medium text-muted no-underline md:inline-flex"
+              >
                 ← Home
               </Link>
             )}

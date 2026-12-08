@@ -46,8 +46,8 @@ describe("planImport", () => {
 
   it("lists bad rows instead of failing the file", () => {
     expect(plan.badRows).toEqual([
-      { email: "notime@techholding.co", name: "No Time", reason: "No valid timestamp" },
-      { email: "noname@techholding.co", name: "", reason: "No name" },
+      { email: "notime@techholding.co", name: "No Time (row 7)", reason: "No valid timestamp" },
+      { email: "noname@techholding.co", name: "noname@techholding.co (row 8)", reason: "No name" },
     ]);
   });
 

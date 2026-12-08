@@ -1,5 +1,6 @@
 "use client";
 
+import { agree } from "@/lib/format";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import type { PadEvent } from "@/lib/queries/scorer";
@@ -102,7 +103,7 @@ export function RallyPad({
       aria-label={
         pb
           ? `${(s === "A" ? membersA : membersB).join(" and ") || sideName(s, nameA, nameB)} won the rally`
-          : `Point to ${sideName(s, nameA, nameB)}`
+          : `${fb ? "Goal" : "Point"} to ${sideName(s, nameA, nameB)}`
       }
       className={cn(
         "flex min-h-0 flex-1 touch-manipulation select-none flex-col items-center justify-center gap-0.5 rounded-3xl border-[3px] bg-surface text-ink md:gap-2 md:rounded-[28px] md:border-4",
@@ -134,7 +135,11 @@ export function RallyPad({
   const winnerName = (s: Side | null) => (s ? sideName(s, nameA, nameB) : "");
   let panel: React.ReactNode = null;
   if (view.kind === "published") {
-    panel = <PublishedPanel headline={`${winnerName(view.winner)} wins the match`} />;
+    panel = (
+      <PublishedPanel
+        headline={`${winnerName(view.winner)} ${agree(winnerName(view.winner), "wins", "win")} the match`}
+      />
+    );
   } else if (asking && view.kind === "playing") {
     panel = (
       <RetirePanel
@@ -151,7 +156,7 @@ export function RallyPad({
     panel = (
       <OverPanel
         label={`Game ${gameNo} over`}
-        headline={`${winnerName(view.winner)} takes the game`}
+        headline={`${winnerName(view.winner)} ${agree(winnerName(view.winner), "takes", "take")} the game`}
         score={`${view.last.a} – ${view.last.b}`}
         action={`Start game ${gameNo + 1}`}
         onAction={() => guard("next", () => send({ type: "GAME_END" }))}
@@ -161,7 +166,7 @@ export function RallyPad({
     panel = (
       <OverPanel
         label={view.retired ? `${winnerName(view.retired)} retired` : "Match over"}
-        headline={`${winnerName(view.winner)} wins the match`}
+        headline={`${winnerName(view.winner)} ${agree(winnerName(view.winner), "wins", "win")} the match`}
         score={
           view.retired || !view.last ? `${gA} – ${gB} in games` : `${view.last.a} – ${view.last.b}`
         }
@@ -186,7 +191,10 @@ export function RallyPad({
   return (
     <div className="flex h-dvh flex-col bg-white leading-[normal] text-ink md:h-auto">
       <SaveError message={error} />
-      <PadHeader title={title} action={<CantContinueButton onClick={cantContinue} />} />
+      <PadHeader
+        title={title}
+        action={view.kind === "published" ? null : <CantContinueButton onClick={cantContinue} />}
+      />
       {/* Phone: game line and mode switch */}
       <div className="flex h-[54px] shrink-0 items-center gap-2.5 px-4 pt-2.5 md:hidden">
         <span className="flex min-w-0 flex-1 items-baseline overflow-hidden whitespace-nowrap text-[13.5px] tabular-nums text-muted">
@@ -197,9 +205,8 @@ export function RallyPad({
                 <b className="text-ink">
                   {gA}–{gB}
                 </b>
-                {" · "}
               </span>
-              <span className="min-w-0 truncate">{prevLine}</span>
+              <span className="ml-1 min-w-0 truncate">· {prevLine}</span>
             </>
           )}
         </span>
@@ -215,7 +222,7 @@ export function RallyPad({
             {title} · Game {gameNo} · {pb ? "to 11, win by 2" : `games ${gA}–${gB} · ${prevLine}`}
           </span>
           {modeSwitch(true)}
-          <CantContinueButton web onClick={cantContinue} />
+          {view.kind !== "published" && <CantContinueButton web onClick={cantContinue} />}
         </div>
 
         {pb && view.kind === "playing" && !asking && (

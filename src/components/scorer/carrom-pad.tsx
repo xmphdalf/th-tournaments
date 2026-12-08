@@ -1,5 +1,6 @@
 "use client";
 
+import { agree } from "@/lib/format";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import type { PadEvent } from "@/lib/queries/scorer";
@@ -28,7 +29,14 @@ type Form = {
   foulsB: number;
   points: number | null;
 };
-const EMPTY: Form = { winner: null, coinsLeft: 0, queen: false, foulsA: 0, foulsB: 0, points: null };
+const EMPTY: Form = {
+  winner: null,
+  coinsLeft: 0,
+  queen: false,
+  foulsA: 0,
+  foulsB: 0,
+  points: null,
+};
 
 /** "Kaushik +6 · Pooja −1" */
 function roundLine(r: CarromRound, nameA: string, nameB: string): string {
@@ -86,10 +94,16 @@ export function CarromPad({
   let ready = false;
   if (w && detailed) {
     const delta = roundPoints(
-      { winner: w, coinsLeft: form.coinsLeft, queenCoveredByWinner: form.queen, foulsA: form.foulsA, foulsB: form.foulsB },
+      {
+        winner: w,
+        coinsLeft: form.coinsLeft,
+        queenCoveredByWinner: form.queen,
+        foulsA: form.foulsA,
+        foulsB: form.foulsB,
+      },
       shown ?? { a: 0, b: 0 },
     );
-    const gain = (w === "A" ? delta.a + form.foulsA : delta.b + form.foulsB);
+    const gain = w === "A" ? delta.a + form.foulsA : delta.b + form.foulsB;
     save = `Save · ${roundLine({ winner: w, points: gain, queen: form.queen, foulsA: form.foulsA, foulsB: form.foulsB }, nameA, nameB)}`;
     ready = gain > 0 || form.foulsA + form.foulsB > 0;
   } else if (w && form.points) {
@@ -101,7 +115,14 @@ export function CarromPad({
       if (!w || !ready) return;
       const ok = send(
         detailed
-          ? { type: "ROUND", winner: w, coinsLeft: form.coinsLeft, queenCoveredByWinner: form.queen, foulsA: form.foulsA, foulsB: form.foulsB }
+          ? {
+              type: "ROUND",
+              winner: w,
+              coinsLeft: form.coinsLeft,
+              queenCoveredByWinner: form.queen,
+              foulsA: form.foulsA,
+              foulsB: form.foulsB,
+            }
           : { type: "ROUND", winner: w, points: form.points ?? 0 },
       );
       if (ok) setForm(EMPTY);
@@ -109,7 +130,11 @@ export function CarromPad({
   const undo = () => canUndo && guard("undo", () => send({ type: "UNDO" }));
   const queenCounts = w ? (w === "A" ? sa : sb) < QUEEN_LIMIT : true;
 
-  const step = (label: string, onClick: () => void, opts: { off?: boolean; big?: boolean; webInk?: boolean }) => (
+  const step = (
+    label: string,
+    onClick: () => void,
+    opts: { off?: boolean; big?: boolean; webInk?: boolean },
+  ) => (
     <button
       type="button"
       aria-label={label}
@@ -126,7 +151,9 @@ export function CarromPad({
 
   const winnerRadios = (
     <div>
-      <div className="mb-2 text-[13px] font-semibold text-muted md:text-[14px]">Who won the round?</div>
+      <div className="mb-2 text-[13px] font-semibold text-muted md:text-[14px]">
+        Who won the round?
+      </div>
       <div role="radiogroup" aria-label="Round winner" className="grid grid-cols-2 gap-2">
         {(["A", "B"] as const).map((s) => (
           <button
@@ -138,7 +165,9 @@ export function CarromPad({
             className={cn(
               "touch-manipulation rounded-xl md:h-[52px] md:text-[16px]",
               detailed ? "h-12 text-[15px]" : "h-14 text-[16px]",
-              w === s ? "bg-brand font-bold text-white" : "border border-border-strong bg-white font-semibold text-ink",
+              w === s
+                ? "bg-brand font-bold text-white"
+                : "border border-border-strong bg-white font-semibold text-ink",
             )}
           >
             {name(s)}
@@ -193,11 +222,19 @@ export function CarromPad({
               {loser ? `${name(loser)}'s coins left` : "Coins left"}
             </span>
             <span className="flex items-center gap-1 md:gap-1.5">
-              {step(`Fewer coins left${loser ? ` for ${name(loser)}` : ""}`, () => set({ coinsLeft: Math.max(0, form.coinsLeft - 1) }), { off: form.coinsLeft === 0, big: true })}
+              {step(
+                `Fewer coins left${loser ? ` for ${name(loser)}` : ""}`,
+                () => set({ coinsLeft: Math.max(0, form.coinsLeft - 1) }),
+                { off: form.coinsLeft === 0, big: true },
+              )}
               <span className="w-9 text-center text-[22px] font-extrabold tabular-nums md:w-11 md:text-[24px]">
                 {form.coinsLeft}
               </span>
-              {step(`More coins left${loser ? ` for ${name(loser)}` : ""}`, () => set({ coinsLeft: Math.min(9, form.coinsLeft + 1) }), { off: form.coinsLeft === 9, big: true })}
+              {step(
+                `More coins left${loser ? ` for ${name(loser)}` : ""}`,
+                () => set({ coinsLeft: Math.min(9, form.coinsLeft + 1) }),
+                { off: form.coinsLeft === 9, big: true },
+              )}
             </span>
           </div>
           <button
@@ -210,7 +247,9 @@ export function CarromPad({
             <span>
               <span className="block text-[15px] font-semibold md:text-[16px]">Queen covered</span>
               <span className="block text-[12.5px] text-muted md:text-[13px]">
-                {queenCounts ? `+3 for ${w ? name(w) : "the winner"}` : `No queen points at ${QUEEN_LIMIT} or more`}
+                {queenCounts
+                  ? `+3 for ${w ? name(w) : "the winner"}`
+                  : `No queen points at ${QUEEN_LIMIT} or more`}
               </span>
             </span>
             <span
@@ -237,11 +276,30 @@ export function CarromPad({
               const key = s === "A" ? "foulsA" : "foulsB";
               return (
                 <div key={s} className="flex items-center justify-between">
-                  <span className={cn("text-[15px]", n > 0 ? "font-semibold text-warn" : "text-ink")}>{name(s)}</span>
+                  <span
+                    className={cn("text-[15px]", n > 0 ? "font-semibold text-warn" : "text-ink")}
+                  >
+                    {name(s)}
+                  </span>
                   <span className="flex items-center gap-1">
-                    {step(`Remove a foul for ${name(s)}`, () => set({ [key]: Math.max(0, n - 1) }), { off: n === 0, webInk: true })}
-                    <span className={cn("w-9 text-center text-[18px] font-extrabold tabular-nums", n > 0 && "text-warn")}>{n}</span>
-                    {step(`Add a foul for ${name(s)}`, () => set({ [key]: Math.min(9, n + 1) }), {})}
+                    {step(
+                      `Remove a foul for ${name(s)}`,
+                      () => set({ [key]: Math.max(0, n - 1) }),
+                      { off: n === 0, webInk: true },
+                    )}
+                    <span
+                      className={cn(
+                        "w-9 text-center text-[18px] font-extrabold tabular-nums",
+                        n > 0 && "text-warn",
+                      )}
+                    >
+                      {n}
+                    </span>
+                    {step(
+                      `Add a foul for ${name(s)}`,
+                      () => set({ [key]: Math.min(9, n + 1) }),
+                      {},
+                    )}
                   </span>
                 </div>
               );
@@ -250,7 +308,9 @@ export function CarromPad({
         </>
       ) : (
         <div>
-          <div className="mb-2 text-[13px] font-semibold text-muted md:text-[14px]">Points for the round</div>
+          <div className="mb-2 text-[13px] font-semibold text-muted md:text-[14px]">
+            Points for the round
+          </div>
           <div role="radiogroup" aria-label="Points" className="grid grid-cols-6 gap-1.5">
             {Array.from({ length: 12 }, (_, i) => i + 1).map((v) => (
               <button
@@ -261,7 +321,9 @@ export function CarromPad({
                 onClick={() => set({ points: v })}
                 className={cn(
                   "h-12 touch-manipulation rounded-[10px] text-[16px] font-bold tabular-nums",
-                  form.points === v ? "bg-brand text-white" : "border border-border-strong bg-white text-ink",
+                  form.points === v
+                    ? "bg-brand text-white"
+                    : "border border-border-strong bg-white text-ink",
                 )}
               >
                 {v}
@@ -281,7 +343,12 @@ export function CarromPad({
   const edge = "mx-4 md:mx-0";
   let panel: React.ReactNode = null;
   if (view.kind === "published") {
-    panel = <PublishedPanel className={edge} headline={`${view.winner ? name(view.winner) : ""} wins the match`} />;
+    panel = (
+      <PublishedPanel
+        className={edge}
+        headline={`${view.winner ? `${name(view.winner)} ${agree(name(view.winner), "wins", "win")}` : ""} the match`}
+      />
+    );
   } else if (asking && view.kind === "playing") {
     panel = (
       <RetirePanel
@@ -303,7 +370,7 @@ export function CarromPad({
       <OverPanel
         className={edge}
         label={`Game ${gameNo} over · ${lead ? `${name(lead)} leads ${Math.max(wa, wb)}–${Math.min(wa, wb)} in games` : `${wa}–${wb} in games`}`}
-        headline={`${name(view.winner)} takes the game`}
+        headline={`${name(view.winner)} ${agree(name(view.winner), "takes", "take")} the game`}
         score={`${view.last.a} – ${view.last.b}`}
         action={`Start game ${gameNo + 1}`}
         onAction={() => guard("next", () => send({ type: "GAME_END" }))}
@@ -314,8 +381,10 @@ export function CarromPad({
       <OverPanel
         className={edge}
         label={view.retired ? `${name(view.retired)} retired` : "Match over"}
-        headline={`${name(view.winner)} wins the match`}
-        score={view.retired || !view.last ? `${gA} – ${gB} in games` : `${view.last.a} – ${view.last.b}`}
+        headline={`${name(view.winner)} ${agree(name(view.winner), "wins", "win")} the match`}
+        score={
+          view.retired || !view.last ? `${gA} – ${gB} in games` : `${view.last.a} – ${view.last.b}`
+        }
         action="Finish & publish result"
         onAction={() => guard("publish", () => send({ type: "PUBLISH" }))}
         note
@@ -325,7 +394,11 @@ export function CarromPad({
 
   const modeSwitch = (web?: boolean) =>
     formShown ? (
-      <ModeSwitch web={web} mode={score.mode} onChange={(mode) => send({ type: "MODE_CHANGE", mode })} />
+      <ModeSwitch
+        web={web}
+        mode={score.mode}
+        onChange={(mode) => send({ type: "MODE_CHANGE", mode })}
+      />
     ) : null;
   const trailing = (s: Side) => (s === "A" ? sa < sb : sb < sa);
 
@@ -334,7 +407,11 @@ export function CarromPad({
       <SaveError message={error} />
       <PadHeader
         title={title}
-        action={<CantContinueButton onClick={() => view.kind === "playing" && setAsking(true)} />}
+        action={
+          view.kind === "published" ? null : (
+            <CantContinueButton onClick={() => view.kind === "playing" && setAsking(true)} />
+          )
+        }
       />
       <main className="flex min-h-0 flex-1 flex-col md:mx-auto md:w-full md:max-w-[1040px] md:flex-none md:gap-6 md:px-8 md:pt-8 md:pb-16">
         <div className="hidden flex-wrap items-center gap-3.5 md:flex">
@@ -345,7 +422,9 @@ export function CarromPad({
           </span>
           {/* The scorer can switch at any time (requirements §8), on the web too. */}
           {modeSwitch(true)}
-          <CantContinueButton web onClick={() => view.kind === "playing" && setAsking(true)} />
+          {view.kind !== "published" && (
+            <CantContinueButton web onClick={() => view.kind === "playing" && setAsking(true)} />
+          )}
         </div>
 
         {/* Phone: score and the mode switch */}
@@ -356,7 +435,12 @@ export function CarromPad({
           {(["A", "B"] as const).map((s) => (
             <div key={s} className={s === "B" ? "order-3" : undefined}>
               <div className="text-[15px] font-semibold">{name(s)}</div>
-              <div className={cn("text-[52px] leading-[1.1] font-extrabold", trailing(s) && "text-muted-2")}>
+              <div
+                className={cn(
+                  "text-[52px] leading-[1.1] font-extrabold",
+                  trailing(s) && "text-muted-2",
+                )}
+              >
                 {s === "A" ? sa : sb}
               </div>
             </div>
@@ -367,7 +451,12 @@ export function CarromPad({
             to 25
           </div>
         </section>
-        <div className={cn("flex shrink-0 justify-end px-4 pb-2.5 md:hidden", formShown ? "h-[51px]" : "h-2.5")}>
+        <div
+          className={cn(
+            "flex shrink-0 justify-end px-4 pb-2.5 md:hidden",
+            formShown ? "h-[51px]" : "h-2.5",
+          )}
+        >
           {modeSwitch()}
         </div>
 
@@ -380,7 +469,12 @@ export function CarromPad({
               {(["A", "B"] as const).map((s) => (
                 <div key={s}>
                   <div className="text-[18px] font-semibold">{name(s)}</div>
-                  <div className={cn("text-[96px] leading-[1.1] font-extrabold", trailing(s) && "text-muted")}>
+                  <div
+                    className={cn(
+                      "text-[96px] leading-[1.1] font-extrabold",
+                      trailing(s) && "text-muted",
+                    )}
+                  >
                     {s === "A" ? sa : sb}
                   </div>
                 </div>
@@ -390,7 +484,10 @@ export function CarromPad({
               <div className="flex flex-col">
                 <div className="mb-1.5 text-[13px] font-semibold text-muted">Rounds so far</div>
                 {rounds.map((r, i) => (
-                  <div key={i} className="flex justify-between border-t border-border py-2.5 text-[15px]">
+                  <div
+                    key={i}
+                    className="flex justify-between border-t border-border py-2.5 text-[15px]"
+                  >
                     <span>Round {i + 1}</span>
                     <b>{roundLine(r, nameA, nameB)}</b>
                   </div>

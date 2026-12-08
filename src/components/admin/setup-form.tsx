@@ -5,6 +5,7 @@ import { useMemo, useState, useTransition } from "react";
 import type { EntryType, ScoringMode, Sport } from "@/generated/prisma/enums";
 import { generateGameFixtures } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
+import { shortNames } from "@/components/admin/names";
 import { DatePicker, dayLabel } from "@/components/ui/date-picker";
 import { summarizeFixtures } from "@/lib/fixtures";
 import { FORMAT_CARD, listLabels } from "./names";
@@ -15,10 +16,6 @@ type Person = { id: string; name: string };
 const INPUT =
   "h-12 min-w-0 rounded-[10px] border border-border-strong bg-white px-3 text-[15px] font-medium text-ink md:px-3.5";
 const LABEL = "flex flex-col gap-1.5 text-[13px] font-semibold md:gap-2 md:text-[13.5px]";
-
-function first(name: string) {
-  return name.split(/\s+/)[0] ?? name;
-}
 
 function SplitIcon() {
   return (
@@ -53,6 +50,11 @@ export function SetupForm(props: {
   mode: ScoringMode;
 }) {
   const doubles = props.entryType === "DOUBLES";
+  // First names, with an initial where two people share one (#19).
+  const first = shortNames([
+    ...props.pairs.flatMap((p) => [p.a.name, p.b.name]),
+    ...props.single.map((p) => p.name),
+  ]);
   const [pairs, setPairs] = useState(props.pairs);
   const [single, setSingle] = useState(props.single);
   const [starts, setStarts] = useState(props.starts);
@@ -362,41 +364,44 @@ export function SetupForm(props: {
             <span className="hidden md:inline">{props.rules.long}</span>
           </span>
         </div>
-        <div className="flex flex-col gap-2 rounded-[14px] border border-border px-4 py-3.5 md:flex-row md:items-center md:justify-between md:gap-4 md:px-[18px] md:py-4">
-          <span className="text-[14.5px] font-semibold md:hidden">Default scoring mode</span>
-          <span className="hidden md:block">
-            <span className="block text-[15px] font-semibold">Default scoring mode</span>
-            <span className="mt-0.5 block text-[13.5px] text-muted">
+        {/* Foosball scores the same in both modes (requirements §8), so there's nothing to pick. */}
+        {props.sport !== "FOOSBALL" && (
+          <div className="flex flex-col gap-2 rounded-[14px] border border-border px-4 py-3.5 md:flex-row md:items-center md:justify-between md:gap-4 md:px-[18px] md:py-4">
+            <span className="text-[14.5px] font-semibold md:hidden">Default scoring mode</span>
+            <span className="hidden md:block">
+              <span className="block text-[15px] font-semibold">Default scoring mode</span>
+              <span className="mt-0.5 block text-[13.5px] text-muted">
+                Scorers can switch during a match
+              </span>
+            </span>
+            <div
+              role="radiogroup"
+              aria-label="Default scoring mode"
+              className="grid grid-cols-2 gap-1 rounded-xl bg-chip p-1 md:flex"
+            >
+              {(["SIMPLE", "DETAILED"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === m}
+                  onClick={() => setMode(m)}
+                  className={cn(
+                    "h-11 rounded-[9px] text-sm font-semibold md:h-10 md:px-4",
+                    mode === m
+                      ? "bg-white text-brand shadow-[0_1px_2px_rgba(31,34,51,0.1)]"
+                      : "text-muted-2",
+                  )}
+                >
+                  {m === "SIMPLE" ? "Simple" : "Detailed"}
+                </button>
+              ))}
+            </div>
+            <span className="text-[12.5px] text-muted md:hidden">
               Scorers can switch during a match
             </span>
-          </span>
-          <div
-            role="radiogroup"
-            aria-label="Default scoring mode"
-            className="grid grid-cols-2 gap-1 rounded-xl bg-chip p-1 md:flex"
-          >
-            {(["SIMPLE", "DETAILED"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="radio"
-                aria-checked={mode === m}
-                onClick={() => setMode(m)}
-                className={cn(
-                  "h-11 rounded-[9px] text-sm font-semibold md:h-10 md:px-4",
-                  mode === m
-                    ? "bg-white text-brand shadow-[0_1px_2px_rgba(31,34,51,0.1)]"
-                    : "text-muted-2",
-                )}
-              >
-                {m === "SIMPLE" ? "Simple" : "Detailed"}
-              </button>
-            ))}
           </div>
-          <span className="text-[12.5px] text-muted md:hidden">
-            Scorers can switch during a match
-          </span>
-        </div>
+        )}
       </section>
 
       {error && (

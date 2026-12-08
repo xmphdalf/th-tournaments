@@ -58,6 +58,7 @@ export default async function ScorerMatchPage({ params }: { params: Promise<{ ma
             defaultMode={m.defaultMode}
             nameA={m.nameA}
             nameB={m.nameB}
+            bestOf={m.info.bestOf}
           />
         </main>
       </div>

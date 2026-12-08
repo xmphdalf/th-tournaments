@@ -273,6 +273,13 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
 - Cricket is parked as "Coming soon".
 - **Sign-in on the pilot (8 Dec):** until Google keys are set, techholding.co members create an account with email and password (/signup): registered for the tournament → Player, otherwise Viewer. Admin accounts are made by the operator, never by sign-up. Sign-up doesn't verify the email address, so switch to Google (or add email verification) before a wide rollout. The header avatar opens Sign out.
 
+- **E2E test fixes (8 Dec, plan approved):**
+  - A scorer who comes into their own match as a player (a winner moving on, a replacement) can't score it. The admin page shows "[Name] can't score [match]", and the scorer's list leaves the match out.
+  - People who sign up for a game after it's set up get an admin card ("N new players aren't in [game]") and a "Not in the draw yet" note on the game page. The admin decides, for example with Replace.
+  - A match a player couldn't finish counts like a walkover in standings (a win, games won without playing, no point difference). Lists say "[Name] couldn't continue".
+  - Fixtures avoid clashes across all games of the tournament (people and same-sport venues) and never start before the time they're generated.
+  - Edit tournament refuses dates that leave matches still to play outside them.
+
 **Open (ask before building)**
 - Rules editor (§6.4, §7 "editable"): there is no mock, and live scoring uses the sport defaults. v0.1 hides the set-up "Edit" link; build it once a mock and the per-event rules are agreed.
 - Both players missing: confirm the double-walkover rule (§9) and how the admin screen shows it. The current mock covers only one missing player.

@@ -103,12 +103,17 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
 
   const next = match.nextMatch;
   const nextWord = next?.label === "Final" ? "the final" : (next?.label ?? "the next round");
+  // Pairs take plural verbs (#37): "Priya & Ananya go to SF 2".
+  const pair = match.game.entryType === "DOUBLES";
+  const [goes, wins, gets, is] = pair
+    ? ["go", "win", "get", "are"]
+    : ["goes", "wins", "gets", "is"];
   const walkoverText =
     match.stage === "KNOCKOUT"
       ? next
-        ? `${present} goes to ${nextWord}${next.scheduledAt ? ` on ${formatDate(next.scheduledAt)}` : ""}. ${goneName} is out of ${name}.`
-        : `${present} wins ${name}. ${goneName} is out of ${name}.`
-      : `${present} gets the win (2 pts). ${goneName}'s other games aren't affected.`;
+        ? `${present} ${goes} to ${nextWord}${next.scheduledAt ? ` on ${formatDate(next.scheduledAt)}` : ""}. ${goneName} ${is} out of ${name}.`
+        : `${present} ${wins} ${name}. ${goneName} ${is} out of ${name}.`
+      : `${present} ${gets} the win (2 pts). ${goneName}'s other games aren't affected.`;
 
   return (
     <>
@@ -136,6 +141,7 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
           candidates={candidates}
           partners={partners}
           when={match.scheduledAt ? formatWhen(match.scheduledAt) : ""}
+          at={match.scheduledAt?.toISOString() ?? null}
           venue={match.venue ?? venues[0] ?? ""}
           venues={venues}
           scorer={match.scorer ? firstName(match.scorer.name) : null}

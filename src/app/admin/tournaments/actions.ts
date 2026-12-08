@@ -75,6 +75,24 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
         } else {
           const clash = await overlapping(tx, data.startsOn, data.endsOn, v.tournamentId);
           if (clash) throw new Refused(`These dates overlap ${clash.name}.`);
+          // Matches still to play must stay inside the dates (#47). IST days, so the end day counts.
+          const outside = await tx.match.count({
+            where: {
+              game: { tournamentId: v.tournamentId },
+              status: { notIn: ["DONE", "WALKOVER"] },
+              OR: [
+                { scheduledAt: { lt: new Date(data.startsOn.getTime() - 330 * 60_000) } },
+                {
+                  scheduledAt: { gte: new Date(data.endsOn.getTime() + (24 * 60 - 330) * 60_000) },
+                },
+              ],
+            },
+          });
+          if (outside) {
+            throw new Refused(
+              `${outside} ${outside === 1 ? "match still to play falls" : "matches still to play fall"} outside these dates. Move ${outside === 1 ? "it" : "them"} first, or pick dates that cover ${outside === 1 ? "it" : "them"}.`,
+            );
+          }
         }
         const t = v.tournamentId
           ? await tx.tournament.update({

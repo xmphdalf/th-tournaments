@@ -48,16 +48,24 @@ export async function addScorerAction(
   _prev: PeopleFormState,
   formData: FormData,
 ): Promise<PeopleFormState> {
+  let existing: string | null = null;
   const failed = await run(formData, async () => {
     const input = AddScorerInput.parse({
       name: formData.get("name"),
       email: formData.get("email"),
     });
-    await db.$transaction((tx) => addScorer(tx, input));
+    const before = await db.person.findUnique({
+      where: { email: input.email },
+      select: { id: true },
+    });
+    const id = await db.$transaction((tx) => addScorer(tx, input));
+    if (before) existing = id;
   });
   if (failed) return failed;
   revalidatePath("/admin", "layout");
-  redirect(back(formData));
+  // Someone already in People only became a scorer: say so instead of closing silently (#22).
+  const to = back(formData);
+  redirect(existing ? `${to}${to.includes("?") ? "&" : "?"}already=${existing}` : to);
 }
 
 export async function updatePersonAction(

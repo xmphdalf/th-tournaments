@@ -23,6 +23,8 @@ export type TournamentFormValues = {
   games: EventKey[];
   /** Edit mode: set-up page per event that isn't set up yet. */
   setupIds?: Partial<Record<EventKey, string>>;
+  /** Events whose game is already set up (Edit only). */
+  setUpEvents?: EventKey[];
   lastImport: { fileName: string; text: string } | null;
 };
 
@@ -45,6 +47,7 @@ const SHORT: Partial<Record<EventKey, string>> = {
 };
 
 const FIELD: Record<string, string> = {
+  timestamp: "Time sent · the latest answer counts",
   name: "Name",
   email: "Email · used to sign in",
   phone: "Phone",
@@ -134,6 +137,16 @@ export function TournamentForm({
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
+    // Say what's missing in the app's own words, not the browser's bubble (#8).
+    const missing = !String(fd.get("name") ?? "").trim()
+      ? "Give the tournament a name."
+      : !startsOn || !endsOn
+        ? "Pick the start and end dates."
+        : null;
+    if (missing) {
+      setError(missing);
+      return;
+    }
     setError(null);
     startSaving(async () => {
       const res = await saveTournament(fd);
@@ -144,7 +157,10 @@ export function TournamentForm({
 
   // Only issues for the games this tournament runs: a pair problem in a game that isn't
   // ticked has no set-up to fix it in (requirements §5.5). Ticking a game brings them back.
-  const issues = (preview?.issues ?? []).filter((i) => !i.event || games.includes(i.event));
+  // A game already set up has its pairs fixed in set-up, so its pair issues are done (#48).
+  const issues = (preview?.issues ?? []).filter(
+    (i) => !i.event || (games.includes(i.event) && !initial.setUpEvents?.includes(i.event)),
+  );
   const needLook = issues.length;
   const repeats = preview ? preview.responses - preview.people - preview.badRows.length : 0;
   const fileText = preview
@@ -170,7 +186,8 @@ export function TournamentForm({
       : preview
         ? `Create tournament · ${count(
             preview.eventsByPerson.filter((evs) => evs.some((e) => games.includes(e))).length,
-            "player",
+            "person",
+            "people",
           )}`
         : "Create tournament";
 
@@ -185,7 +202,7 @@ export function TournamentForm({
         <div className="grid grid-cols-2 gap-2.5 md:grid-cols-[2fr_1fr_1fr] md:gap-3">
           <label className={cn(label, "col-span-2 md:col-span-1")}>
             Name
-            <input type="text" name="name" required defaultValue={initial.name} className={input} />
+            <input type="text" name="name" defaultValue={initial.name} className={input} />
           </label>
           <div className={label}>
             Starts
@@ -309,15 +326,13 @@ export function TournamentForm({
             <div className="hidden rounded-[14px] bg-surface px-5 py-[18px] md:block">
               <div className="mb-2.5 text-[14px] font-bold">Form questions we matched</div>
               <div className="grid grid-cols-[1fr_auto_1fr] gap-x-3.5 gap-y-2 text-[14px]">
-                {preview.columnMap
-                  .filter((c) => c.field !== "timestamp")
-                  .map((c, i) => (
-                    <Matched key={i} question={c.question} field={c.field} />
-                  ))}
+                {preview.columnMap.map((c, i) => (
+                  <Matched key={i} question={c.question} field={c.field} />
+                ))}
               </div>
             </div>
 
-            <Summary preview={preview} shown={shown} />
+            <Summary preview={preview} shown={shown} setUp={initial.setUpEvents ?? []} />
 
             {preview.badRows.length > 0 && (
               <div className="rounded-[14px] border border-border bg-surface px-3.5 py-1 md:px-5 md:py-1.5">
@@ -400,6 +415,7 @@ export function TournamentForm({
 
       <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:border-t md:border-border md:pt-5">
         <span
+          role={error ? "alert" : undefined}
           className={cn(
             "flex-1 text-[14px]",
             error ? "text-live-dark" : "hidden text-muted md:block",
@@ -407,7 +423,7 @@ export function TournamentForm({
         >
           {error ??
             (preview
-              ? `Everyone in a ticked game comes in as a Player.${needLook ? ` You can fix the ${needLook} rows now or later in People.` : ""}`
+              ? `Everyone comes in as a Player.${needLook ? ` You can fix the ${needLook} rows now or later in People.` : ""}`
               : "")}
         </span>
         <Link
@@ -442,7 +458,16 @@ function Matched({ question, field }: { question: string; field: string | null }
   );
 }
 
-function Summary({ preview, shown }: { preview: ImportPreview; shown: EventKey[] }) {
+function Summary({
+  preview,
+  shown,
+  setUp = [],
+}: {
+  preview: ImportPreview;
+  shown: EventKey[];
+  /** Games already set up: their pairs are fixed there, and they keep their fixtures. */
+  setUp?: EventKey[];
+}) {
   const rows = shown.map((e) => {
     const s = preview.summary.find((x) => x.event === e);
     const signedUp = s?.signedUp ?? 0;
@@ -454,6 +479,16 @@ function Summary({ preview, shown }: { preview: ImportPreview; shown: EventKey[]
         ready: `Saved for later · ${preview.cricketOwners} want to own a team`,
         readyShort: "Saved for later",
         tone: "text-muted",
+      };
+    }
+    if (setUp.includes(e)) {
+      return {
+        e,
+        name: eventName(e),
+        n: count(signedUp, "player"),
+        ready: "Set up",
+        readyShort: "Set up",
+        tone: "text-done",
       };
     }
     const look = s?.needLook ?? 0;

@@ -12,11 +12,14 @@ export function NoShowForm({
   nameA,
   nameB,
   note,
+  tooEarly = false,
 }: {
   matchId: string;
   nameA: string;
   nameB: string;
   note: React.ReactNode;
+  /** Before start + 10 minutes the report can't be sent yet (#27). */
+  tooEarly?: boolean;
 }) {
   const router = useRouter();
   const [missing, setMissing] = useState<Side[]>([]);
@@ -62,7 +65,9 @@ export function NoShowForm({
                 onClick={() => toggle(s)}
                 className={cn(
                   "h-14 touch-manipulation rounded-[14px] text-[16px] text-ink",
-                  on ? "border-2 border-brand bg-select-bg font-bold" : "border border-border-strong bg-white font-semibold",
+                  on
+                    ? "border-2 border-brand bg-select-bg font-bold"
+                    : "border border-border-strong bg-white font-semibold",
                 )}
               >
                 {s === "A" ? nameA : nameB}
@@ -82,7 +87,7 @@ export function NoShowForm({
         <button
           type="button"
           onClick={report}
-          disabled={busy || missing.length === 0}
+          disabled={busy || tooEarly || missing.length === 0}
           className="h-14 touch-manipulation rounded-[14px] bg-brand text-[16px] font-bold text-white disabled:opacity-50"
         >
           Report to admin

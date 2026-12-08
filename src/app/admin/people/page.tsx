@@ -19,10 +19,19 @@ function plural(n: number, one: string, many: string) {
 export default async function AdminPeoplePage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; add?: string; edit?: string; game?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    add?: string;
+    edit?: string;
+    game?: string;
+    already?: string;
+  }>;
 }) {
   await requireAdminSession();
-  const { q, add, edit, game } = await searchParams;
+  const { q, add, edit, game, already } = await searchParams;
+  const madeScorer = already
+    ? await db.person.findUnique({ where: { id: already }, select: { name: true } })
+    : null;
   const { counts, rows, gameLabel } = await getPeople(q, new Date(), game);
   // "Add a scorer" and "Edit" open as a sheet over the list (?add=1, ?edit=<personId>).
   const keep = (extra: string) => {
@@ -91,6 +100,12 @@ export default async function AdminPeoplePage({
             Add a scorer
           </Link>
         </div>
+
+        {madeScorer && (
+          <p role="status" className="m-0 rounded-xl bg-brand-tint px-4 py-3 text-[14px] text-ink">
+            {madeScorer.name} was already in People. They&apos;re a scorer now.
+          </p>
+        )}
 
         {gameLabel && (
           <p className="m-0 text-[14px] text-muted-2">

@@ -125,6 +125,11 @@ export function GameManage({
   const knockout = game.matches.filter((m) => m.stage === "KNOCKOUT");
   // Once the groups are over, the knockout is what's left to run: hide the group stage.
   const canHide = group.length > 0 && knockout.length > 0;
+  // Everyone-plays-everyone has a league, not groups (#51).
+  const stageWord =
+    game.format === "ROUND_ROBIN" || game.format === "ROUND_ROBIN_THEN_FINAL"
+      ? "League"
+      : "Group stage";
   const groupsDone = group.every((m) => m.status === "DONE" || m.status === "WALKOVER");
   const groupsShown = !canHide || (showGroups ?? !groupsDone);
   const visible = game.matches.filter((m) => groupsShown || m.stage !== "GROUP");
@@ -215,14 +220,14 @@ export function GameManage({
           <span className="hidden text-sm text-muted md:inline">
             {groupsShown ? (
               <>
-                Group stage shown ·{" "}
+                {stageWord} shown ·{" "}
                 <Link href={href(filter, false)} className="font-semibold no-underline">
                   hide
                 </Link>
               </>
             ) : (
               <>
-                Group stage hidden ·{" "}
+                {stageWord} hidden ·{" "}
                 <Link href={href(filter, true)} className="font-semibold no-underline">
                   show
                 </Link>

@@ -235,7 +235,11 @@ export async function tournamentOverview(tournamentId: string) {
         attention.push({
           kind: "noScorer",
           href: `/admin/matches/${m.id}#scorer`,
-          title: `${who} can't score ${m.label ?? "this match"}`,
+          title: `${who} can't score ${
+            m.stage === "KNOCKOUT" && m.label
+              ? m.label
+              : `${entryName(m.entryA)} vs ${entryName(m.entryB)}`
+          }`,
           detail: `${who} is playing in it now · ${name}`,
         });
       }
@@ -265,8 +269,14 @@ export async function tournamentOverview(tournamentId: string) {
         noScorerCount++;
         let entry = noScorer.find((x) => x.gameId === g.id);
         if (!entry) noScorer.push((entry = { game: name, gameId: g.id, rounds: new Set() }));
-        const inRound = g.matches.filter((x) => x.stage === m.stage && x.round === m.round).length;
-        entry.rounds.add(m.stage === "GROUP" ? "group matches" : roundName(inRound).toLowerCase());
+        const lastRound = Math.max(
+          ...g.matches.filter((x) => x.stage === "KNOCKOUT").map((x) => x.round),
+        );
+        entry.rounds.add(
+          m.stage === "GROUP"
+            ? "group matches"
+            : roundName(2 ** (lastRound - m.round)).toLowerCase(),
+        );
       }
     }
   }

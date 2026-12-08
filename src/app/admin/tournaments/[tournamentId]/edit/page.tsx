@@ -46,6 +46,16 @@ export default async function AdminTournamentEditPage({
       return g && g.status === "NOT_SET_UP" ? [[k, g.id]] : [];
     }),
   );
+  // Games already set up: the re-upload keeps their fixtures and pairs (#48).
+  const setUpEvents = EVENT_KEYS.filter((k) =>
+    t.games.some(
+      (x) =>
+        x.sport === EVENT_GAMES[k].sport &&
+        x.entryType === EVENT_GAMES[k].entryType &&
+        x.status !== "NOT_SET_UP" &&
+        x.status !== "COMING_SOON",
+    ),
+  );
   const day = (d: Date) => d.toISOString().slice(0, 10);
 
   return (
@@ -62,6 +72,7 @@ export default async function AdminTournamentEditPage({
           endsOn: day(t.endsOn),
           games,
           setupIds,
+          setUpEvents,
           lastImport: last
             ? {
                 fileName: last.fileName,

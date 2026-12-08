@@ -7,7 +7,7 @@ import { AppHeader } from "@/components/shell/app-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SportTile } from "@/components/ui/sport";
 import { cn } from "@/lib/cn";
-import { formatCalendarDate, formatDate } from "@/lib/format";
+import { formatCalendarDate, formatDate, agree } from "@/lib/format";
 import { getGamePage, type GamePage, type TableRow } from "@/lib/queries/site";
 import type { TieBreak } from "@/lib/standings";
 import { RULES_TEXT } from "@/components/admin/setup-rules";
@@ -255,6 +255,7 @@ function Bracket({ g, round }: { g: GamePage; round?: string }) {
         <p className="m-0 text-[13px] text-muted">
           Swipe or tap a round.
           {next &&
+            !next.done &&
             ` Winners go on to the ${next.tab.toLowerCase()}${
               next.startsAt ? ` on ${formatDate(next.startsAt)}` : ""
             }.`}
@@ -281,7 +282,10 @@ function tieNotes(rows: TableRow[]): string[] {
       r.tieBreak === "HEAD_TO_HEAD"
         ? r.tieBreak
         : null;
-    if (by) notes.push(`${r.name} is ahead of ${next.name} on ${TIE_WORD[by]}.`);
+    if (by)
+      notes.push(
+        `${r.name} ${agree(r.name, "is", "are")} ahead of ${next.name} on ${TIE_WORD[by]}.`,
+      );
   });
   return notes;
 }
