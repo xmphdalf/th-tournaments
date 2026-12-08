@@ -27,9 +27,11 @@ Every item is a link to `#` or a control with no action. They block the pilot un
 | 9 | Game set-up | Rules "Edit" does nothing | Rules are fixed to the sport defaults (see Decisions) |
 | 10 | Public game page | "Groups" and "Rules" tabs do nothing | Group standings invisible in groups-then-knockout games |
 | 11 | Import preview | Skipped rows (e.g. no email) aren't listed; "Edit email / Choose pair / Pick partner" do nothing | req §5.8, §5.6 |
-| 12 | Scorer pad | "Undo" still shows after publishing; header says "games 0–0" on the game-over screen | minor |
+| 12 | Scorer pad | "Undo" still shows after publishing (the "games 0–0" header on the game-over screen matches the mock: it shows the tally before that game) | minor |
 
 ## Plan: one milestone per push
+
+**Status (8 Dec):** milestones 1–7 done and pushed; each was tested locally (checks, API integration tests, desktop + 390px click-through) before the push.
 Each milestone: build → `npm run check` → API integration tests on a local Postgres → click through on a local server at desktop and 390px (Playwright) → push → Railway deploy logs clean → check on the pilot in Chrome.
 
 1. **People: add a scorer, edit a person** (#1, #2). Sheets on the People page: name + work email (Add a scorer); name, work email, phone and Scorer on/off (Edit). Server actions, admin-checked, zod-validated. Work email must be unique.

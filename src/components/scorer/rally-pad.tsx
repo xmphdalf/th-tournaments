@@ -163,9 +163,7 @@ export function RallyPad({
         label={view.retired ? `${winnerName(view.retired)} retired` : "Match over"}
         headline={`${winnerName(view.winner)} wins the match`}
         score={
-          view.retired || !view.last
-            ? `${gA} – ${gB} in games`
-            : `${view.last.a} – ${view.last.b}`
+          view.retired || !view.last ? `${gA} – ${gB} in games` : `${view.last.a} – ${view.last.b}`
         }
         action="Finish & publish result"
         onAction={() => guard("publish", () => send({ type: "PUBLISH" }))}
@@ -176,7 +174,11 @@ export function RallyPad({
 
   const modeSwitch = (web?: boolean) =>
     !fb && view.kind !== "published" ? (
-      <ModeSwitch web={web} mode={score.mode} onChange={(mode) => send({ type: "MODE_CHANGE", mode })} />
+      <ModeSwitch
+        web={web}
+        mode={score.mode}
+        onChange={(mode) => send({ type: "MODE_CHANGE", mode })}
+      />
     ) : null;
 
   const undo = () => canUndo && guard("undo", () => send({ type: "UNDO" }));
@@ -221,7 +223,9 @@ export function RallyPad({
             {detailed ? (
               <div className="flex items-center justify-between rounded-2xl bg-brand-tint px-4 py-3.5">
                 <span>
-                  <span className="block text-[12.5px] font-semibold text-brand-dark">Call the score</span>
+                  <span className="block text-[12.5px] font-semibold text-brand-dark">
+                    Call the score
+                  </span>
                   <span className="block text-[30px] font-extrabold tracking-[0.04em] tabular-nums">
                     {call}
                   </span>
@@ -260,19 +264,24 @@ export function RallyPad({
               {card("B")}
             </div>
             {!pb && (
-              <div className="hidden h-5 text-center text-[14px] font-bold text-warn md:block">{deuce}</div>
+              <div className="hidden h-5 text-center text-[14px] font-bold text-warn md:block">
+                {deuce}
+              </div>
             )}
           </>
         )}
 
-        <footer className="flex h-20 shrink-0 items-center px-4 md:h-auto md:justify-center md:px-0">
-          <UndoButton
-            label={undoLabel}
-            icon={!pb}
-            onClick={undo}
-            className="flex-1 md:min-w-60 md:flex-none"
-          />
-        </footer>
+        {/* After "Finish & publish" only an admin can change the result (req §8), so no Undo. */}
+        {view.kind !== "published" && (
+          <footer className="flex h-20 shrink-0 items-center px-4 md:h-auto md:justify-center md:px-0">
+            <UndoButton
+              label={undoLabel}
+              icon={!pb}
+              onClick={undo}
+              className="flex-1 md:min-w-60 md:flex-none"
+            />
+          </footer>
+        )}
       </main>
     </div>
   );
