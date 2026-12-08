@@ -265,3 +265,20 @@ describe("computeStandings", () => {
     });
   });
 });
+
+describe("a match a player couldn't finish", () => {
+  it("counts like a walkover: a win, games won without playing, no point difference", () => {
+    const retired: StandingsMatch = {
+      stage: "GROUP",
+      status: "DONE",
+      bestOf: 1,
+      entryAId: "a",
+      entryBId: "b",
+      winnerEntryId: "a",
+      score: { mode: "simple", games: [], current: { a: 4, b: 3 }, retired: "B" },
+    };
+    const rows = computeStandings([entry("a"), entry("b")], [retired]);
+    expect(row(rows, "a")).toMatchObject({ won: 1, points: 2, gamesWon: 1, pointDiff: 0 });
+    expect(row(rows, "b")).toMatchObject({ lost: 1, gamesLost: 1, pointDiff: 0 });
+  });
+});

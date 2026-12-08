@@ -182,7 +182,11 @@ export function walkoverSide(score: unknown): "A" | "B" | null {
 /** "Live · 1–0", "Done · 2–1", "Upcoming", "Waiting", "Walkover". */
 export function statusLine(status: MatchStatus, score: unknown): string {
   if (status === "LIVE") return `Live · ${gamesWon(score)}`;
-  if (status === "DONE") return `Done · ${gamesWon(score)}`;
+  if (status === "DONE") {
+    return (score as { retired?: string } | null)?.retired
+      ? "Done · couldn't continue"
+      : `Done · ${gamesWon(score)}`;
+  }
   return { UPCOMING: "Upcoming", WAITING: "Waiting", WALKOVER: "Walkover" }[status];
 }
 

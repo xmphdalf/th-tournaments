@@ -215,7 +215,9 @@ function matchRow(m: MatchBase, now: Date): MatchRow {
     m.status === "LIVE"
       ? `Live · ${ga}–${gb}`
       : m.status === "DONE"
-        ? `Done · ${ga}–${gb}`
+        ? scoreOf(m.score).retired
+          ? `Done · ${scoreOf(m.score).retired === "A" ? a : b} couldn't continue`
+          : `Done · ${ga}–${gb}`
         : m.status === "WALKOVER"
           ? "Walkover"
           : m.status === "UPCOMING"

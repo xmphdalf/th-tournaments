@@ -151,7 +151,9 @@ export function computeStandings(
     if (ra.removed || rb.removed) continue;
     const finished = m.status === "DONE" || m.status === "WALKOVER";
     let winner: number | undefined;
-    let walkover = m.status === "WALKOVER";
+    // A match a player couldn't finish counts like a walkover: a win, games recorded as won
+    // without playing, no point difference (#15; requirements §9 walkover rule).
+    let walkover = m.status === "WALKOVER" || !!(m.score as { retired?: unknown } | null)?.retired;
     if (finished) {
       winner = [a, b].find((i) => rows[i]!.entryIds.includes(m.winnerEntryId ?? ""));
     } else if (ra.withdrawn !== rb.withdrawn) {
