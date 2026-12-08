@@ -168,7 +168,10 @@ export function TournamentForm({
     mode === "edit"
       ? "Save changes"
       : preview
-        ? `Create tournament · ${count(preview.people, "person", "people")}`
+        ? `Create tournament · ${count(
+            preview.eventsByPerson.filter((evs) => evs.some((e) => games.includes(e))).length,
+            "player",
+          )}`
         : "Create tournament";
 
   return (
@@ -404,7 +407,7 @@ export function TournamentForm({
         >
           {error ??
             (preview
-              ? `Everyone comes in as a Player.${needLook ? ` You can fix the ${needLook} rows now or later in People.` : ""}`
+              ? `Everyone in a ticked game comes in as a Player.${needLook ? ` You can fix the ${needLook} rows now or later in People.` : ""}`
               : "")}
         </span>
         <Link

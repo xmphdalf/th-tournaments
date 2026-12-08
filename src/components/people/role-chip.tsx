@@ -5,6 +5,7 @@ const ROLE = {
   Admin: "bg-ink text-white",
   Scorer: "bg-brand-tint text-brand-dark",
   Player: "bg-chip text-muted-2",
+  Viewer: "border border-border text-muted",
 } as const;
 
 export function RoleChip({ role, className }: { role: PersonRow["role"]; className?: string }) {

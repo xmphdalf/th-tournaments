@@ -1,5 +1,6 @@
 "use server";
 
+import type { EventKey } from "@/lib/import/registrations";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { applyImport, personsByFormEmail, type ImportResult } from "@/lib/import/apply";
@@ -26,6 +27,8 @@ export type ImportPreview = Omit<ImportPlan, "people"> & {
   newPeople: number;
   /** Flagged people already in People (email → id), so "Edit email" can open them. */
   personIds: Record<string, string>;
+  /** The events each person ticked (no names), to count who plays in the ticked games. */
+  eventsByPerson: EventKey[][];
 };
 
 async function admin() {
@@ -76,7 +79,14 @@ export async function previewRegistrations(
     const { people, ...rest } = plan;
     return {
       ok: true,
-      data: { ...rest, issues, people: people.length, newPeople: people.length - known, personIds },
+      data: {
+        ...rest,
+        issues,
+        people: people.length,
+        newPeople: people.length - known,
+        personIds,
+        eventsByPerson: people.map((p) => p.games.map((g) => g.event)),
+      },
     };
   } catch (error) {
     return fail(error);

@@ -930,7 +930,7 @@ const GAME_SHORT: Record<Sport, string> = {
   CRICKET: "Cricket",
 };
 const ENTRY_ORDER: EntryType[] = ["SINGLES", "DOUBLES", "TEAM"];
-const ROLE_ORDER = { Admin: 0, Scorer: 1, Player: 2 } as const;
+const ROLE_ORDER = { Admin: 0, Scorer: 1, Player: 2, Viewer: 3 } as const;
 
 export type PersonRow = {
   id: string;
@@ -938,7 +938,8 @@ export type PersonRow = {
   initials: string;
   email: string;
   phone: string | null;
-  role: "Admin" | "Scorer" | "Player";
+  /** Player only when in a game of this tournament (requirements §3); otherwise Viewer. */
+  role: "Admin" | "Scorer" | "Player" | "Viewer";
   /** "TT singles, Carrom doubles" in the current tournament. */
   games: string[];
 };
@@ -985,7 +986,7 @@ export async function getPeople(q: string | undefined, now = new Date(), gameId?
       initials: initials(p.name),
       email: p.email,
       phone: p.phone,
-      role: p.isAdmin ? "Admin" : p.isScorer ? "Scorer" : "Player",
+      role: p.isAdmin ? "Admin" : p.isScorer ? "Scorer" : games.length ? "Player" : "Viewer",
       games,
     };
   });
