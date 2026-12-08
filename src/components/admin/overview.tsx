@@ -146,6 +146,8 @@ export async function TournamentOverview({
   const status = STATUS_CHIP[tournamentStatus(tournament)];
   const after = formatDateRange(tournament.endsOn, tournament.endsOn).split(" – ")[0];
   const editHref = `/admin/tournaments/${tournament.id}/edit`;
+  // Once it has ended, the next tournament can be made (requirements §2).
+  const ended = tournamentStatus(tournament) === "ENDED";
   return (
     <main className="mx-auto flex max-w-[1280px] flex-col gap-6 px-5 pt-5 pb-8 leading-[normal] text-ink md:gap-9 md:px-8 md:pt-10 md:pb-20">
       <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
@@ -160,12 +162,21 @@ export async function TournamentOverview({
           {status.word}
         </Chip>
         <span className="hidden flex-1 md:block" />
-        <span
-          title="One tournament runs at a time"
-          className="hidden h-11 items-center px-3.5 text-sm font-medium text-muted md:inline-flex"
-        >
-          New tournament · after {after}
-        </span>
+        {ended ? (
+          <Link
+            href="/admin/tournaments/new"
+            className="hidden h-11 items-center rounded-[10px] bg-brand px-4 text-sm font-semibold text-white no-underline hover:bg-brand-dark hover:text-white md:inline-flex"
+          >
+            New tournament
+          </Link>
+        ) : (
+          <span
+            title="One tournament runs at a time"
+            className="hidden h-11 items-center px-3.5 text-sm font-medium text-muted md:inline-flex"
+          >
+            New tournament · after {after}
+          </span>
+        )}
         <Link
           href={editHref}
           className="hidden h-11 items-center rounded-[10px] border border-border-strong px-4 text-sm font-semibold text-ink no-underline hover:text-ink md:inline-flex"
@@ -179,14 +190,23 @@ export async function TournamentOverview({
           >
             Edit &amp; registrations
           </Link>
-          <span
-            title="One tournament runs at a time"
-            className="flex h-12 items-center justify-center rounded-xl bg-surface text-center text-[13px] font-medium text-muted"
-          >
-            New tournament
-            <br />
-            after {after}
-          </span>
+          {ended ? (
+            <Link
+              href="/admin/tournaments/new"
+              className="flex h-12 items-center justify-center rounded-xl bg-brand text-sm font-semibold text-white no-underline hover:text-white"
+            >
+              New tournament
+            </Link>
+          ) : (
+            <span
+              title="One tournament runs at a time"
+              className="flex h-12 items-center justify-center rounded-xl bg-surface text-center text-[13px] font-medium text-muted"
+            >
+              New tournament
+              <br />
+              after {after}
+            </span>
+          )}
         </div>
       </div>
 
