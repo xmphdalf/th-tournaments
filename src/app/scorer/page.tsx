@@ -19,7 +19,9 @@ export default async function ScorerPage() {
       <AppHeader mode="scorer" />
       <main className="mx-auto flex max-w-[1040px] flex-col gap-[26px] leading-[normal] text-ink px-5 py-6 md:gap-10 md:px-8 md:pt-12 md:pb-20">
         <div>
-          <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] md:text-[36px]">Matches to score</h1>
+          <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] md:text-[36px]">
+            Matches to score
+          </h1>
           <p className="mt-1.5 mb-0 text-[14px] text-muted md:mt-2 md:text-[15px]">
             Assigned to you, {firstName}
             <span className="hidden md:inline">. Start a match when the players are ready.</span>
@@ -41,10 +43,13 @@ export default async function ScorerPage() {
                 {m.label ? ` ${m.label}` : ""}
                 {m.venue ? ` · ${m.venue}` : ""}
               </span>
-              <span className="text-[24px] font-bold md:mt-2.5 md:text-[32px] md:tracking-[-0.02em]">{m.who}</span>
+              <span className="text-[24px] font-bold md:mt-2.5 md:text-[32px] md:tracking-[-0.02em]">
+                {m.who}
+              </span>
               <span className="hidden text-[15px] tabular-nums text-white/90 md:mt-1.5 md:block">
                 Games {m.games[0]}–{m.games[1]}
-                {m.current && ` · game ${m.games[0] + m.games[1] + 1} at ${m.current.a}–${m.current.b}`}
+                {m.current &&
+                  ` · game ${m.games[0] + m.games[1] + 1} at ${m.current.a}–${m.current.b}`}
               </span>
             </span>
             <span className="flex items-center justify-between md:contents">
@@ -62,11 +67,16 @@ export default async function ScorerPage() {
 
         {home.upNext.length > 0 && (
           <section aria-labelledby="up" className="flex flex-col gap-2.5 md:gap-0">
-            <h2 id="up" className="m-0 text-[15px] font-bold text-muted-2 md:mb-2 md:text-[20px] md:text-ink">
+            <h2
+              id="up"
+              className="m-0 text-[15px] font-bold text-muted-2 md:mb-2 md:text-[20px] md:text-ink"
+            >
               Up next
             </h2>
             {home.upNext.map((m) => {
-              const where = [m.game + (m.label ? ` · ${m.label}` : ""), m.venue].filter(Boolean).join(" · ");
+              const where = [m.game + (m.label ? ` · ${m.label}` : ""), m.venue]
+                .filter(Boolean)
+                .join(" · ");
               const href = `/scorer/matches/${m.id}`;
               return (
                 <div key={m.id}>
@@ -76,7 +86,9 @@ export default async function ScorerPage() {
                       <span className="text-[13px] text-muted">{where}</span>
                       <span className="text-[20px] font-bold">{m.who}</span>
                       <span className="flex items-center justify-between">
-                        <b className="text-[15px]">{m.scheduledAt ? formatWhen(m.scheduledAt) : ""}</b>
+                        <b className="text-[15px]">
+                          {m.scheduledAt ? formatWhen(m.scheduledAt) : ""}
+                        </b>
                         <Link href={href} className={startButton}>
                           Start match
                         </Link>
@@ -87,19 +99,24 @@ export default async function ScorerPage() {
                       <span>
                         <span className="block text-[13px] text-muted">{where}</span>
                         <span className="mt-1.5 block text-[18px] font-bold">{m.who}</span>
+                        {m.reported && <Reported />}
                       </span>
                       {m.scheduledAt && (
                         <b className="text-right text-[14px] whitespace-nowrap">
                           {formatDay(m.scheduledAt)}
                           <br />
-                          <span className="font-medium text-muted">{formatTime(m.scheduledAt)}</span>
+                          <span className="font-medium text-muted">
+                            {formatTime(m.scheduledAt)}
+                          </span>
                         </b>
                       )}
                     </div>
                   )}
                   {/* Web row */}
                   <div className="hidden grid-cols-[200px_minmax(0,1fr)_160px_150px] items-center gap-4 border-t border-divider py-[18px] md:grid">
-                    <span className="text-[15px] font-bold">{m.scheduledAt ? formatWhen(m.scheduledAt) : ""}</span>
+                    <span className="text-[15px] font-bold">
+                      {m.scheduledAt ? formatWhen(m.scheduledAt) : ""}
+                    </span>
                     <span>
                       <span className="block text-[17px] font-semibold">{m.who}</span>
                       <span className="mt-0.5 block text-[13.5px] text-muted">
@@ -113,8 +130,14 @@ export default async function ScorerPage() {
                         Start match
                       </Link>
                     ) : (
-                      <span className="justify-self-end text-[14px] text-muted">
-                        {m.waitingFor ? `Waiting for ${m.waitingFor}` : ""}
+                      <span className="justify-self-end text-right text-[14px] text-muted">
+                        {m.reported ? (
+                          <Reported />
+                        ) : m.waitingFor ? (
+                          `Waiting for ${m.waitingFor}`
+                        ) : (
+                          ""
+                        )}
                       </span>
                     )}
                   </div>
@@ -126,7 +149,10 @@ export default async function ScorerPage() {
 
         {home.doneToday.length > 0 && (
           <section aria-labelledby="done" className="flex flex-col">
-            <h2 id="done" className="mt-0 mb-1 text-[15px] font-bold text-muted-2 md:mb-2 md:text-[20px] md:text-ink">
+            <h2
+              id="done"
+              className="mt-0 mb-1 text-[15px] font-bold text-muted-2 md:mb-2 md:text-[20px] md:text-ink"
+            >
               Done today
             </h2>
             {home.doneToday.map((m) => (
@@ -151,5 +177,15 @@ export default async function ScorerPage() {
         )}
       </main>
     </>
+  );
+}
+
+/** A reported no-show: the match waits for the admin, not for a start. */
+function Reported() {
+  return (
+    <span className="mt-1.5 flex items-center gap-1.5 text-[13px] font-semibold text-warn md:mt-0 md:justify-end">
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-warn-dot" />
+      Waiting for the organiser
+    </span>
   );
 }

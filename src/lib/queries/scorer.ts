@@ -42,6 +42,7 @@ const matchSelect = {
   seedB: true,
   scorerId: true,
   finishedAt: true,
+  noShowAt: true,
   winnerEntryId: true,
   entryAId: true,
   entryBId: true,
@@ -114,7 +115,8 @@ export type HomeMatch = {
 
 export type ScorerHome = {
   live: (HomeMatch & { games: [number, number]; current: { a: number; b: number } | null })[];
-  upNext: (HomeMatch & { startable: boolean; waitingFor: string | null })[];
+  /** `reported`: a no-show is with the admin, so it waits for their decision (requirements §9.2). */
+  upNext: (HomeMatch & { startable: boolean; waitingFor: string | null; reported: boolean })[];
   doneToday: (HomeMatch & { winner: string; loser: string; games: [number, number] })[];
 };
 
@@ -151,10 +153,12 @@ export async function getScorerHome(personId: string, now = new Date()): Promise
       home.live.push({ ...base(m), games: gamesWon(score), current: score?.current ?? null });
     } else if (m.status === "UPCOMING" || m.status === "WAITING") {
       const isToday = !!m.scheduledAt && istDayKey(m.scheduledAt) === today;
+      const reported = !!m.noShowAt;
       home.upNext.push({
         ...base(m),
-        startable: m.status === "UPCOMING" && isToday,
+        startable: m.status === "UPCOMING" && isToday && !reported,
         waitingFor: m.status === "WAITING" ? waitingFor(m) : null,
+        reported,
       });
     } else if (m.status === "DONE" && m.finishedAt && istDayKey(m.finishedAt) === today) {
       const { nameA, nameB } = sides(m);
