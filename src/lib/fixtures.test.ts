@@ -113,9 +113,9 @@ describe("knockout", () => {
   it("gives byes to the top seeds when the count isn't a power of 2 (6 entries)", () => {
     const { matches } = generateFixtures(input({ entryIds: ids(6) }));
     // Seeds 1 and 2 skip round 1, so QF 1 and QF 3 are never played and keep their numbers.
-    expect(matches.map((m) => m.label)).toEqual(["QF 2", "QF 4", "SF 1", "SF 2", "Final"]);
-    const qf2 = byLabel(matches, "QF 2");
-    const qf4 = byLabel(matches, "QF 4");
+    expect(matches.map((m) => m.label)).toEqual(["QF 1", "QF 2", "SF 1", "SF 2", "Final"]);
+    const qf2 = byLabel(matches, "QF 1");
+    const qf4 = byLabel(matches, "QF 2");
     expect([qf2.entryAId, qf2.entryBId]).toEqual(["e4", "e5"]);
     expect([qf4.entryAId, qf4.entryBId]).toEqual(["e3", "e6"]);
     const sf1 = byLabel(matches, "SF 1");
@@ -129,23 +129,23 @@ describe("knockout", () => {
 
   it("handles 5 entries, where two byes sit in the same semifinal", () => {
     const { matches } = generateFixtures(input({ entryIds: ids(5) }));
-    expect(matches.map((m) => m.label)).toEqual(["QF 2", "SF 1", "SF 2", "Final"]);
-    const qf2 = byLabel(matches, "QF 2");
+    expect(matches.map((m) => m.label)).toEqual(["QF 1", "SF 1", "SF 2", "Final"]);
+    const qf2 = byLabel(matches, "QF 1");
     expect([qf2.entryAId, qf2.entryBId]).toEqual(["e4", "e5"]);
     const sf2 = byLabel(matches, "SF 2");
     expect([sf2.entryAId, sf2.entryBId, sf2.status]).toEqual(["e2", "e3", "UPCOMING"]);
     expect(byLabel(matches, "SF 1").entryAId).toBe("e1");
   });
 
-  it("builds just a Final for 2 entries and SF 2 + Final for 3", () => {
+  it("builds just a Final for 2 entries and SF 1 + Final for 3", () => {
     const two = generateFixtures(input({ entryIds: ids(2) })).matches;
     expect(two.map((m) => m.label)).toEqual(["Final"]);
     expect(two[0]!.bestOf).toBe(5);
     expect(two[0]!.status).toBe("UPCOMING");
     const three = generateFixtures(input({ entryIds: ids(3) })).matches;
-    expect(three.map((m) => m.label)).toEqual(["SF 2", "Final"]);
+    expect(three.map((m) => m.label)).toEqual(["SF 1", "Final"]);
     expect(byLabel(three, "Final").entryAId).toBe("e1");
-    expect(byLabel(three, "SF 2").nextSide).toBe("B");
+    expect(byLabel(three, "SF 1").nextSide).toBe("B");
   });
 
   it("names a 16-slot bracket's first round R16", () => {
@@ -304,9 +304,9 @@ describe("groups, then knockout", () => {
       }),
     );
     const ko = matches.filter((m) => m.stage === "KNOCKOUT");
-    expect(ko.map((m) => m.label)).toEqual(["QF 2", "QF 4", "SF 1", "SF 2", "Final"]);
-    expect([byLabel(ko, "QF 2").seedA, byLabel(ko, "QF 2").seedB]).toEqual(["B2", "A3"]);
-    expect([byLabel(ko, "QF 4").seedA, byLabel(ko, "QF 4").seedB]).toEqual(["A2", "B3"]);
+    expect(ko.map((m) => m.label)).toEqual(["QF 1", "QF 2", "SF 1", "SF 2", "Final"]);
+    expect([byLabel(ko, "QF 1").seedA, byLabel(ko, "QF 1").seedB]).toEqual(["B2", "A3"]);
+    expect([byLabel(ko, "QF 2").seedA, byLabel(ko, "QF 2").seedB]).toEqual(["A2", "B3"]);
     expect(byLabel(ko, "SF 1").seedA).toBe("A1");
     expect(byLabel(ko, "SF 2").seedA).toBe("B1");
   });
@@ -965,5 +965,22 @@ describe("generateFixtures · not in the past", () => {
     const { matches } = generateFixtures(input({ entryIds: ids(8), notBefore }));
     for (const m of matches)
       expect(m.scheduledAt.getTime()).toBeGreaterThanOrEqual(notBefore.getTime());
+  });
+});
+
+describe("crossGroupSeeds", () => {
+  it("keeps group mates apart in the first round with 3 groups, top 2 through", () => {
+    const { matches } = generateFixtures(
+      input({
+        format: "GROUPS_THEN_KNOCKOUT",
+        entryIds: ids(12),
+        groupCount: 3,
+        advancePerGroup: 2,
+        endsOn: new Date("2026-12-18"),
+      }),
+    );
+    const ko = matches.filter((m) => m.stage === "KNOCKOUT" && m.round === 1);
+    expect(ko.map((m) => m.label)).toEqual(["QF 1", "QF 2"]);
+    for (const m of ko) expect(m.seedA!.replace(/\d+$/, "")).not.toBe(m.seedB!.replace(/\d+$/, ""));
   });
 });

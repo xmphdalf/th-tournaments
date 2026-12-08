@@ -149,8 +149,8 @@ const sides = (a: Participant | null, b: Participant | null) => ({
 /**
  * Knockout bracket for `seeds` (best first). The bracket is padded to a power of 2 and the
  * missing opponents are byes, which go to the top seeds: they skip round 1 and are placed
- * straight into round 2. A round 1 match that doesn't exist keeps its number (QF 3 and QF 4
- * with two byes), so labels always read the same as the bracket.
+ * straight into round 2. Round 1 matches are numbered in order without the byes (QF 1, QF 2),
+ * so no number seems to be missing.
  */
 function buildBracket(seeds: Participant[], bestOf: FixtureInput["bestOf"]): Unscheduled[] {
   const size = nextPowerOfTwo(seeds.length);
@@ -183,16 +183,18 @@ function buildBracket(seeds: Participant[], bestOf: FixtureInput["bestOf"]): Uns
 
   for (let round = 1; round <= rounds; round++) {
     const inRound = size / 2 ** round;
+    let number = 0;
     for (let slot = 1; slot <= inRound; slot++) {
       const who = sitting.get(key(round, slot));
       if (round === 1 && !who) continue; // a bye
+      number++;
       const isFinal = round === rounds;
       matches.push({
         key: key(round, slot),
         stage: "KNOCKOUT",
         round,
         slot,
-        label: bracketLabel(inRound, slot),
+        label: bracketLabel(inRound, number),
         bestOf: isFinal ? bestOf.final : bestOf.knockout,
         ...sides(who?.a ?? null, who?.b ?? null),
         nextKey: isFinal ? null : key(round + 1, Math.ceil(slot / 2)),
@@ -318,18 +320,52 @@ function buildStructure(input: FixtureInput): {
     case "GROUPS":
       return { matches: buildLeague(groups, true, bestOf.group), groups };
     case "GROUPS_THEN_KNOCKOUT": {
-      // Seeded by placing, then group: A1, B1, C1, A2, B2, C2… so group winners meet
-      // runners-up of another group and get the byes.
-      const seeds: Participant[] = [];
-      for (let place = 1; place <= (input.advancePerGroup ?? 0); place++) {
-        for (const g of groups) seeds.push({ seed: `${g.name}${place}` });
-      }
+      const seeds = crossGroupSeeds(
+        groups.map((g) => g.name),
+        input.advancePerGroup ?? 0,
+      ).map((seed) => ({ seed }));
       return {
         matches: [...buildLeague(groups, true, bestOf.group), ...buildBracket(seeds, bestOf)],
         groups,
       };
     }
   }
+}
+
+/**
+ * Knockout seeds from the groups: group winners first (A1, B1, C1…), then the 2nd places and so
+ * on, so winners get the byes. The lower places are rotated until no first-round match is two
+ * players from the same group (3 groups would otherwise give C1 vs C2).
+ */
+export function crossGroupSeeds(groupNames: string[], advance: number): string[] {
+  const size = nextPowerOfTwo(groupNames.length * advance);
+  const order = seedOrder(size);
+  const groupOf = (seed: string) => seed.replace(/\d+$/, "");
+  const firstRoundOk = (seeds: string[]) => {
+    for (let slot = 0; slot < size / 2; slot++) {
+      const a = seeds[order[slot * 2]! - 1];
+      const b = seeds[order[slot * 2 + 1]! - 1];
+      if (a && b && groupOf(a) === groupOf(b)) return false;
+    }
+    return true;
+  };
+  const rotations = (names: string[]) => {
+    const out: string[][] = [];
+    for (const list of [names, [...names].reverse()]) {
+      for (let r = 0; r < list.length; r++) out.push([...list.slice(r), ...list.slice(0, r)]);
+    }
+    return out;
+  };
+  const build = (lower: string[]) => {
+    const seeds = groupNames.map((g) => `${g}1`);
+    for (let place = 2; place <= advance; place++) seeds.push(...lower.map((g) => `${g}${place}`));
+    return seeds;
+  };
+  for (const lower of rotations(groupNames)) {
+    const seeds = build(lower);
+    if (firstRoundOk(seeds)) return seeds;
+  }
+  return build(groupNames);
 }
 
 // ───────────────────────── Times and venues ─────────────────────────
