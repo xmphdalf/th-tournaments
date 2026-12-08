@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchGameOption, parseCsv, parseRegistrations } from "./registrations";
+import { matchGameOption, mutualPairs, parseCsv, parseRegistrations } from "./registrations";
 
 const HEADER =
   "Timestamp,Full Name (Name Surname),Work email,Gender,Phone Number,Games,Table Tennis doubles partner,Carrom doubles partner,Pickleball partner,Own a box cricket team without playing?";
@@ -56,5 +56,43 @@ describe("parseRegistrations", () => {
 
   it("matches every form question", () => {
     expect(r.columnMap.every((c) => c.field !== null)).toBe(true);
+  });
+});
+
+describe("mutualPairs (import preview and set-up share it)", () => {
+  const p = (id: string, name: string, partner: string | null) => ({
+    id,
+    name,
+    email: `${name.toLowerCase().replace(" ", ".")}@techholding.co`,
+    partner,
+  });
+
+  it("pairs people who name each other by name (any case, extra spaces) or by email", () => {
+    const pairs = mutualPairs([
+      p("r", "Rohan Gupta", "kabir  singh"),
+      p("k", "Kabir Singh", "Rohan Gupta"),
+      p("a", "Arjun Mehta", "dev.patel@techholding.co"),
+      p("d", "Dev Patel", "Arjun Mehta"),
+    ]);
+    expect(pairs.map(([x, y]) => x.id + y.id)).toEqual(["rk", "ad"]);
+  });
+
+  it("doesn't pair one-sided picks, cycles or ambiguous first names", () => {
+    expect(
+      mutualPairs([
+        p("z", "Zoya Sheikh", "Mihir Desai"),
+        p("m", "Mihir Desai", null),
+        p("n", "Nikhil Jain", "Tanvi Joshi"),
+        p("t", "Tanvi Joshi", "Harsh Vora"),
+        p("h", "Harsh Vora", "Nikhil Jain"),
+      ]),
+    ).toEqual([]);
+    expect(
+      mutualPairs([
+        p("x", "Neha Joshi", "Isha"),
+        p("i", "Isha Verma", "Neha"),
+        p("j", "Isha Rao", null),
+      ]),
+    ).toEqual([]);
   });
 });

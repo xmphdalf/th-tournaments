@@ -117,6 +117,45 @@ export type ParseResult = {
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
+/**
+ * The one person a partner answer names: by work email (or an earlier email), full name or first
+ * name, ignoring case and spaces. Nobody if it matches no one or more than one person.
+ */
+export function namedPerson<T extends { name: string; email: string; aliases?: string[] }>(
+  text: string,
+  people: T[],
+): T | undefined {
+  const t = norm(text);
+  const matches = people.filter(
+    (q) =>
+      q.email === t ||
+      (q.aliases ?? []).includes(t) ||
+      norm(q.name) === t ||
+      norm(q.name).split(" ")[0] === t,
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+/**
+ * Doubles pairs: two people pair up only when each names the other (requirements §5.3). The
+ * import preview and game set-up both use this, so they always agree.
+ */
+export function mutualPairs<
+  T extends { id: string; name: string; email: string; aliases?: string[]; partner: string | null },
+>(people: T[]): [T, T][] {
+  const used = new Set<string>();
+  const pairs: [T, T][] = [];
+  for (const p of people) {
+    if (used.has(p.id) || !p.partner) continue;
+    const q = namedPerson(p.partner, people);
+    if (!q || q.id === p.id || used.has(q.id) || !q.partner) continue;
+    if (namedPerson(q.partner, people)?.id !== p.id) continue;
+    used.add(p.id).add(q.id);
+    pairs.push([p, q]);
+  }
+  return pairs;
+}
+
 export function parseRegistrations(csv: string, allowedDomain: string): ParseResult {
   const [header = [], ...rows] = parseCsv(csv);
   const columnMap = header.map((q) => ({
@@ -198,15 +237,11 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
   }
 
   // Pair people who name each other (by name or email).
-  const find = (text: string, ev: EventKey) => {
-    const t = norm(text);
-    const matches = people.filter(
-      (q) =>
-        q.events.includes(ev) &&
-        (q.email === t || norm(q.name) === t || norm(q.name).split(" ")[0] === t),
+  const find = (text: string, ev: EventKey) =>
+    namedPerson(
+      text,
+      people.filter((q) => q.events.includes(ev)),
     );
-    return matches.length === 1 ? matches[0] : undefined;
-  };
   const pairs: ParseResult["pairs"] = {};
   for (const ev of DOUBLES) {
     const done = new Set<string>();

@@ -5,6 +5,7 @@ import type { EntryType } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { formatCalendarDate, formatTime, istDayKey } from "@/lib/format";
 import { gameName } from "@/lib/games";
+import { mutualPairs } from "@/lib/import/registrations";
 import { openTournament } from "@/lib/tournament-rules";
 import {
   entryCount,
@@ -35,35 +36,24 @@ export type PairUp = {
 };
 
 /**
- * Pairs from the registrations: two people pair up when one typed the other's name
- * (first name or full name) as their partner and the other didn't name someone else.
+ * Pairs from the registrations, by the import's own rule (each names the other, by name or
+ * email, ignoring case and spaces), so set-up shows the pairs the import preview promised.
  */
 export function pairUp(
-  regs: { personId: string; name: string; partnerText: string | null }[],
+  regs: {
+    personId: string;
+    name: string;
+    email: string;
+    aliases: string[];
+    partnerText: string | null;
+  }[],
 ): PairUp {
-  const matches = (text: string | null, name: string) => {
-    if (!text) return false;
-    const t = text.trim().toLowerCase();
-    return t === name.toLowerCase() || t === firstName(name).toLowerCase();
-  };
+  const people = regs.map((r) => ({ ...r, id: r.personId, partner: r.partnerText }));
   const used = new Set<string>();
-  const pairs: PairUp["pairs"] = [];
-  for (const r of regs) {
-    if (used.has(r.personId) || !r.partnerText) continue;
-    const partner = regs.find(
-      (o) =>
-        o.personId !== r.personId &&
-        !used.has(o.personId) &&
-        matches(r.partnerText, o.name) &&
-        (!o.partnerText || matches(o.partnerText, r.name)),
-    );
-    if (!partner) continue;
-    used.add(r.personId).add(partner.personId);
-    pairs.push({
-      a: { id: r.personId, name: r.name },
-      b: { id: partner.personId, name: partner.name },
-    });
-  }
+  const pairs: PairUp["pairs"] = mutualPairs(people).map(([a, b]) => {
+    used.add(a.id).add(b.id);
+    return { a: { id: a.id, name: a.name }, b: { id: b.id, name: b.name } };
+  });
   const single = regs
     .filter((r) => !used.has(r.personId))
     .map((r) => ({ id: r.personId, name: r.name }));
@@ -75,13 +65,20 @@ export async function registrationsFor(gameId: string) {
     where: { gameId },
     select: {
       partnerText: true,
-      registration: { select: { submittedAt: true, person: { select: { id: true, name: true } } } },
+      registration: {
+        select: {
+          submittedAt: true,
+          person: { select: { id: true, name: true, email: true, emailAliases: true } },
+        },
+      },
     },
     orderBy: { registration: { submittedAt: "asc" } },
   });
   return rows.map((r) => ({
     personId: r.registration.person.id,
     name: r.registration.person.name,
+    email: r.registration.person.email.toLowerCase(),
+    aliases: r.registration.person.emailAliases.map((e) => e.toLowerCase()),
     partnerText: r.partnerText,
   }));
 }
