@@ -34,6 +34,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       sport: true,
       entryType: true,
       status: true,
+      tournamentId: true,
       _count: { select: { matches: true, entries: true } },
     },
   });
@@ -56,9 +57,35 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
 
   const prefix = game.id.replace(/^g-/, "");
   const entryIds = input.entries.map(() => `e-${prefix}-${randomUUID().slice(0, 8)}`);
+  // The tournament's other games: nobody plays twice at once, no table is used twice.
+  const members = { select: { members: { select: { personId: true } } } } as const;
+  const others = await tx.match.findMany({
+    where: {
+      game: { tournamentId: game.tournamentId },
+      gameId: { not: game.id },
+      scheduledAt: { not: null },
+      status: { notIn: ["DONE", "WALKOVER"] },
+    },
+    select: {
+      scheduledAt: true,
+      venue: true,
+      game: { select: { sport: true } },
+      entryA: members,
+      entryB: members,
+    },
+  });
+  const busy = others.map((m) => ({
+    at: m.scheduledAt!,
+    sport: m.game.sport,
+    venue: m.venue,
+    people: [...(m.entryA?.members ?? []), ...(m.entryB?.members ?? [])].map((x) => x.personId),
+  }));
+  const entryPeople = Object.fromEntries(entryIds.map((id, i) => [id, input.entries[i]!]));
   let fixtures;
   try {
     fixtures = generateFixtures({
+      entryPeople,
+      busy,
       sport: game.sport,
       entryType: game.entryType,
       format: input.format,

@@ -921,3 +921,39 @@ describe("resetsForGroupResultEdit", () => {
     });
   });
 });
+
+describe("generateFixtures · other games of the tournament", () => {
+  it("never books a person or a table twice across games", () => {
+    const first = generateFixtures(input({ entryIds: ids(4), venueCount: 2 })).matches;
+    // Another game whose entries share people with this one, on the same tables.
+    const busy = first.map((m) => ({
+      at: m.scheduledAt,
+      sport: "TABLE_TENNIS" as const,
+      venue: m.venue,
+      people: [m.entryAId, m.entryBId].filter((e): e is string => !!e).map((e) => `p-${e}`),
+    }));
+    const entryPeople = Object.fromEntries(ids(4).map((e) => [e, [`p-${e}`]]));
+    const second = generateFixtures(
+      input({ entryIds: ids(4), venueCount: 2, entryPeople, busy }),
+    ).matches;
+    for (const m of second) {
+      const clash = busy.filter((b) => b.at.getTime() === m.scheduledAt.getTime());
+      expect(clash.some((b) => b.venue === m.venue)).toBe(false);
+      const mine = [m.entryAId, m.entryBId].filter(Boolean).map((e) => `p-${e}`);
+      expect(clash.some((b) => b.people.some((p) => mine.includes(p)))).toBe(false);
+    }
+  });
+
+  it("other sports don't take this sport's tables", () => {
+    const busy = [
+      {
+        at: new Date("2026-12-07T05:30:00Z"),
+        sport: "CARROM" as const,
+        venue: "Board 1",
+        people: [],
+      },
+    ];
+    const m = generateFixtures(input({ entryIds: ids(2), busy })).matches[0]!;
+    expect(m.scheduledAt.toISOString()).toBe("2026-12-07T05:30:00.000Z");
+  });
+});

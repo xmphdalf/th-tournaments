@@ -55,6 +55,16 @@ export interface FixtureInput {
   startsOn: Date;
   endsOn: Date;
   venueCount: number;
+  /**
+   * Who is in each entry (person ids), so nobody is booked twice across games. Without it an
+   * entry counts as one person, which is enough within one game.
+   */
+  entryPeople?: Record<string, string[]>;
+  /**
+   * The tournament's other matches that already have a time: their people can't play then, and
+   * their venue (in the same sport, which shares tables, boards or courts) is taken.
+   */
+  busy?: { at: Date; sport: Sport; venue: string | null; people: string[] }[];
 }
 
 export interface GeneratedMatch {
@@ -327,10 +337,12 @@ function dayNumber(d: Date): number {
 }
 
 /**
- * Gives every match a time and venue. Matches are placed in the earliest half-hour with a free
- * venue where none of their entries is already playing, and after the matches that feed them
- * (every knockout match comes after the league). The half-hours are then spread evenly over
- * the days from `startsOn` to `endsOn`.
+ * Gives every match a time and venue. First each match gets the earliest half-hour step where a
+ * venue is free and none of its entries plays, after the matches that feed it (every knockout
+ * match after the league). That tells how many steps a day the dates need, so the steps can be
+ * spread evenly over the days from `startsOn` to `endsOn`. Then each match is placed on a real
+ * day and time in the same order, now also clear of the tournament's other games (`busy`):
+ * no person plays twice at once and no table, board or court holds two matches.
  */
 function schedule(input: FixtureInput, matches: Unscheduled[]): GeneratedMatch[] {
   if (!Number.isInteger(input.venueCount) || input.venueCount < 1) {
@@ -339,16 +351,14 @@ function schedule(input: FixtureInput, matches: Unscheduled[]): GeneratedMatch[]
   const days = dayNumber(input.endsOn) - dayNumber(input.startsOn) + 1;
   if (days < 1) throw new Error("The end date can't be before the start date.");
 
-  const timeOf = new Map<string, number>();
+  // Pass 1: steps only, to size the days.
+  const step = new Map<string, number>();
   const used: { count: number; entries: Set<string> }[] = [];
-  const venueIndex = new Map<string, number>();
   let leagueEnd = -1;
-
   for (const m of matches) {
-    let from = 0;
-    if (m.stage === "KNOCKOUT") from = leagueEnd + 1;
+    let from = m.stage === "KNOCKOUT" ? leagueEnd + 1 : 0;
     for (const f of matches) {
-      if (f.nextKey === m.key) from = Math.max(from, (timeOf.get(f.key) ?? 0) + 1);
+      if (f.nextKey === m.key) from = Math.max(from, (step.get(f.key) ?? 0) + 1);
     }
     const entries = [m.entryAId, m.entryBId].filter((e): e is string => e !== null);
     let t = from;
@@ -356,34 +366,86 @@ function schedule(input: FixtureInput, matches: Unscheduled[]): GeneratedMatch[]
       const slot = (used[t] ??= { count: 0, entries: new Set() });
       if (slot.count < input.venueCount && !entries.some((e) => slot.entries.has(e))) break;
     }
-    const slot = used[t]!;
-    slot.count++;
-    entries.forEach((e) => slot.entries.add(e));
-    timeOf.set(m.key, t);
-    venueIndex.set(m.key, slot.count);
+    used[t]!.count++;
+    entries.forEach((e) => used[t]!.entries.add(e));
+    step.set(m.key, t);
     if (m.stage === "GROUP") leagueEnd = Math.max(leagueEnd, t);
   }
 
-  const halfHours = used.length;
-  const perDay = Math.ceil(halfHours / days);
-  if (perDay > SLOTS_PER_DAY) {
-    throw new Error(
-      "These matches don't fit in the dates given. Add days, or more tables, boards or courts.",
-    );
+  // Pass 2: real times, with the other games in the way. More slots a day if they don't fit.
+  for (let perDay = Math.ceil(used.length / days); perDay <= SLOTS_PER_DAY; perDay++) {
+    const placed = placeOnCalendar(input, matches, days, perDay);
+    if (placed) return placed;
   }
+  throw new Error(
+    "These matches don't fit in the dates given. Add days, or more tables, boards or courts.",
+  );
+}
+
+function placeOnCalendar(
+  input: FixtureInput,
+  matches: Unscheduled[],
+  days: number,
+  perDay: number,
+): GeneratedMatch[] | null {
   const noun = VENUE_NAME[input.sport];
   const dayZero = dayNumber(input.startsOn) * 86_400_000;
-  return matches.map((m) => {
-    const t = timeOf.get(m.key) ?? 0;
-    const minutes = DAY_START_HOUR * 60 + (t % perDay) * SLOT_MINUTES - IST_OFFSET_MINUTES;
+  const times: number[] = [];
+  for (let d = 0; d < days; d++) {
+    for (let k = 0; k < perDay; k++) {
+      times.push(
+        dayZero +
+          d * 86_400_000 +
+          (DAY_START_HOUR * 60 + k * SLOT_MINUTES - IST_OFFSET_MINUTES) * 60_000,
+      );
+    }
+  }
+  // What's taken at each time: people and venue names.
+  const people = new Map<number, Set<string>>();
+  const venues = new Map<number, Set<string>>();
+  const take = (at: number, who: string[], venue: string | null) => {
+    const p = people.get(at) ?? new Set<string>();
+    who.forEach((x) => p.add(x));
+    people.set(at, p);
+    if (venue) venues.set(at, (venues.get(at) ?? new Set<string>()).add(venue));
+  };
+  for (const b of input.busy ?? []) {
+    take(b.at.getTime(), b.people, b.sport === input.sport ? b.venue : null);
+  }
+  const who = (entry: string | null) =>
+    entry === null ? [] : (input.entryPeople?.[entry] ?? [entry]);
+
+  const index = new Map<string, number>();
+  const out: GeneratedMatch[] = [];
+  let leagueEnd = -1;
+  for (const m of matches) {
+    let from = m.stage === "KNOCKOUT" ? leagueEnd + 1 : 0;
+    for (const f of matches) {
+      if (f.nextKey === m.key) from = Math.max(from, (index.get(f.key) ?? 0) + 1);
+    }
+    const players = [...who(m.entryAId), ...who(m.entryBId)];
+    let found = -1;
+    let venue = "";
+    for (let i = from; i < times.length && found < 0; i++) {
+      const at = times[i]!;
+      if (players.some((x) => people.get(at)?.has(x))) continue;
+      for (let n = 1; n <= input.venueCount; n++) {
+        if (!venues.get(at)?.has(`${noun} ${n}`)) {
+          found = i;
+          venue = `${noun} ${n}`;
+          break;
+        }
+      }
+    }
+    if (found < 0) return null;
+    const at = times[found]!;
+    take(at, players, venue);
+    index.set(m.key, found);
+    if (m.stage === "GROUP") leagueEnd = Math.max(leagueEnd, found);
     const both = m.entryAId !== null && m.entryBId !== null;
-    return {
-      ...m,
-      status: both ? "UPCOMING" : "WAITING",
-      scheduledAt: new Date(dayZero + Math.floor(t / perDay) * 86_400_000 + minutes * 60_000),
-      venue: `${noun} ${venueIndex.get(m.key)}`,
-    };
-  });
+    out.push({ ...m, status: both ? "UPCOMING" : "WAITING", scheduledAt: new Date(at), venue });
+  }
+  return out;
 }
 
 // ───────────────────────── Public: generate ─────────────────────────
