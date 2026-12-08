@@ -273,6 +273,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
 - Cricket is parked as "Coming soon".
 
 **Open (ask before building)**
+- Rules editor (§6.4, §7 "editable"): there is no mock, and live scoring uses the sport defaults. v0.1 hides the set-up "Edit" link; build it once a mock and the per-event rules are agreed.
 - Both players missing: confirm the double-walkover rule (§9) and how the admin screen shows it. The current mock covers only one missing player.
 - Exact tie-break order for each event (§6 is the default). Confirm with the organisers.
 - Do players get any notification (email or Slack) for their next match? **Not in v1** unless asked.

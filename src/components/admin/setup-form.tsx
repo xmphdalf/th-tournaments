@@ -58,6 +58,10 @@ export function SetupForm(props: {
   const [ends, setEnds] = useState(props.ends);
   const [venues, setVenues] = useState(String(props.venueCount));
   const [mode, setMode] = useState<ScoringMode>(props.mode);
+  const [format, setFormat] = useState<FormatChoice>(props.format);
+  const [choosing, setChoosing] = useState(false);
+  // Doubles: who is picking a partner, and who they pick (both from the unpaired list).
+  const [picking, setPicking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -70,20 +74,45 @@ export function SetupForm(props: {
       return summarizeFixtures({
         sport: props.sport,
         entryType: props.entryType,
-        ...props.format,
+        ...format,
         entryIds: entries.map((e) => e.join("+")),
       });
     } catch (e) {
       return { error: e instanceof Error ? e.message : "These fixtures can't be made." };
     }
-  }, [entries, props.sport, props.entryType, props.format]);
+  }, [entries, props.sport, props.entryType, format]);
 
   const parts = "text" in summary ? summary.text.split(" · ") : [];
   const phoneLine = parts.length
     ? `${parts[1]} · ${parts.at(-1)!.replace(/ of \w+ time$/, "")}`
     : "";
-  const card = FORMAT_CARD[props.format.format];
+  const card = FORMAT_CARD[format.format];
+  const grouped = format.format === "GROUPS" || format.format === "GROUPS_THEN_KNOCKOUT";
   const needPartner = doubles ? single.length : 0;
+
+  function pairWith(aId: string, bId: string) {
+    const a = single.find((p) => p.id === aId);
+    const b = single.find((p) => p.id === bId);
+    if (!a || !b || a.id === b.id) return;
+    setPairs([...pairs, { a, b }]);
+    setSingle(single.filter((p) => p.id !== a.id && p.id !== b.id));
+    setPicking(null);
+  }
+
+  function chooseFormat(next: FormatChoice["format"]) {
+    const groupedNext = next === "GROUPS" || next === "GROUPS_THEN_KNOCKOUT";
+    const count = Math.max(2, Math.round(entries.length / 4));
+    setFormat(
+      groupedNext
+        ? {
+            format: next,
+            groupCount: format.groupCount ?? count,
+            advancePerGroup:
+              next === "GROUPS_THEN_KNOCKOUT" ? (format.advancePerGroup ?? 2) : undefined,
+          }
+        : { format: next },
+    );
+  }
 
   function split(i: number) {
     const p = pairs[i]!;
@@ -96,7 +125,7 @@ export function SetupForm(props: {
     startTransition(async () => {
       const result = await generateGameFixtures({
         gameId: props.gameId,
-        ...props.format,
+        ...format,
         entries,
         starts,
         ends,
@@ -156,12 +185,35 @@ export function SetupForm(props: {
                 className="flex h-[52px] items-center justify-between rounded-xl border border-dashed border-warn-dot bg-warn-bg pr-1.5 pl-3.5 text-[15px] font-semibold text-warn md:inline-flex md:h-11 md:justify-start md:gap-2 md:rounded-full md:text-[14.5px]"
               >
                 {first(p.name)} · no partner
-                <a
-                  href="#"
-                  className="inline-flex h-10 items-center rounded-[10px] bg-white px-3 text-sm font-semibold text-brand no-underline md:h-9 md:rounded-full md:text-[13.5px]"
-                >
-                  Pick partner
-                </a>
+                {picking === p.id ? (
+                  <select
+                    autoFocus
+                    aria-label={`Partner for ${p.name}`}
+                    defaultValue=""
+                    onChange={(e) => pairWith(p.id, e.target.value)}
+                    onBlur={() => setPicking(null)}
+                    className="h-10 rounded-[10px] border border-border-strong bg-white px-2 text-sm font-semibold text-ink md:h-9 md:rounded-full"
+                  >
+                    <option value="" disabled>
+                      Pick partner
+                    </option>
+                    {single
+                      .filter((o) => o.id !== p.id)
+                      .map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                  </select>
+                ) : single.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setPicking(p.id)}
+                    className="inline-flex h-10 items-center rounded-[10px] bg-white px-3 text-sm font-semibold text-brand md:h-9 md:rounded-full md:text-[13.5px]"
+                  >
+                    Pick partner
+                  </button>
+                ) : null}
               </span>
             ))}
           {!doubles &&
@@ -191,13 +243,68 @@ export function SetupForm(props: {
               <span className="md:hidden">{card.short}</span>
               <span className="hidden md:inline">{card.long}</span>
             </span>
-            <a
-              href="#"
-              className="inline-flex h-11 items-center text-sm font-semibold no-underline"
+            <button
+              type="button"
+              aria-expanded={choosing}
+              onClick={() => setChoosing(!choosing)}
+              className="inline-flex h-11 items-center text-sm font-semibold text-brand"
             >
-              Change
-            </a>
+              {choosing ? "Done" : "Change"}
+            </button>
           </div>
+          {choosing && (
+            <div className="flex flex-col gap-2.5 py-1">
+              <div role="radiogroup" aria-label="Format" className="flex flex-col gap-1.5">
+                {(Object.keys(FORMAT_CARD) as FormatChoice["format"][]).map((f) => (
+                  <label
+                    key={f}
+                    className={cn(
+                      "flex min-h-11 items-center gap-3 rounded-xl border bg-white px-3.5 text-[15px] font-semibold",
+                      format.format === f ? "border-select-border" : "border-border",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="format"
+                      checked={format.format === f}
+                      onChange={() => chooseFormat(f)}
+                      className="size-[18px] accent-brand"
+                    />
+                    {FORMAT_CARD[f].long}
+                  </label>
+                ))}
+              </div>
+              {grouped && (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <label className={LABEL}>
+                    How many groups
+                    <input
+                      type="number"
+                      min={1}
+                      max={26}
+                      value={format.groupCount ?? ""}
+                      onChange={(e) => setFormat({ ...format, groupCount: Number(e.target.value) })}
+                      className={INPUT}
+                    />
+                  </label>
+                  {format.format === "GROUPS_THEN_KNOCKOUT" && (
+                    <label className={LABEL}>
+                      Go through per group
+                      <input
+                        type="number"
+                        min={1}
+                        value={format.advancePerGroup ?? ""}
+                        onChange={(e) =>
+                          setFormat({ ...format, advancePerGroup: Number(e.target.value) })
+                        }
+                        className={INPUT}
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           <span className="tabular text-[13px] text-muted-2 md:text-sm">
             {"error" in summary ? (
               summary.error
@@ -256,9 +363,6 @@ export function SetupForm(props: {
             <span className="md:hidden">{props.rules.short}</span>
             <span className="hidden md:inline">{props.rules.long}</span>
           </span>
-          <a href="#" className="inline-flex h-11 items-center text-sm font-semibold no-underline">
-            Edit
-          </a>
         </div>
         <div className="flex flex-col gap-2 rounded-[14px] border border-border px-4 py-3.5 md:flex-row md:items-center md:justify-between md:gap-4 md:px-[18px] md:py-4">
           <span className="text-[14.5px] font-semibold md:hidden">Default scoring mode</span>
