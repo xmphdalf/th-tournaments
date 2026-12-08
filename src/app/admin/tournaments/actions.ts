@@ -1,11 +1,10 @@
 "use server";
 
 import { z } from "zod";
-import type { EntryType, Sport } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { PLAYABLE_SPORTS, SPORT_ENTRY_TYPES, SPORT_NAME } from "@/lib/games";
 import { applyImport, fillAddedGames } from "@/lib/import/apply";
-import { EVENT_GAMES, EVENT_KEYS, planImport } from "@/lib/import/plan";
-import type { EventKey } from "@/lib/import/registrations";
+import { planImport } from "@/lib/import/plan";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
 import { overlapping, whyNoNewTournament } from "@/lib/tournament-rules";
 
@@ -15,9 +14,6 @@ class Refused extends Error {}
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const allowedDomain = (process.env.ALLOWED_EMAIL_DOMAIN ?? "techholding.co").toLowerCase();
 
-/** The games an admin can tick. Box cricket is "Coming soon" and is always added. */
-const TICKABLE = EVENT_KEYS.filter((k) => k !== "CRICKET") as [EventKey, ...EventKey[]];
-
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date.");
 
 const schema = z
@@ -26,7 +22,7 @@ const schema = z
     name: z.string().trim().min(1, "Give the tournament a name.").max(120),
     startsOn: day,
     endsOn: day,
-    games: z.array(z.enum(TICKABLE)).min(1, "Tick at least one game."),
+    sports: z.array(z.enum(PLAYABLE_SPORTS)).min(1, "Tick at least one sport."),
     file: z
       .instanceof(File)
       .refine((f) => f.size <= MAX_FILE_BYTES, "That file is too big.")
@@ -37,9 +33,11 @@ const schema = z
 export type SaveResult = { ok: true; tournamentId: string } | { ok: false; error: string };
 
 /**
- * New tournament / edit tournament. In one transaction: saves the tournament, adds a Game row
- * for each ticked game (plus box cricket, coming soon), removes unticked games that aren't set
- * up yet, then saves the CSV's registrations with `applyImport`.
+ * New tournament / edit tournament. In one transaction: saves the tournament and its sports,
+ * adds the game of each ticked sport that has only one kind (Foosball singles, Pickleball
+ * doubles) plus box cricket, coming soon, removes games of unticked sports that aren't set up
+ * yet, then saves the CSV's registrations with `applyImport`. Table Tennis and Carrom get their
+ * games in the sport's own set-up, where the admin picks singles, doubles or both (#53).
  */
 export async function saveTournament(formData: FormData): Promise<SaveResult> {
   try {
@@ -54,7 +52,7 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
       name: formData.get("name"),
       startsOn: formData.get("startsOn"),
       endsOn: formData.get("endsOn"),
-      games: formData.getAll("games"),
+      sports: formData.getAll("sports"),
       file: raw instanceof File && raw.size > 0 ? raw : undefined,
     });
     const plan = v.file ? planImport(await v.file.text(), allowedDomain) : null;
@@ -66,6 +64,7 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
           name: v.name,
           startsOn: new Date(v.startsOn),
           endsOn: new Date(v.endsOn),
+          sports: v.sports,
         };
         // One tournament at a time (requirements §2), checked under a lock so two saves can't race.
         await tx.$executeRaw`LOCK TABLE "Tournament" IN SHARE ROW EXCLUSIVE MODE`;
@@ -112,25 +111,34 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
             _count: { select: { matches: true } },
           },
         });
-        const key = (sport: string, entryType: string) => `${sport}:${entryType}`;
-        const have = new Map(existing.map((g) => [key(g.sport, g.entryType), g]));
-        const wanted = [...v.games, "CRICKET" as const].map((k) => EVENT_GAMES[k]);
-        const wantedKeys = new Set(wanted.map((g) => key(g.sport, g.entryType)));
-
+        const ticked = new Set<string>([...v.sports, "CRICKET"]);
         for (const g of existing) {
-          if (wantedKeys.has(key(g.sport, g.entryType))) continue;
+          if (ticked.has(g.sport)) continue;
           if (g.status !== "NOT_SET_UP" || g._count.matches > 0) {
-            throw new Forbidden("A game that is already set up can't be unticked.");
+            throw new Refused(
+              `${SPORT_NAME[g.sport]} is already set up, so it can't be unticked.`,
+            );
           }
           await tx.game.delete({ where: { id: g.id } });
         }
-        const fresh = wanted.filter((g) => !have.has(key(g.sport, g.entryType)));
+        // One kind only: nothing to choose, so the game is there straight away.
+        const wanted = [
+          ...v.sports.flatMap((sport) =>
+            SPORT_ENTRY_TYPES[sport].length === 1
+              ? [{ sport, entryType: SPORT_ENTRY_TYPES[sport][0]! }]
+              : [],
+          ),
+          { sport: "CRICKET" as const, entryType: "TEAM" as const },
+        ];
+        const fresh = wanted.filter(
+          (w) => !existing.some((g) => g.sport === w.sport && g.entryType === w.entryType),
+        );
         if (fresh.length) {
           await tx.game.createMany({
             data: fresh.map((g) => ({
               tournamentId: t.id,
-              sport: g.sport as Sport,
-              entryType: g.entryType as EntryType,
+              sport: g.sport,
+              entryType: g.entryType,
               status: g.sport === "CRICKET" ? ("COMING_SOON" as const) : ("NOT_SET_UP" as const),
             })),
           });
@@ -153,6 +161,69 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
       { timeout: 30_000 },
     );
     return { ok: true, tournamentId };
+  } catch (error) {
+    if (error instanceof Forbidden || error instanceof Refused) {
+      return { ok: false, error: error.message };
+    }
+    if (error instanceof z.ZodError) {
+      return { ok: false, error: error.issues[0]?.message ?? "That didn't work." };
+    }
+    throw error;
+  }
+}
+
+const addSchema = z.object({
+  tournamentId: z.string().min(1),
+  sport: z.enum(PLAYABLE_SPORTS),
+  entryTypes: z.array(z.enum(["SINGLES", "DOUBLES"])).min(1, "Pick singles, doubles or both."),
+});
+
+export type AddResult = { ok: true; gameId: string } | { ok: false; error: string };
+
+/**
+ * A sport's own set-up (#53): adds the chosen kinds (singles, doubles or both) as games, signs
+ * up everyone who ticked them on the form, and returns the first new game to set up next.
+ */
+export async function addSportGames(formData: FormData): Promise<AddResult> {
+  try {
+    requireAdmin(await getViewer());
+    const v = addSchema.parse({
+      tournamentId: formData.get("tournamentId"),
+      sport: formData.get("sport"),
+      entryTypes: formData.getAll("entryTypes"),
+    });
+    const kinds = SPORT_ENTRY_TYPES[v.sport].filter((k) => v.entryTypes.includes(k));
+    if (!kinds.length) throw new Refused("Pick singles, doubles or both.");
+
+    const gameId = await db.$transaction(async (tx) => {
+      const t = await tx.tournament.findUnique({
+        where: { id: v.tournamentId },
+        select: { id: true, sports: true, games: { select: { sport: true, entryType: true } } },
+      });
+      if (!t) throw new Refused("That tournament is gone.");
+      const fresh = kinds.filter(
+        (k) => !t.games.some((g) => g.sport === v.sport && g.entryType === k),
+      );
+      if (!fresh.length) throw new Refused("Those games are already added.");
+      if (!t.sports.includes(v.sport)) {
+        await tx.tournament.update({
+          where: { id: t.id },
+          data: { sports: { push: v.sport } },
+        });
+      }
+      const added = [];
+      for (const entryType of fresh) {
+        added.push(
+          await tx.game.create({
+            data: { tournamentId: t.id, sport: v.sport, entryType, status: "NOT_SET_UP" },
+            select: { id: true, sport: true, entryType: true },
+          }),
+        );
+      }
+      await fillAddedGames(tx, t.id, added);
+      return added[0]!.id;
+    });
+    return { ok: true, gameId };
   } catch (error) {
     if (error instanceof Forbidden || error instanceof Refused) {
       return { ok: false, error: error.message };

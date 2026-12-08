@@ -37,6 +37,7 @@ Tournament  (e.g. "TH Office Games · Dec 2026", 30 Nov – 18 Dec 2026)
 - Only **one tournament runs at a time**. Admins can create the next one once the current one has ended. Until then the button shows "New tournament · after 18 Dec" and is disabled.
 - Past tournaments stay viewable, read-only on the site. Admins can still fix their results (decided 8 Dec, §13).
 - A *game* (event) is one sport with one entry type, such as TT singles. One sport can have several events.
+- The tournament lists its **sports** (Table Tennis, Carrom, Foosball, Pickleball). Each sport's set-up picks its games: **Singles, Doubles or both** for Table Tennis and Carrom; Foosball is singles and Pickleball doubles, so those games are added straight away. The other kind can be added later from the tournament page ("+ Add Table Tennis doubles"). Decided 8 Dec, §13.
 
 ## 3. Roles and permissions
 
@@ -105,7 +106,7 @@ Registrations are imported **at tournament level**, on the *New tournament* page
 
 ## 6. Game set-up and fixtures
 
-For each event the admin opens **Set up** (*Admin-NewGame*):
+For a sport with two kinds (Table Tennis, Carrom), **Set up** first asks which games to run: Singles, Doubles or both, with how many signed up for each. Then, for each event, the admin opens **Set up** (*Admin-NewGame*):
 1. **Entries.** Check the entries: players, or pairs from the import. Fix pairs here.
 2. **Format.** Choose one:
    - **Knockout.** Byes go to the top of the draw when the number isn't a power of 2.
@@ -284,6 +285,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - "Can't continue?": the scorer confirms who can't continue and publishes the result (the other player wins). The admin can still change it in Edit match.
   - After a tournament ends, it is read-only on the site, but admins can still fix results.
   - The registrations CSV is optional when creating a tournament; it can be uploaded later on Edit.
+  - **Sports first (#53):** the New/Edit tournament page ticks sports, not games. Singles, doubles or both is picked in each sport's set-up (`/admin/tournaments/[id]/sports/[sport]`), and the other kind can be added later. A sport with a game already set up can't be unticked. Until a sport's games are picked, the admin page shows "[Sport] isn't set up yet" and Home shows the sport as "Not set up".
 
 **Open (ask before building)**
 - Rules editor (§6.4, §7 "editable"): there is no mock, and live scoring uses the sport defaults. v0.1 hides the set-up "Edit" link; build it once a mock and the per-event rules are agreed.

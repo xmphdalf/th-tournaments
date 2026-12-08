@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { PLAYABLE_SPORTS } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
 import { whyNoNewTournament } from "@/lib/tournament-rules";
 import { TournamentPageShell } from "../page-shell";
@@ -12,7 +13,7 @@ export default async function AdminTournamentsNewPage() {
   return (
     <TournamentPageShell
       title="New tournament"
-      intro="Name it, pick the games, then upload the registrations from your Google Form."
+      intro="Name it, pick the sports, then upload the registrations from your Google Form."
     >
       <TournamentForm
         mode="new"
@@ -20,14 +21,7 @@ export default async function AdminTournamentsNewPage() {
           name: "",
           startsOn: "",
           endsOn: "",
-          games: [
-            "TT_SINGLES",
-            "TT_DOUBLES",
-            "CARROM_SINGLES",
-            "CARROM_DOUBLES",
-            "FOOSBALL_SINGLES",
-            "PICKLEBALL_DOUBLES",
-          ],
+          sports: [...PLAYABLE_SPORTS],
           lastImport: null,
         }}
       />

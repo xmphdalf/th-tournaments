@@ -4,8 +4,9 @@
 import type { EntryType } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { formatCalendarDate, formatTime, istDayKey } from "@/lib/format";
-import { gameName } from "@/lib/games";
-import { mutualPairs } from "@/lib/import/registrations";
+import { gameName, PLAYABLE_SPORTS, SPORT_ENTRY_TYPES, SPORT_NAME } from "@/lib/games";
+import { eventOf } from "@/lib/import/plan";
+import { mutualPairs, type EventKey } from "@/lib/import/registrations";
 import { openTournament } from "@/lib/tournament-rules";
 import {
   entryCount,
@@ -83,6 +84,39 @@ export async function registrationsFor(gameId: string) {
   }));
 }
 
+/**
+ * Who ticked each event on the form, from the saved answers, so a sport can show its numbers
+ * before its games exist (#53). Pairs follow the import's rule.
+ */
+export async function signupsByEvent(
+  tournamentId: string,
+): Promise<Partial<Record<EventKey, { signedUp: number; pairs: number }>>> {
+  const regs = await db.registration.findMany({
+    where: { tournamentId },
+    select: {
+      events: true,
+      person: { select: { id: true, name: true, email: true, emailAliases: true } },
+    },
+  });
+  const byEvent = new Map<EventKey, Parameters<typeof pairUp>[0]>();
+  for (const r of regs) {
+    for (const e of (r.events ?? []) as { event: EventKey; partnerText: string | null }[]) {
+      const list = byEvent.get(e.event) ?? [];
+      list.push({
+        personId: r.person.id,
+        name: r.person.name,
+        email: r.person.email.toLowerCase(),
+        aliases: r.person.emailAliases.map((x) => x.toLowerCase()),
+        partnerText: e.partnerText,
+      });
+      byEvent.set(e.event, list);
+    }
+  }
+  return Object.fromEntries(
+    [...byEvent].map(([e, list]) => [e, { signedUp: list.length, pairs: pairUp(list).pairs.length }]),
+  );
+}
+
 /** "5 pairs" or "13 players" from registrations, for a game without entries yet. */
 function registeredCount(entryType: EntryType, regs: Awaited<ReturnType<typeof registrationsFor>>) {
   if (entryType === "DOUBLES") return pairUp(regs).pairs.length;
@@ -91,6 +125,7 @@ function registeredCount(entryType: EntryType, regs: Awaited<ReturnType<typeof r
 
 export type GameRow = {
   id: string;
+  sport: string;
   name: string;
   status: "COMING_SOON" | "NOT_SET_UP" | "RUNNING" | "ENDED";
   format: string;
@@ -107,11 +142,15 @@ export type GameRow = {
 export type Attention =
   | { kind: "noShow"; matchId: string; title: string; detail: string; detailPhone: string }
   | { kind: "noScorer"; href: string; title: string; detail: string }
-  | { kind: "setUp"; gameId: string; title: string; titlePhone: string; detail: string }
+  | { kind: "setUp"; sport: string; href: string; title: string; titlePhone: string; detail: string }
   | { kind: "unplaced"; href: string; title: string; detail: string };
 
 /** Everything on the admin tournament page (Admin-Games). */
 export async function tournamentOverview(tournamentId: string) {
+  const tournament = await db.tournament.findUniqueOrThrow({
+    where: { id: tournamentId },
+    select: { sports: true },
+  });
   const games = await db.game.findMany({
     where: { tournamentId },
     include: {
@@ -160,6 +199,7 @@ export async function tournamentOverview(tournamentId: string) {
     if (g.status === "COMING_SOON") {
       rows.push({
         id: g.id,
+        sport: g.sport,
         name,
         status: g.status,
         format: "Coming soon",
@@ -180,6 +220,7 @@ export async function tournamentOverview(tournamentId: string) {
       const starts = g.startsOn ? `Starts ${formatCalendarDate(g.startsOn)}` : "Not started";
       rows.push({
         id: g.id,
+        sport: g.sport,
         name,
         status: g.status,
         format: "Not set up",
@@ -197,7 +238,8 @@ export async function tournamentOverview(tournamentId: string) {
       const registered = `${entryCount(n, g.entryType)} registered`;
       attention.push({
         kind: "setUp",
-        gameId: g.id,
+        sport: g.sport,
+        href: `${href}/setup`,
         title: `${name} isn't set up yet`,
         titlePhone: `${name} isn't set up`,
         detail: g.startsOn
@@ -213,6 +255,7 @@ export async function tournamentOverview(tournamentId: string) {
     ];
     rows.push({
       id: g.id,
+      sport: g.sport,
       name,
       status: g.status,
       format: g.format ? FORMAT_TEXT[g.format] : "—",
@@ -315,7 +358,69 @@ export async function tournamentOverview(tournamentId: string) {
     attention.splice(at < 0 ? attention.length : at, 0, card);
   }
 
-  return { rows, attention };
+  // Sports ticked on the tournament whose games aren't chosen yet: singles, doubles or both
+  // is picked in the sport's own set-up, and the other kind can be added later (#53).
+  const sports = PLAYABLE_SPORTS.filter(
+    (sp) => tournament.sports.includes(sp) || games.some((g) => g.sport === sp),
+  );
+  const signups = sports.some((sp) => !games.some((g) => g.sport === sp))
+    ? await signupsByEvent(tournamentId)
+    : {};
+  const add: { label: string; href: string }[] = [];
+  for (const sp of sports) {
+    const sportHref = `/admin/tournaments/${tournamentId}/sports/${sp}`;
+    const have = games.filter((g) => g.sport === sp);
+    if (have.length) {
+      for (const kind of SPORT_ENTRY_TYPES[sp]) {
+        if (have.some((g) => g.entryType === kind)) continue;
+        add.push({ label: `Add ${gameName(sp, kind)}`, href: `${sportHref}?add=${kind}` });
+      }
+      continue;
+    }
+    const counts = SPORT_ENTRY_TYPES[sp].map((kind) => {
+      const n = signups[eventOf(sp, kind)!];
+      if (kind === "DOUBLES") return entryCount(n?.pairs ?? 0, "DOUBLES");
+      return entryCount(n?.signedUp ?? 0, "SINGLES");
+    });
+    const players = counts.join(" · ");
+    rows.push({
+      id: `sport-${sp}`,
+      sport: sp,
+      name: SPORT_NAME[sp],
+      status: "NOT_SET_UP",
+      format: "Not set up",
+      players,
+      playersPhone: players,
+      progress: "Not started",
+      progressPhone: "Not set up",
+      pct: 0,
+      scorers: "—",
+      cta: { label: "Set up", href: sportHref },
+      phoneHref: sportHref,
+    });
+    attention.push({
+      kind: "setUp",
+      sport: sp,
+      href: sportHref,
+      title: `${SPORT_NAME[sp]} isn't set up yet`,
+      titlePhone: `${SPORT_NAME[sp]} isn't set up`,
+      detail: `${players} registered`,
+    });
+  }
+  // Set-up cards in the games' order, like the rows below them.
+  const cards = attention.filter((a) => a.kind === "setUp");
+  cards.sort((a, b) => ORDER.indexOf(a.sport) - ORDER.indexOf(b.sport));
+  let c = 0;
+  for (let i = 0; i < attention.length; i++) {
+    if (attention[i]!.kind === "setUp") attention[i] = cards[c++]!;
+  }
+  const stable = new Map(rows.map((r, i) => [r.id, i]));
+  rows.sort(
+    (a, b) =>
+      ORDER.indexOf(a.sport) - ORDER.indexOf(b.sport) || stable.get(a.id)! - stable.get(b.id)!,
+  );
+
+  return { rows, attention, add };
 }
 
 const matchSelect = {

@@ -245,6 +245,7 @@ async function main() {
       name: "TH Office Games · Dec 2026",
       startsOn: dateOnly(-1),
       endsOn: dateOnly(17),
+      sports: ["TABLE_TENNIS", "CARROM", "FOOSBALL", "PICKLEBALL"],
     },
   });
   await db.registrationImport.createMany({

@@ -134,3 +134,11 @@ export function planImport(csv: string, allowedDomain: string): ImportPlan {
     cricketOwners: people.filter((p) => p.cricketOwner).length,
   };
 }
+
+/** A sport's form events, singles first: CARROM → CARROM_SINGLES, CARROM_DOUBLES. */
+export const sportEvents = (sport: string): EventKey[] =>
+  EVENT_KEYS.filter((k) => EVENT_GAMES[k].sport === sport);
+
+/** The form event for a game. */
+export const eventOf = (sport: string, entryType: string): EventKey | undefined =>
+  EVENT_KEYS.find((k) => EVENT_GAMES[k].sport === sport && EVENT_GAMES[k].entryType === entryType);

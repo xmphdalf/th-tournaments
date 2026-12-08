@@ -13,8 +13,7 @@ const ATTENTION: Record<Attention["kind"], { box: string; dot: string; action: s
 
 function attentionHref(a: Attention): string {
   if (a.kind === "noShow") return `/admin/matches/${a.matchId}/no-show`;
-  if (a.kind === "noScorer" || a.kind === "unplaced") return a.href;
-  return `/admin/games/${a.gameId}/setup`;
+  return a.href;
 }
 
 function AttentionCard({ item }: { item: Attention }) {
@@ -143,7 +142,7 @@ export async function TournamentOverview({
 }: {
   tournament: { id: string; name: string; startsOn: Date; endsOn: Date };
 }) {
-  const { rows, attention } = await tournamentOverview(tournament.id);
+  const { rows, attention, add } = await tournamentOverview(tournament.id);
   const status = STATUS_CHIP[tournamentStatus(tournament)];
   const after = formatDateRange(tournament.endsOn, tournament.endsOn).split(" – ")[0];
   const editHref = `/admin/tournaments/${tournament.id}/edit`;
@@ -231,6 +230,20 @@ export async function TournamentOverview({
         </h2>
         <GamesTable rows={rows} />
         <GameCards rows={rows} />
+        {add.length > 0 && (
+          <div className="flex flex-wrap gap-x-5 md:mt-2">
+            {add.map((a) => (
+              <Link
+                key={a.href}
+                href={a.href}
+                className="inline-flex h-11 items-center text-sm font-semibold no-underline"
+              >
+                <span aria-hidden="true">+&nbsp;</span>
+                {a.label}
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
     </main>
   );

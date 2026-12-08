@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
 import { DatePicker } from "@/components/ui/date-picker";
-import { gameName } from "@/lib/games";
+import { gameName, PLAYABLE_SPORTS, SPORT_NAME, type PlayableSport } from "@/lib/games";
 import { previewRegistrations, type ImportPreview } from "@/lib/import-actions";
 import { EVENT_GAMES } from "@/lib/import/plan";
 import type { EventKey, Issue } from "@/lib/import/registrations";
@@ -20,7 +20,9 @@ export type TournamentFormValues = {
   /** YYYY-MM-DD */
   startsOn: string;
   endsOn: string;
-  games: EventKey[];
+  sports: PlayableSport[];
+  /** Edit mode: sports with a game already set up, which can't be unticked, and their status. */
+  lockedSports?: Partial<Record<PlayableSport, "Running" | "Ended">>;
   /** Edit mode: set-up page per event that isn't set up yet. */
   setupIds?: Partial<Record<EventKey, string>>;
   /** Events whose game is already set up (Edit only). */
@@ -36,6 +38,13 @@ const TICKABLE: EventKey[] = [
   "FOOSBALL_SINGLES",
   "PICKLEBALL_DOUBLES",
 ];
+/** What each sport can run, shown beside it (requirements §4). */
+const KINDS: Record<PlayableSport, string> = {
+  TABLE_TENNIS: "Singles, doubles",
+  CARROM: "Singles, doubles",
+  FOOSBALL: "Singles",
+  PICKLEBALL: "Doubles",
+};
 const DOUBLES = new Set<EventKey>(["TT_DOUBLES", "CARROM_DOUBLES", "PICKLEBALL_DOUBLES"]);
 const SHORT: Partial<Record<EventKey, string>> = {
   TT_SINGLES: "TT singles",
@@ -108,7 +117,10 @@ export function TournamentForm({
   initial: TournamentFormValues;
 }) {
   const router = useRouter();
-  const [games, setGames] = useState<EventKey[]>(initial.games);
+  const [sports, setSports] = useState<PlayableSport[]>(initial.sports);
+  const locked = initial.lockedSports ?? {};
+  // The form events of the ticked sports: the import summary and issues follow them.
+  const games = TICKABLE.filter((k) => sports.some((sp) => sp === EVENT_GAMES[k].sport));
   const [startsOn, setStartsOn] = useState(initial.startsOn);
   const [endsOn, setEndsOn] = useState(initial.endsOn);
   const [file, setFile] = useState<string | null>(null);
@@ -232,29 +244,46 @@ export function TournamentForm({
       <section aria-labelledby="s2" className="flex flex-col gap-2 md:gap-3.5">
         <div className="mb-1 md:mb-0">
           <h2 id="s2" className="m-0 text-[16px] font-bold md:text-[18px]">
-            2 · Games
+            2 · Sports
           </h2>
           <p className="mt-1.5 mb-0 hidden text-[14px] text-muted md:block">
-            Tick the games on your form. You set up each one&apos;s format later.
+            Tick the sports on your form. You pick singles, doubles or both when you set each one up.
           </p>
         </div>
         <div className="grid gap-2 md:grid-cols-2">
-          {TICKABLE.map((k) => {
-            const on = games.includes(k);
+          {PLAYABLE_SPORTS.map((sp) => {
+            const on = sports.includes(sp);
+            const fixed = locked[sp];
             return (
               <label
-                key={k}
-                className="flex h-12 items-center gap-3 rounded-xl border border-select-border bg-select-bg px-3.5 text-[15px] font-semibold text-ink md:h-[52px] md:px-4"
+                key={sp}
+                className={cn(
+                  "flex h-12 items-center gap-3 rounded-xl border px-3.5 text-[15px] font-semibold md:h-[52px] md:px-4",
+                  fixed
+                    ? "border-border bg-surface text-muted"
+                    : on
+                      ? "border-select-border bg-select-bg text-ink"
+                      : "border-border text-ink",
+                )}
               >
                 <input
                   type="checkbox"
-                  name="games"
-                  value={k}
+                  name="sports"
+                  value={sp}
                   checked={on}
-                  onChange={() => setGames((g) => (on ? g.filter((x) => x !== k) : [...g, k]))}
+                  disabled={!!fixed}
+                  aria-describedby={fixed ? `kind-${sp}` : undefined}
+                  onChange={() => setSports((g) => (on ? g.filter((x) => x !== sp) : [...g, sp]))}
                   className="size-5 accent-brand"
                 />
-                {eventName(k)}
+                {fixed && <input type="hidden" name="sports" value={sp} />}
+                {SPORT_NAME[sp]}
+                <span
+                  id={`kind-${sp}`}
+                  className="ml-auto text-[12.5px] font-medium text-muted md:text-[13px]"
+                >
+                  {fixed ?? KINDS[sp]}
+                </span>
               </label>
             );
           })}

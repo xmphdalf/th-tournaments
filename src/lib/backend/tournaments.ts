@@ -38,6 +38,7 @@ export async function createTournament(input: unknown) {
         name: data.name,
         startsOn: new Date(data.startsOn),
         endsOn: new Date(data.endsOn),
+        sports: [...new Set(data.events.map((key) => events[key][0]))],
         games: {
           create: [...new Set<EventKey>([...data.events, "CRICKET"])].map((key) => ({
             sport: events[key][0],

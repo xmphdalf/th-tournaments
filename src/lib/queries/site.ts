@@ -94,6 +94,8 @@ export type TournamentSummary = {
   startsOn: Date;
   endsOn: Date;
   status: "UPCOMING" | "RUNNING" | "ENDED";
+  /** Sports ticked on the tournament, games chosen or not (#53). */
+  sports: Sport[];
 };
 
 async function tournaments(now: Date): Promise<TournamentSummary[]> {
@@ -105,6 +107,7 @@ async function tournaments(now: Date): Promise<TournamentSummary[]> {
     startsOn: t.startsOn,
     endsOn: t.endsOn,
     status: tournamentStatus(t, now),
+    sports: t.sports,
   }));
 }
 
@@ -258,7 +261,8 @@ export type SportCard = {
   name: string;
   status: string;
   live: boolean;
-  href: string;
+  /** Null while the sport's games aren't chosen yet: there's no game page to open. */
+  href: string | null;
 };
 
 export type LiveRow = {
@@ -364,7 +368,13 @@ export async function getHome(
   const sports: SportCard[] = [];
   for (const sport of SPORT_ORDER) {
     const gs = games.filter((g) => g.sport === sport);
-    if (!gs.length) continue;
+    if (!gs.length) {
+      // Ticked, but singles or doubles isn't picked yet (#53).
+      if (tournament.sports.includes(sport)) {
+        sports.push({ sport, name: SPORT_NAME[sport], status: "Not set up", live: false, href: null });
+      }
+      continue;
+    }
     const soon = gs.every((g) => g.status === "COMING_SOON");
     const status = soon
       ? "Coming soon"

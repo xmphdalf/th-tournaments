@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
+import { PLAYABLE_SPORTS } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
 import { EVENT_GAMES, EVENT_KEYS } from "@/lib/import/plan";
 import { TournamentPageShell } from "../../page-shell";
@@ -22,6 +23,7 @@ export default async function AdminTournamentEditPage({
       name: true,
       startsOn: true,
       endsOn: true,
+      sports: true,
       games: { select: { id: true, sport: true, entryType: true, status: true } },
       imports: {
         orderBy: { createdAt: "desc" },
@@ -31,11 +33,18 @@ export default async function AdminTournamentEditPage({
     },
   });
   if (!t) notFound();
-  const games = EVENT_KEYS.filter((k) =>
-    t.games.some(
-      (g) => g.sport === EVENT_GAMES[k].sport && g.entryType === EVENT_GAMES[k].entryType,
-    ),
-  ).filter((k) => k !== "CRICKET");
+  // Ticked sports, and any sport that has games from before sports were saved.
+  const sports = PLAYABLE_SPORTS.filter(
+    (sp) => t.sports.includes(sp) || t.games.some((g) => g.sport === sp),
+  );
+  // A sport with a game set up can't be unticked; the note shows its status (§11).
+  const lockedSports = Object.fromEntries(
+    sports.flatMap((sp) => {
+      const set = t.games.filter((g) => g.sport === sp && g.status !== "NOT_SET_UP");
+      if (!set.length) return [];
+      return [[sp, set.every((g) => g.status === "ENDED") ? "Ended" : "Running"] as const];
+    }),
+  );
   const last = t.imports[0];
   // "Choose pair" / "Pick partner" open the game's set-up while it isn't set up yet.
   const setupIds = Object.fromEntries(
@@ -61,7 +70,7 @@ export default async function AdminTournamentEditPage({
   return (
     <TournamentPageShell
       title={`Edit ${t.name}`}
-      intro="Change dates or games, or upload a newer CSV of the registrations."
+      intro="Change dates or sports, or upload a newer CSV of the registrations."
     >
       <TournamentForm
         mode="edit"
@@ -70,7 +79,8 @@ export default async function AdminTournamentEditPage({
           name: t.name,
           startsOn: day(t.startsOn),
           endsOn: day(t.endsOn),
-          games,
+          sports,
+          lockedSports,
           setupIds,
           setUpEvents,
           lastImport: last

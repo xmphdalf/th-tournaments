@@ -90,7 +90,7 @@ export default async function HomePage({
             {/* Desktop: cards */}
             <div className="hidden gap-3 md:grid md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
               {home.sports.map((s) => (
-                <Link
+                <MaybeLink
                   key={s.sport}
                   href={s.href}
                   className="flex flex-col gap-[22px] rounded-[18px] border border-border p-5 text-ink no-underline hover:text-ink"
@@ -105,14 +105,14 @@ export default async function HomePage({
                     <span className="block text-[16px] font-bold">{s.name}</span>
                     <span className="mt-1 block text-[14px] text-muted">{s.status}</span>
                   </span>
-                </Link>
+                </MaybeLink>
               ))}
             </div>
 
             {/* Phone: list */}
             <div className="overflow-hidden rounded-[18px] border border-border md:hidden">
               {home.sports.map((s, i) => (
-                <Link
+                <MaybeLink
                   key={s.sport}
                   href={s.href}
                   className={cn(
@@ -143,11 +143,11 @@ export default async function HomePage({
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     aria-hidden="true"
-                    className="text-placeholder"
+                    className={cn("text-placeholder", !s.href && "invisible")}
                   >
                     <path d="M9 5l7 7-7 7" />
                   </svg>
-                </Link>
+                </MaybeLink>
               ))}
             </div>
           </section>
@@ -259,4 +259,24 @@ function MyMatchCard({ match, next }: { match: MyMatch; next: boolean }) {
       </span>
     </Link>
   );
+}
+
+/** A sport tile opens its game; a sport whose games aren't chosen yet has nothing to open. */
+function MaybeLink({
+  href,
+  className,
+  children,
+}: {
+  href: string | null;
+  className: string;
+  children: React.ReactNode;
+}) {
+  if (href) {
+    return (
+      <Link href={href} className={className}>
+        {children}
+      </Link>
+    );
+  }
+  return <div className={className}>{children}</div>;
 }
