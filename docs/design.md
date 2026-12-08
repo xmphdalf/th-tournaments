@@ -110,7 +110,8 @@ Routes are suggestions and match the folders in `src/app/`. "Tweaks" are mock pr
 | `/admin/tournaments/[id]/edit` | Edit tournament and re-upload CSV | `Admin-EditTournament` (mode=edit) | `M-Admin-EditTournament` | "3 new people since last time" |
 | `/admin/tournaments/[id]/sports/[sport]` | Set up a sport: Singles, Doubles or both (no mock; Admin-NewGame's header, the New tournament tick list) | — | — | First time; "Add [Sport]" with one kind already added |
 | `/admin/games/[gameId]/setup` | Set up a game | `Admin-NewGame` | `M-Admin-NewGame` | Pairs, unpaired person, format, venues, default scoring mode |
-| `/admin/games/[gameId]` | Manage a game: matches and scorers | `Admin-Game` | `M-Admin-Game` | Filter tabs, "Assign scorer", group stage hidden |
+| `/admin/games/[gameId]/rules` | A game's rules after fixtures (no mock; Admin-NewGame's header and its Rules & scoring editor) | — | — | Not started count on Save; started matches keep their rules |
+| `/admin/games/[gameId]` | Manage a game: matches and scorers | `Admin-Game` | `M-Admin-Game` | Filter tabs, "Assign scorer", group stage hidden. Phone adds Players and Rules links at the bottom (desktop has them as header buttons) |
 | `/admin/matches/[matchId]` | Edit match (sheet over the game) | `Admin-EditMatch` | `M-Admin-EditMatch` | Players greyed as scorer, result change with reset list, walkover |
 | `/admin/matches/[matchId]/no-show` | No-show decision (sheet) | `Admin-NoShow` | `M-Admin-NoShow` | Reschedule / Walkover / Replace (lucky loser suggested, scorer excluded), What changes |
 | `/admin/people` | People | `Admin-People` | `M-Admin-People` | 41 people, work email, phone (admin only), events, "Add a scorer" |

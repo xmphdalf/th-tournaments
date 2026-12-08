@@ -5,6 +5,9 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import type { PadEvent } from "@/lib/queries/scorer";
 import type { MatchInfo, Score } from "@/lib/scoring/reduce";
+import { isDeciderTight } from "@/lib/scoring/foosball";
+import { matchRulesOf } from "@/lib/scoring/rules";
+import { isDeuce } from "@/lib/scoring/table-tennis";
 import type { Side } from "@/lib/scoring/types";
 import {
   CantContinueButton,
@@ -52,6 +55,9 @@ export function RallyPad({
   const pb = sport === "PICKLEBALL";
   const score = projection.score as Score;
   const view = padView(projection, info.bestOf);
+  // This match's own rules (requirements §7: editable per game).
+  const rules = info.rules ?? matchRulesOf(info.sport, null);
+  const target = rules.target;
   const { gameNo, gA, gB, before } = headerGames(score, view);
   const detailed = !fb && score.mode === "DETAILED";
   const playing = view.kind === "playing" && !asking;
@@ -59,18 +65,18 @@ export function RallyPad({
   const prevLine = before.length
     ? before.map((g, i) => `G${i + 1} ${g.a}–${g.b}`).join(" · ")
     : fb
-      ? "first to 5"
+      ? `first to ${target}`
       : "first game";
-  const info1 = pb ? `Game ${gameNo} · to 11, win by 2` : null;
+  const info1 = pb ? `Game ${gameNo} · to ${target}, win by 2` : null;
 
   // Who serves, and the hint lines on the cards.
   const server = view.kind === "playing" ? score.serving : null;
   const cur = view.kind === "playing" ? view.current : { a: 0, b: 0 };
   let deuce = "";
   if (view.kind === "playing" && !pb) {
-    if (detailed && cur.a >= 10 && cur.b >= 10) deuce = "Deuce · win by 2";
-    if (fb && before.length === info.bestOf - 1 && cur.a >= 4 && cur.b >= 4)
-      deuce = "Decider · win by 2, max 8";
+    if (detailed && !fb && isDeuce(cur, target)) deuce = "Deuce · win by 2";
+    if (fb && before.length === info.bestOf - 1 && isDeciderTight(cur, target))
+      deuce = `Decider · win by 2, max ${rules.deciderCap}`;
   }
   const members = (s: Side) => (s === "A" ? membersA : membersB);
   const n = score.serverNumber ?? 1;
@@ -219,7 +225,8 @@ export function RallyPad({
           <MyMatchesLink />
           <span className="flex-1" />
           <span className="text-[14px] tabular-nums text-muted">
-            {title} · Game {gameNo} · {pb ? "to 11, win by 2" : `games ${gA}–${gB} · ${prevLine}`}
+            {title} · Game {gameNo} ·{" "}
+            {pb ? `to ${target}, win by 2` : `games ${gA}–${gB} · ${prevLine}`}
           </span>
           {modeSwitch(true)}
           {view.kind !== "published" && <CantContinueButton web onClick={cantContinue} />}

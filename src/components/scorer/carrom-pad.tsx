@@ -4,7 +4,8 @@ import { agree } from "@/lib/format";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import type { PadEvent } from "@/lib/queries/scorer";
-import { QUEEN_LIMIT, roundPoints } from "@/lib/scoring/carrom";
+import { queenCounts as queenScores, roundPoints } from "@/lib/scoring/carrom";
+import { matchRulesOf } from "@/lib/scoring/rules";
 import type { CarromRound, MatchInfo, Score } from "@/lib/scoring/reduce";
 import type { Side } from "@/lib/scoring/types";
 import {
@@ -71,6 +72,10 @@ export function CarromPad({
   const guard = useTapGuard();
   const score = projection.score as Score;
   const view = padView(projection, info.bestOf);
+  // This match's own rules (requirements §7: editable per game).
+  const rules = info.rules ?? matchRulesOf("CARROM", null);
+  const queenLimit = rules.queenLimit!;
+  const target = rules.target;
   const { gameNo, gA, gB } = headerGames(score, view);
   const detailed = score.mode === "DETAILED";
   const rounds = view.kind === "playing" ? (score.rounds ?? []) : [];
@@ -102,6 +107,7 @@ export function CarromPad({
         foulsB: form.foulsB,
       },
       shown ?? { a: 0, b: 0 },
+      queenLimit,
     );
     const gain = w === "A" ? delta.a + form.foulsA : delta.b + form.foulsB;
     save = `Save · ${roundLine({ winner: w, points: gain, queen: form.queen, foulsA: form.foulsA, foulsB: form.foulsB }, nameA, nameB)}`;
@@ -128,7 +134,7 @@ export function CarromPad({
       if (ok) setForm(EMPTY);
     });
   const undo = () => canUndo && guard("undo", () => send({ type: "UNDO" }));
-  const queenCounts = w ? (w === "A" ? sa : sb) < QUEEN_LIMIT : true;
+  const queenCounts = w ? queenScores(w === "A" ? sa : sb, queenLimit) : true;
 
   const step = (
     label: string,
@@ -249,7 +255,7 @@ export function CarromPad({
               <span className="block text-[12.5px] text-muted md:text-[13px]">
                 {queenCounts
                   ? `+3 for ${w ? name(w) : "the winner"}`
-                  : `No queen points at ${QUEEN_LIMIT} or more`}
+                  : `No queen points at ${queenLimit} or more`}
               </span>
             </span>
             <span
@@ -418,7 +424,7 @@ export function CarromPad({
           <MyMatchesLink />
           <span className="flex-1" />
           <span className="text-[14px] text-muted">
-            {title} · Game {gameNo} to 25
+            {title} · Game {gameNo} to {target}
           </span>
           {/* The scorer can switch at any time (requirements §8), on the web too. */}
           {modeSwitch(true)}
@@ -448,7 +454,7 @@ export function CarromPad({
           <div className="order-2 text-[12.5px] leading-normal text-muted">
             Game {gameNo}
             <br />
-            to 25
+            to {target}
           </div>
         </section>
         <div

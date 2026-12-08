@@ -10,8 +10,8 @@ export function isGameWon(score: GameScore, target = TT_TARGET): Side | null {
   return null;
 }
 
-export function isDeuce(score: GameScore): boolean {
-  return score.a >= TT_TARGET - 1 && score.b >= TT_TARGET - 1 && isGameWon(score) === null;
+export function isDeuce(score: GameScore, target = TT_TARGET): boolean {
+  return score.a >= target - 1 && score.b >= target - 1 && isGameWon(score, target) === null;
 }
 
 /**

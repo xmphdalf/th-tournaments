@@ -116,7 +116,7 @@ For a sport with two kinds (Table Tennis, Carrom), **Set up** first asks which g
 
    Show the consequence, e.g. "5 pairs · 10 league matches + 1 final · each pair plays 4 · about 4½ hours of board time".
 3. **When and where.** Set start and end dates and the number of tables or boards (venues).
-4. **Rules.** Use the sport defaults from §7 (editable). Also set the **default scoring mode**, Simple or Detailed; scorers can switch.
+4. **Rules.** Use the sport defaults from §7. "Edit" opens the rules editor: points (goals) to win a game, best of for group, knockout and final matches, the foosball decider cap and the carrom queen limit. Also set the **default scoring mode**, Simple or Detailed; scorers can switch.
 5. **Generate N fixtures.** This creates the matches:
    - Later knockout rounds start as **Waiting**, with sources like "Winner of QF 2".
    - Times and venues are spread across the date range so that nobody plays two matches at once.
@@ -133,7 +133,7 @@ For a sport with two kinds (Table Tennis, Carrom), **Set up** first asks which g
 
 ## 7. Scoring rules (per sport)
 
-These are pure functions in `src/lib/scoring/`, with tests. The defaults are below; admins can edit them per event.
+These are pure functions in `src/lib/scoring/`, with tests. The defaults are below; admins can edit them per event, in set-up or later from the game's Rules page. Each match keeps its own copy of the rules: an edit reaches only matches not started, and live or finished matches keep the rules they were played under. "Win by 2" (TT, pickleball) and the carrom foul are fixed.
 
 **Table tennis**
 - Games go to 11 and must be won by 2.
@@ -286,11 +286,11 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - After a tournament ends, it is read-only on the site, but admins can still fix results.
   - The registrations CSV is optional when creating a tournament; it can be uploaded later on Edit.
   - **Add to calendar (8 Dec):** an upcoming match with a time and both sides known has an "Add to calendar" button on its match page and on the "Your matches" next-match card. On iPhone it opens the .ics file in iOS's own Add to Calendar sheet; on Android it opens Google Calendar filled in; on a laptop it offers Google Calendar or Apple/Outlook (.ics). The entry links to the match page, since a time can still move. A self-updating subscription link is a possible later step.
-  - **Rules editor and hand edits (8 Dec, planned):** admins can edit a game's rules in set-up and after fixtures (only matches not started take the new rules); after fixtures they can change who plays in a match not started, add or delete a match, and redo the draw while nothing has been played.
+  - **Rules editor (8 Dec, built):** set-up's "Edit" on Rules & scoring, and a Rules page per game after fixtures (`/admin/games/[id]/rules`). Saving names how many matches it changes ("Save · 9 matches not started").
+  - **Hand edits (8 Dec, planned):** admins can edit a game's rules in set-up and after fixtures (only matches not started take the new rules); after fixtures they can change who plays in a match not started, add or delete a match, and redo the draw while nothing has been played.
   - **Sports first (#53):** the New/Edit tournament page ticks sports, not games. Singles, doubles or both is picked in each sport's set-up (`/admin/tournaments/[id]/sports/[sport]`), and the other kind can be added later. A sport with a game already set up can't be unticked. Until a sport's games are picked, the admin page shows "[Sport] isn't set up yet" and Home shows the sport as "Not set up".
 
 **Open (ask before building)**
-- Rules editor (§6.4, §7 "editable"): there is no mock, and live scoring uses the sport defaults. v0.1 hides the set-up "Edit" link; build it once a mock and the per-event rules are agreed.
 - Both players missing: confirm the double-walkover rule (§9) and how the admin screen shows it. The current mock covers only one missing player.
 - Withdrawing from a whole event (§9.4) works in the API only. Where should the admin screen for it go (suggested: the game's Players list)?
 - Scheduling: fixtures spread evenly over every day of the range, weekends included, at 11:00 am onwards. Keep, or schedule weekdays only?

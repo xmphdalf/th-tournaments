@@ -25,7 +25,17 @@ export function PadHeader({
         aria-label={backLabel}
         className="flex size-11 shrink-0 items-center justify-center text-ink"
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
           <path d="M15 5l-7 7 7 7" />
         </svg>
       </Link>
@@ -36,9 +46,18 @@ export function PadHeader({
 }
 
 /** "← My matches" on the web screens. */
-export function MyMatchesLink({ href = "/scorer", label = "← My matches" }: { href?: string; label?: string }) {
+export function MyMatchesLink({
+  href = "/scorer",
+  label = "← My matches",
+}: {
+  href?: string;
+  label?: string;
+}) {
   return (
-    <Link href={href} className="inline-flex h-11 shrink-0 items-center text-[14px] font-medium text-muted">
+    <Link
+      href={href}
+      className="inline-flex h-11 shrink-0 items-center text-[14px] font-medium text-muted"
+    >
       {label}
     </Link>
   );
@@ -73,7 +92,11 @@ export function ModeSwitch({
   web?: boolean;
 }) {
   return (
-    <div className="flex shrink-0 gap-0.5 rounded-[10px] bg-chip p-[3px]" role="radiogroup" aria-label="Scoring mode">
+    <div
+      className="flex shrink-0 gap-0.5 rounded-[10px] bg-chip p-[3px]"
+      role="radiogroup"
+      aria-label="Scoring mode"
+    >
       {(["SIMPLE", "DETAILED"] as const).map((m) => (
         <button
           key={m}
@@ -126,11 +149,14 @@ export function RetirePanel({
   onCancel: () => void;
   className?: string;
 }) {
-  const pick = "h-[52px] touch-manipulation rounded-[14px] border border-border-strong bg-white text-[16px] font-semibold text-ink md:min-w-40";
+  const pick =
+    "h-[52px] touch-manipulation rounded-[14px] border border-border-strong bg-white text-[16px] font-semibold text-ink md:min-w-40";
   return (
     <div className={cn(panel, "gap-3 bg-surface md:gap-3.5", className)}>
       <span className="text-[20px] font-bold md:text-[26px]">Who can&apos;t continue?</span>
-      <span className="mb-2 text-[14px] text-muted md:mb-0 md:text-[15px]">The other player wins the match.</span>
+      <span className="mb-2 text-[14px] text-muted md:mb-0 md:text-[15px]">
+        The other player wins the match.
+      </span>
       <div className="contents md:mt-2 md:flex md:gap-2.5">
         <button type="button" onClick={() => onPick("A")} className={pick}>
           {nameA}
@@ -190,11 +216,19 @@ export function OverPanel({
 }
 
 /** "Result published" after Finish & publish. */
-export function PublishedPanel({ headline, className = PANEL_EDGE }: { headline: string; className?: string }) {
+export function PublishedPanel({
+  headline,
+  className = PANEL_EDGE,
+}: {
+  headline: string;
+  className?: string;
+}) {
   return (
     <div className={cn(panel, "items-center gap-3 bg-done-bg", className)}>
       <span className="text-[26px] font-bold text-done md:text-[32px]">Result published</span>
-      <span className="text-[15px] text-ink md:text-[16px]">{headline} · it&apos;s live on the site now.</span>
+      <span className="text-[15px] text-ink md:text-[16px]">
+        {headline} · it&apos;s live on the site now.
+      </span>
       <Link
         href="/scorer"
         className="mt-2.5 inline-flex h-[52px] items-center rounded-[14px] bg-white px-6 text-[15px] font-bold text-ink"
@@ -227,7 +261,17 @@ export function UndoButton({
       )}
     >
       {icon && (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
           <path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
         </svg>
       )}

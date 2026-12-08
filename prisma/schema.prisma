@@ -291,6 +291,7 @@ model Match {
   slot   Int // position within the round
   label  String? // "QF 2", "Final", "Group A"
   bestOf Int // set from Game.rules at generation; the final can be 5
+  rules  Json? // this match's copy of its game's rules (src/lib/scoring/rules.ts); null = sport defaults
 
   entryAId String?
   entryA   Entry?  @relation("EntryA", fields: [entryAId], references: [id])

@@ -22,14 +22,24 @@ export interface DetailedRound {
   foulsB: number;
 }
 
-export function roundPoints(round: DetailedRound, before: GameScore): GameScore {
+export function roundPoints(
+  round: DetailedRound,
+  before: GameScore,
+  queenLimit = QUEEN_LIMIT,
+): GameScore {
   const winnerBefore = round.winner === "A" ? before.a : before.b;
-  const queen = round.queenCoveredByWinner && winnerBefore < QUEEN_LIMIT ? QUEEN_POINTS : 0;
+  const queen =
+    round.queenCoveredByWinner && queenCounts(winnerBefore, queenLimit) ? QUEEN_POINTS : 0;
   const gain = round.coinsLeft + queen;
   return {
     a: (round.winner === "A" ? gain : 0) - round.foulsA,
     b: (round.winner === "B" ? gain : 0) - round.foulsB,
   };
+}
+
+/** Whether the queen still scores for a round winner on this many points. */
+export function queenCounts(winnerScore: number, queenLimit = QUEEN_LIMIT): boolean {
+  return winnerScore < queenLimit;
 }
 
 export function applyRound(before: GameScore, delta: GameScore): GameScore {

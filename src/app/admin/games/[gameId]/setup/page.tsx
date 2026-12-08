@@ -3,10 +3,11 @@ import { notFound, redirect } from "next/navigation";
 import { pairUp, registrationsFor } from "@/components/admin/data";
 import { tournamentShort } from "@/components/admin/names";
 import { SetupForm } from "@/components/admin/setup-form";
-import { RULES_TEXT, suggestFormat, venueLabel } from "@/components/admin/setup-rules";
+import { suggestFormat, venueLabel } from "@/components/admin/setup-rules";
 import { AppHeader } from "@/components/shell/app-header";
 import { db } from "@/lib/db";
 import { gameName } from "@/lib/games";
+import { rulesOf, rulesText } from "@/lib/scoring/rules";
 
 // Mock: design/mock/Admin-NewGame.dc.html and M-Admin-NewGame.dc.html.
 export default async function GameSetupPage({ params }: { params: Promise<{ gameId: string }> }) {
@@ -26,6 +27,7 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
       };
   const back = tournamentShort(game.tournament.name);
   const name = gameName(game.sport, game.entryType);
+  const rules = rulesOf(game.sport, game.rules);
 
   return (
     <>
@@ -61,7 +63,8 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
           ends={(game.endsOn ?? game.tournament.endsOn).toISOString().slice(0, 10)}
           venueCount={game.venueCount}
           venueLabel={venueLabel(game.sport)}
-          rules={RULES_TEXT[game.sport]}
+          rules={rulesText(game.sport, rules)}
+          gameRules={rules}
           mode={game.defaultScoringMode}
         />
       </main>

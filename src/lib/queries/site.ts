@@ -14,7 +14,7 @@ import {
   tournamentStatus,
 } from "@/lib/format";
 import { SPORT_NAME, SPORT_ORDER, gameName } from "@/lib/games";
-import { CARROM_TARGET } from "@/lib/scoring/carrom";
+import { matchRulesOf, rulesOf, rulesText } from "@/lib/scoring/rules";
 import type { CarromRound, Score } from "@/lib/scoring/reduce";
 import { computeStandings, type StandingsRow } from "@/lib/standings";
 
@@ -505,6 +505,8 @@ export type TableRow = StandingsRow & { name: string };
 export type GamePage = {
   id: string;
   sport: Sport;
+  /** The game's rules line (requirements §7), from its own rules. */
+  rulesLine: string;
   entryType: EntryType;
   name: string;
   backLabel: string;
@@ -575,6 +577,7 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
       status: true,
       format: true,
       startsOn: true,
+      rules: true,
       tournament: { select: { id: true, name: true, startsOn: true, endsOn: true } },
       entries: {
         select: { group: true, withdrawnAt: true, replacesId: true, ...entrySelect.select },
@@ -665,6 +668,7 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
   return {
     id: g.id,
     sport: g.sport,
+    rulesLine: rulesText(g.sport, rulesOf(g.sport, g.rules)).long,
     entryType: g.entryType,
     name: SPORT_NAME[g.sport],
     backLabel: shortName(g.tournament.name),
@@ -772,6 +776,7 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     where: { id: matchId },
     select: {
       ...matchSelect,
+      rules: true,
       game: { select: { id: true, sport: true, entryType: true } },
       scorer: { select: { name: true } },
       nextMatch: {
@@ -809,10 +814,11 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     m.venue,
     m.bestOf === 1 ? "1 game" : `Best of ${m.bestOf}`,
   ];
-  const info = [...infoParts, carrom ? `games to ${CARROM_TARGET}` : null]
+  const target = matchRulesOf(sport, m.rules).target;
+  const info = [...infoParts, carrom ? `games to ${target}` : null]
     .filter(Boolean)
     .join(" · ");
-  const infoShort = [...infoParts, carrom ? `to ${CARROM_TARGET}` : null]
+  const infoShort = [...infoParts, carrom ? `to ${target}` : null]
     .filter(Boolean)
     .join(" · ");
 

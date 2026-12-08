@@ -19,6 +19,7 @@ import {
 import { db } from "@/lib/db";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
 import { ScoringError } from "@/lib/scoring/reduce";
+import { rulesSchema } from "@/lib/scoring/rules";
 
 export type ActionResult = { error: string } | undefined;
 
@@ -241,4 +242,62 @@ export async function decideNoShow(body: z.input<typeof NoShowBody>): Promise<Ac
   if (result) return result;
   revalidatePath("/admin", "layout");
   redirect("/admin");
+}
+
+// ───────────────────────── Rules (requirements §7, decided 8 Dec) ─────────────────────────
+
+/** Matches that take new rules: not started yet (live and done ones keep theirs). */
+const NOT_STARTED = ["UPCOMING", "WAITING"] as const;
+
+/**
+ * Saves a game's rules. Matches not started take them (their own copy and their best-of);
+ * live and finished matches keep the rules they were played under, so no score changes.
+ */
+export async function saveGameRules(gameId: string, body: unknown): Promise<ActionResult> {
+  const result = await attempt(async () => {
+    await admin();
+    const game = await db.game.findUnique({
+      where: { id: gameId },
+      select: { id: true, sport: true, rules: true },
+    });
+    if (!game || game.sport === "CRICKET") throw new AdminError("This game doesn't exist.");
+    const parsed = rulesSchema(game.sport).safeParse(body);
+    if (!parsed.success) {
+      throw new AdminError(parsed.error.issues[0]?.message ?? "Those rules don't add up.");
+    }
+    const rules = parsed.data;
+    const { bestOf, ...perMatch } = rules;
+    await db.$transaction(async (tx) => {
+      // Keep anything else stored with the rules (the API keeps slot length here).
+      const kept =
+        game.rules && typeof game.rules === "object" && !Array.isArray(game.rules)
+          ? (game.rules as Record<string, unknown>)
+          : {};
+      const { groupBestOf: _g, knockoutBestOf: _k, finalBestOf: _f, ...other } = kept;
+      void _g;
+      void _k;
+      void _f;
+      await tx.game.update({ where: { id: game.id }, data: { rules: { ...other, ...rules } } });
+      const open = await tx.match.findMany({
+        where: { gameId: game.id, status: { in: [...NOT_STARTED] } },
+        select: { id: true, stage: true, nextMatchId: true },
+      });
+      for (const m of open) {
+        const n =
+          m.stage === "GROUP"
+            ? bestOf.group
+            : m.nextMatchId === null
+              ? bestOf.final
+              : bestOf.knockout;
+        // Checked again under the row lock: a match that started meanwhile keeps its rules.
+        await tx.match.updateMany({
+          where: { id: m.id, status: { in: [...NOT_STARTED] } },
+          data: { bestOf: n, rules: perMatch },
+        });
+      }
+    });
+  });
+  if (result) return result;
+  revalidatePath(`/admin/games/${gameId}`);
+  revalidatePath(`/games/${gameId}`);
 }

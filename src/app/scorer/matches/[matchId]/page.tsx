@@ -8,13 +8,14 @@ import { formatWhen } from "@/lib/format";
 import { requireSession } from "@/lib/guards";
 import { canScoreMatch } from "@/lib/permissions";
 import { getScorerMatch } from "@/lib/queries/scorer";
+import { matchRulesOf, type MatchRules, type RuleSport } from "@/lib/scoring/rules";
 
-const RULES = {
-  TABLE_TENNIS: "games to 11, win by 2",
-  PICKLEBALL: "games to 11, win by 2",
-  FOOSBALL: "games to 5 · decider win by 2, max 8",
-  CARROM: "games to 25 · fouls cost 1 point",
-} as const;
+/** The Start screen's rules line, from this match's own rules (requirements §7). */
+function rulesLine(sport: RuleSport, r: MatchRules): string {
+  if (sport === "FOOSBALL") return `games to ${r.target} · decider win by 2, max ${r.deciderCap}`;
+  if (sport === "CARROM") return `games to ${r.target} · fouls cost 1 point`;
+  return `games to ${r.target}, win by 2`;
+}
 
 // Mocks: Scorer-Start / W-Scorer-Start before the match starts; then the sport's pad
 // (Scorer-TT, Scorer-Foosball, Scorer-Pickleball, Scorer-Carrom and their W- versions).
@@ -49,7 +50,7 @@ export default async function ScorerMatchPage({ params }: { params: Promise<{ ma
               {m.nameA} vs {m.nameB}
             </h1>
             <div className="mt-1.5 text-[14px] text-muted md:text-[15px]">
-              {m.info.bestOf === 1 ? "1 game" : `Best of ${m.info.bestOf}`} · {RULES[m.sport]}
+              {m.info.bestOf === 1 ? "1 game" : `Best of ${m.info.bestOf}`} · {rulesLine(m.sport, m.info.rules ?? matchRulesOf(m.sport, null))}
             </div>
           </div>
           <StartForm

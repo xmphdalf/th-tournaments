@@ -3,6 +3,7 @@ import * as foosball from "./foosball";
 import * as pickleball from "./pickleball";
 import * as tt from "./table-tennis";
 import { matchWinner, other, type GameScore, type Side } from "./types";
+import type { MatchRules } from "./rules";
 
 /**
  * Events → Match projection (requirements §8, §9). Pure: no DB, no React.
@@ -27,6 +28,8 @@ export type MatchStatus = "WAITING" | "UPCOMING" | "LIVE" | "DONE" | "WALKOVER";
 export interface MatchInfo {
   sport: Sport;
   bestOf: number;
+  /** What this match plays to (its own copy of the game's rules); sport defaults if absent. */
+  rules?: MatchRules;
   /** Both sides are known (entryAId and entryBId set). */
   bothSidesKnown: boolean;
 }
@@ -157,13 +160,18 @@ function firstInGame(first: Side, gameIndex: number): Side {
 function gameWon(match: MatchInfo, s: State, score: GameScore): Side | null {
   switch (match.sport) {
     case "TABLE_TENNIS":
-      return tt.isGameWon(score);
+      return tt.isGameWon(score, match.rules?.target);
     case "FOOSBALL":
-      return foosball.isGameWon(score, s.games.length === foosball.deciderIndex(match.bestOf));
+      return foosball.isGameWon(
+        score,
+        s.games.length === foosball.deciderIndex(match.bestOf),
+        match.rules?.target,
+        match.rules?.deciderCap,
+      );
     case "PICKLEBALL":
-      return s.pb ? pickleball.isGameWon(s.pb) : null;
+      return s.pb ? pickleball.isGameWon(s.pb, match.rules?.target) : null;
     case "CARROM":
-      return carrom.isGameWon(score);
+      return carrom.isGameWon(score, match.rules?.target);
   }
 }
 
@@ -252,8 +260,12 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
           foulsA: e.foulsA ?? 0,
           foulsB: e.foulsB ?? 0,
         };
-        delta = carrom.roundPoints(detailed, cur);
-        const noFouls = carrom.roundPoints({ ...detailed, foulsA: 0, foulsB: 0 }, cur);
+        delta = carrom.roundPoints(detailed, cur, match.rules?.queenLimit);
+        const noFouls = carrom.roundPoints(
+          { ...detailed, foulsA: 0, foulsB: 0 },
+          cur,
+          match.rules?.queenLimit,
+        );
         const points = e.winner === "A" ? noFouls.a : noFouls.b;
         round = {
           winner: e.winner,
@@ -381,7 +393,7 @@ function serving(match: MatchInfo, s: State): Side | null {
   const gameIndex = s.games.length;
   switch (match.sport) {
     case "TABLE_TENNIS":
-      return tt.server(s.first, gameIndex, s.current);
+      return tt.server(s.first, gameIndex, s.current, match.rules?.target);
     case "PICKLEBALL":
       return s.pb?.serving ?? null;
     case "CARROM":

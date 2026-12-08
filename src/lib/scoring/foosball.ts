@@ -20,6 +20,11 @@ export function isGameWon(
   return null;
 }
 
+/** The decider is close: both within a goal of the target, so it now needs a 2-goal lead. */
+export function isDeciderTight(score: GameScore, target = FOOSBALL_TARGET): boolean {
+  return score.a >= target - 1 && score.b >= target - 1;
+}
+
 /** 0-based game index of the deciding game for best-of-N. */
 export function deciderIndex(bestOf: number): number {
   return bestOf - 1;

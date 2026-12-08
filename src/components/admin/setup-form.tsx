@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
+import { STAGES, type GameRules } from "@/lib/scoring/rules";
+import { RulesEditor } from "./rules-editor";
 import type { EntryType, ScoringMode, Sport } from "@/generated/prisma/enums";
 import { generateGameFixtures } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
@@ -47,6 +49,8 @@ export function SetupForm(props: {
   venueCount: number;
   venueLabel: string;
   rules: { long: string; short: string };
+  /** The game's own rules, for the editor behind "Edit" (requirements §7). */
+  gameRules: GameRules;
   mode: ScoringMode;
 }) {
   const doubles = props.entryType === "DOUBLES";
@@ -63,6 +67,13 @@ export function SetupForm(props: {
   const [mode, setMode] = useState<ScoringMode>(props.mode);
   const [format, setFormat] = useState<FormatChoice>(props.format);
   const [choosing, setChoosing] = useState(false);
+  const [editingRules, setEditingRules] = useState(false);
+  const editRules = useRef<HTMLButtonElement>(null);
+  // Back to "Edit" after Cancel or Save, once it's on the page again.
+  const closeRules = () => {
+    setEditingRules(false);
+    requestAnimationFrame(() => editRules.current?.focus());
+  };
   // Doubles: who is picking a partner, and who they pick (both from the unpaired list).
   const [picking, setPicking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -358,12 +369,32 @@ export function SetupForm(props: {
         <h2 id="s5" className="m-0 text-base font-bold md:text-[17px]">
           Rules &amp; scoring
         </h2>
-        <div className="flex items-center justify-between gap-2.5 rounded-[14px] border border-border px-4 py-3.5 md:gap-3 md:px-[18px] md:py-4">
-          <span className="text-[13.5px] text-muted-2 md:text-[14.5px]">
-            <span className="md:hidden">{props.rules.short}</span>
-            <span className="hidden md:inline">{props.rules.long}</span>
-          </span>
-        </div>
+        {editingRules && props.sport !== "CRICKET" ? (
+          <RulesEditor
+            gameId={props.gameId}
+            sport={props.sport}
+            initial={props.gameRules}
+            stages={STAGES[format.format]}
+            notStarted={null}
+            onClose={closeRules}
+          />
+        ) : (
+          <div className="flex items-center justify-between gap-2.5 rounded-[14px] border border-border px-4 py-3.5 md:gap-3 md:px-[18px] md:py-4">
+            <span className="text-[13.5px] text-muted-2 md:text-[14.5px]">
+              <span className="md:hidden">{props.rules.short}</span>
+              <span className="hidden md:inline">{props.rules.long}</span>
+            </span>
+            <button
+              type="button"
+              ref={editRules}
+              onClick={() => setEditingRules(true)}
+              aria-label="Edit rules"
+              className="inline-flex h-11 min-w-11 flex-none items-center justify-center px-1 text-sm font-semibold text-brand"
+            >
+              Edit
+            </button>
+          </div>
+        )}
         {/* Foosball scores the same in both modes (requirements §8), so there's nothing to pick. */}
         {props.sport !== "FOOSBALL" && (
           <div className="flex flex-col gap-2 rounded-[14px] border border-border px-4 py-3.5 md:flex-row md:items-center md:justify-between md:gap-4 md:px-[18px] md:py-4">
@@ -419,7 +450,7 @@ export function SetupForm(props: {
         <button
           type="button"
           onClick={generate}
-          disabled={pending || "error" in summary}
+          disabled={pending || editingRules || "error" in summary}
           className="flex h-14 flex-1 items-center justify-center rounded-[14px] bg-brand text-base font-bold text-white disabled:opacity-50 md:inline-flex md:h-[52px] md:flex-none md:rounded-xl md:px-6 md:text-[15px]"
         >
           Generate {"total" in summary ? summary.total : ""} fixtures

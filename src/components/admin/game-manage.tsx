@@ -183,7 +183,7 @@ export function GameManage({
             Players
           </Link>
           <Link
-            href={`/games/${game.id}?view=rules`}
+            href={`/admin/games/${game.id}/rules`}
             className={cn(quiet, "hidden md:inline-flex")}
           >
             Rules
@@ -360,6 +360,22 @@ export function GameManage({
           someone doesn&apos;t turn up).
         </p>
       )}
+
+      {/* Phone: Players and Rules, which desktop has as header buttons (not in M-Admin-Game). */}
+      <div className="flex gap-6 md:hidden">
+        <Link
+          href={`/admin/people?game=${game.id}`}
+          className="inline-flex h-11 items-center text-sm font-semibold no-underline"
+        >
+          Players
+        </Link>
+        <Link
+          href={`/admin/games/${game.id}/rules`}
+          className="inline-flex h-11 min-w-11 items-center text-sm font-semibold no-underline"
+        >
+          Rules
+        </Link>
+      </div>
 
       <p className="m-0 hidden text-[13px] text-muted md:block">
         Edit changes the time, table, scorer or result, or records a walkover. If a new result

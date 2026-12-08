@@ -1,3 +1,4 @@
+import { matchRulesOf } from "@/lib/scoring/rules";
 import { db } from "@/lib/db";
 import { gameName } from "@/lib/games";
 import { istDayKey } from "@/lib/format";
@@ -34,6 +35,7 @@ const matchSelect = {
   label: true,
   stage: true,
   bestOf: true,
+  rules: true,
   venue: true,
   scheduledAt: true,
   status: true,
@@ -206,6 +208,7 @@ export async function getScorerMatch(matchId: string): Promise<ScorerMatch | nul
   const info: MatchInfo = {
     sport: m.game.sport as Sport,
     bestOf: m.bestOf,
+    rules: matchRulesOf(m.game.sport as Sport, m.rules),
     bothSidesKnown: !!m.entryAId && !!m.entryBId,
   };
   const events = m.events.map(toReducerEvent);

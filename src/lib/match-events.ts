@@ -1,3 +1,4 @@
+import { matchRulesOf } from "@/lib/scoring/rules";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import {
@@ -135,6 +136,7 @@ export async function appendMatchEvent(
       stage: true,
       status: true,
       bestOf: true,
+      rules: true,
       entryAId: true,
       entryBId: true,
       seedA: true,
@@ -152,6 +154,7 @@ export async function appendMatchEvent(
   const info: MatchInfo = {
     sport: match.game.sport as Sport,
     bestOf: match.bestOf,
+    rules: matchRulesOf(match.game.sport as Sport, match.rules),
     bothSidesKnown: !!match.entryAId && !!match.entryBId,
   };
   const events = match.events.map(toReducerEvent);

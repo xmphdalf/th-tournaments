@@ -10,7 +10,6 @@ import { cn } from "@/lib/cn";
 import { formatCalendarDate, formatDate, agree } from "@/lib/format";
 import { getGamePage, type GamePage, type TableRow } from "@/lib/queries/site";
 import type { TieBreak } from "@/lib/standings";
-import { RULES_TEXT } from "@/components/admin/setup-rules";
 
 // Mocks: design/mock/Game-TT.dc.html (bracket layout, also used for Foosball),
 // Game-Carrom.dc.html (table layout, also used for Pickleball), M-Game-TT, M-Game-Carrom.
@@ -202,7 +201,7 @@ function Rules({ g }: { g: GamePage }) {
   const format = g.format ? FORMAT[g.format] : null;
   const groups = g.format !== null && g.format !== "KNOCKOUT";
   const items = [
-    RULES_TEXT[g.sport].long + ".",
+    g.rulesLine + ".",
     format && `Format: ${format}.`,
     groups &&
       "A win is 2 points. Ties are broken by head-to-head, then games +/−, then point difference.",

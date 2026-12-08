@@ -44,7 +44,10 @@ export function StartForm({
   const [mode, setMode] = useState<Mode>(sport === "FOOSBALL" ? "SIMPLE" : defaultMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const askFirst = sport === "CARROM" || sport === "PICKLEBALL" || (sport === "TABLE_TENNIS" && mode === "DETAILED");
+  const askFirst =
+    sport === "CARROM" ||
+    sport === "PICKLEBALL" ||
+    (sport === "TABLE_TENNIS" && mode === "DETAILED");
 
   async function start() {
     if (busy) return;
@@ -74,7 +77,11 @@ export function StartForm({
           <h2 id="first" className="m-0 text-[16px] font-bold md:text-[18px]">
             {sport === "CARROM" ? "Who breaks first?" : "Who serves first?"}
           </h2>
-          <div role="radiogroup" aria-labelledby="first" className="grid grid-cols-2 gap-2 md:gap-2.5">
+          <div
+            role="radiogroup"
+            aria-labelledby="first"
+            className="grid grid-cols-2 gap-2 md:gap-2.5"
+          >
             {(["A", "B"] as const).map((s) => (
               <button
                 key={s}
@@ -82,14 +89,20 @@ export function StartForm({
                 role="radio"
                 aria-checked={first === s}
                 onClick={() => setFirst(s)}
-                className={cn("h-14 touch-manipulation rounded-[14px] text-[16px] text-ink md:h-[60px] md:text-[17px]", radio(first === s), first === s ? "font-bold" : "font-semibold")}
+                className={cn(
+                  "h-14 touch-manipulation rounded-[14px] text-[16px] text-ink md:h-[60px] md:text-[17px]",
+                  radio(first === s),
+                  first === s ? "font-bold" : "font-semibold",
+                )}
               >
                 {s === "A" ? nameA : nameB}
               </button>
             ))}
           </div>
           {bestOf > 1 && (
-            <p className="m-0 text-[13px] text-muted md:text-[14px]">Swaps automatically each game.</p>
+            <p className="m-0 text-[13px] text-muted md:text-[14px]">
+              Swaps automatically each game.
+            </p>
           )}
         </section>
       )}
@@ -98,7 +111,11 @@ export function StartForm({
           <h2 id="mode" className="m-0 text-[16px] font-bold md:text-[18px]">
             How do you want to score?
           </h2>
-          <div role="radiogroup" aria-labelledby="mode" className="flex flex-col gap-2 md:grid md:grid-cols-2 md:gap-2.5">
+          <div
+            role="radiogroup"
+            aria-labelledby="mode"
+            className="flex flex-col gap-2 md:grid md:grid-cols-2 md:gap-2.5"
+          >
             {(["SIMPLE", "DETAILED"] as const).map((m) => (
               <button
                 key={m}
@@ -106,7 +123,10 @@ export function StartForm({
                 role="radio"
                 aria-checked={mode === m}
                 onClick={() => setMode(m)}
-                className={cn("touch-manipulation rounded-[14px] px-4 py-3.5 text-left text-ink", radio(mode === m))}
+                className={cn(
+                  "touch-manipulation rounded-[14px] px-4 py-3.5 text-left text-ink",
+                  radio(mode === m),
+                )}
               >
                 <b className="block text-[15px]">{m === "SIMPLE" ? "Simple" : "Detailed"}</b>
                 <span className="mt-0.5 block text-[13px] text-muted">{MODES[sport][m]}</span>

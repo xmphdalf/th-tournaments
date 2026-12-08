@@ -11,7 +11,8 @@ import { generateFixtures, resetsForEdit } from "@/lib/fixtures";
 import { appendMatchEvent } from "@/lib/match-events";
 import { parseWhen } from "./when";
 import { registrationsFor } from "./data";
-import { bestOfFor, type FormatChoice } from "./setup-rules";
+import { rulesOf } from "@/lib/scoring/rules";
+import type { FormatChoice } from "./setup-rules";
 
 export class AdminError extends Error {}
 
@@ -35,6 +36,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       entryType: true,
       status: true,
       tournamentId: true,
+      rules: true,
       _count: { select: { matches: true, entries: true } },
     },
   });
@@ -42,6 +44,11 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
   if (game.status !== "NOT_SET_UP" || game._count.matches > 0 || game._count.entries > 0) {
     throw new AdminError("This game is already set up.");
   }
+  if (game.sport === "CRICKET") throw new AdminError("Cricket isn't set up here.");
+  // The game's rules (set in set-up, or the sport defaults); each match keeps its own copy.
+  const rules = rulesOf(game.sport, game.rules);
+  const { bestOf: _bestOf, ...perMatch } = rules;
+  void _bestOf;
   const size = game.entryType === "DOUBLES" ? 2 : 1;
   const regs = await registrationsFor(game.id);
   const registered = new Set(regs.map((r) => r.personId));
@@ -93,7 +100,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       entryIds,
       groupCount: input.groupCount,
       advancePerGroup: input.advancePerGroup,
-      bestOf: bestOfFor(game.sport),
+      bestOf: rules.bestOf,
       startsOn: input.startsOn,
       endsOn: input.endsOn,
       venueCount: input.venueCount,
@@ -124,6 +131,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       slot: m.slot,
       label: m.label,
       bestOf: m.bestOf,
+      rules: perMatch,
       entryAId: m.entryAId,
       entryBId: m.entryBId,
       seedA: m.seedA,
