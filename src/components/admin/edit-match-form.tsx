@@ -37,7 +37,9 @@ export function EditMatchForm(props: {
   const [games, setGames] = useState<Game[]>(start);
   const [when, setWhen] = useState(props.when);
   const [venue, setVenue] = useState(props.venue);
-  const [scorerId, setScorerId] = useState(props.scorerId);
+  // A scorer who now plays in the match can't keep it: start from "—" so a new one is picked.
+  const scorerPlays = props.scorers.some((s) => s.id === props.scorerId && s.playing);
+  const [scorerId, setScorerId] = useState(scorerPlays ? "" : props.scorerId);
   const [withdrew, setWithdrew] = useState<"A" | "B" | null>(null);
   const [preview, setPreview] = useState<EditPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -136,7 +138,7 @@ export function EditMatchForm(props: {
             onChange={(e) => setScorerId(e.target.value)}
             className={cn(CONTROL, "px-2 md:px-2.5")}
           >
-            {!props.scorerId && <option value="">—</option>}
+            {(!props.scorerId || scorerPlays) && <option value="">—</option>}
             {props.scorers.map((s) => (
               <option key={s.id} value={s.id} disabled={s.playing}>
                 {s.playing ? `${s.name} · playing` : s.name}

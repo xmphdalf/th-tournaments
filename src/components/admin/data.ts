@@ -19,6 +19,9 @@ import {
 
 const person = { select: { name: true } } as const;
 const entrySelect = { select: { id: true, members: { select: { person } } } } as const;
+const entryWithIds = {
+  select: { id: true, members: { select: { personId: true, person } } },
+} as const;
 
 /** The tournament the admin works on: the one that isn't over yet, else the latest. */
 export async function currentTournament() {
@@ -125,9 +128,9 @@ export async function tournamentOverview(tournamentId: string) {
           status: true,
           noShowAt: true,
           scheduledAt: true,
-          scorer: { select: { name: true } },
-          entryA: entrySelect,
-          entryB: entrySelect,
+          scorer: { select: { id: true, name: true } },
+          entryA: entryWithIds,
+          entryB: entryWithIds,
           events: {
             where: { type: "NO_SHOW" },
             orderBy: { seq: "desc" },
@@ -226,6 +229,18 @@ export async function tournamentOverview(tournamentId: string) {
     });
 
     for (const m of g.matches) {
+      // A scorer who has since come into the match as a player (a winner moving on, a
+      // replacement) can't score it (requirements §3), so it needs another scorer.
+      const plays = (e: typeof m.entryA) => e?.members.some((x) => x.personId === m.scorer?.id);
+      if (m.scorer && !isFinished(m.status) && (plays(m.entryA) || plays(m.entryB))) {
+        const who = firstName(m.scorer.name);
+        attention.push({
+          kind: "noScorer",
+          href: `/admin/matches/${m.id}#scorer`,
+          title: `${who} can't score ${m.label ?? "this match"}`,
+          detail: `${who} is playing in it now · ${name}`,
+        });
+      }
       if (m.noShowAt) {
         const payload = (m.events[0]?.payload ?? {}) as { missing?: ("A" | "B")[] };
         const missing = (payload.missing ?? []).map((s) =>

@@ -121,7 +121,17 @@ export type ScorerHome = {
 /** My matches: live first, then up next (today's first), then the ones done today. */
 export async function getScorerHome(personId: string, now = new Date()): Promise<ScorerHome> {
   const rows = await db.match.findMany({
-    where: { scorerId: personId, game: { sport: { not: "CRICKET" } } },
+    where: {
+      scorerId: personId,
+      game: { sport: { not: "CRICKET" } },
+      // A match they now play in isn't theirs to score (requirements §3); the admin reassigns it.
+      NOT: {
+        OR: [
+          { entryA: { members: { some: { personId } } } },
+          { entryB: { members: { some: { personId } } } },
+        ],
+      },
+    },
     select: matchSelect,
     orderBy: [{ scheduledAt: "asc" }, { slot: "asc" }],
   });
@@ -211,8 +221,6 @@ export async function getScorerMatch(matchId: string): Promise<ScorerMatch | nul
     status: projection.status,
     noShowOpen: !!projection.noShowAt,
     scorerId: m.scorerId,
-    playerIds: [...(m.entryA?.members ?? []), ...(m.entryB?.members ?? [])].map(
-      (x) => x.person.id,
-    ),
+    playerIds: [...(m.entryA?.members ?? []), ...(m.entryB?.members ?? [])].map((x) => x.person.id),
   };
 }
