@@ -54,11 +54,20 @@ export async function addScorer(
   return person.id;
 }
 
+/** The old email joins the aliases when it changes; the new one is never its own alias. */
+export function aliasesAfter(aliases: string[], oldEmail: string, newEmail: string): string[] {
+  const all = oldEmail === newEmail ? aliases : [...aliases, oldEmail];
+  return [...new Set(all)].filter((e) => e !== newEmail);
+}
+
 export async function updatePerson(
   tx: Prisma.TransactionClient,
   input: z.infer<typeof EditPersonInput>,
 ): Promise<void> {
-  const person = await tx.person.findUnique({ where: { id: input.id }, select: { id: true } });
+  const person = await tx.person.findUnique({
+    where: { id: input.id },
+    select: { id: true, email: true, emailAliases: true },
+  });
   if (!person) throw new PeopleError("This person doesn't exist.");
   const clash = await tx.person.findFirst({
     where: { email: input.email, id: { not: input.id } },
@@ -67,6 +76,13 @@ export async function updatePerson(
   if (clash) throw new PeopleError(`${clash.name} already has ${input.email}.`);
   await tx.person.update({
     where: { id: input.id },
-    data: { name: input.name, email: input.email, phone: input.phone, isScorer: input.scorer },
+    data: {
+      name: input.name,
+      email: input.email,
+      phone: input.phone,
+      isScorer: input.scorer,
+      // Keep the old address so a re-uploaded form still finds this person (req §5.1).
+      emailAliases: aliasesAfter(person.emailAliases, person.email, input.email),
+    },
   });
 }

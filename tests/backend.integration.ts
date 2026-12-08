@@ -9,6 +9,7 @@ import { decide, withdraw } from "../src/lib/backend/decisions";
 import { appendEvent } from "../src/lib/backend/events";
 import { generateFixtures } from "../src/lib/backend/fixtures";
 import { computeStandings } from "../src/lib/standings";
+import { updatePerson } from "../src/lib/people";
 import { GET as listTournaments } from "../src/app/api/tournaments/route";
 
 async function standingsOf(gameId: string) {
@@ -57,10 +58,30 @@ async function run() {
     assert.equal(await db.registration.count({ where: { tournamentId: t.id } }), 2);
     assert.equal(await db.entry.count({ where: { game: { tournamentId: t.id } } }), 0);
 
+    // An admin fixes Ada's email in People; re-uploading the same form still finds her.
+    const ada = await db.person.findUniqueOrThrow({ where: { email: "ada@techholding.co" } });
+    await db.$transaction((tx) =>
+      updatePerson(tx, {
+        id: ada.id,
+        name: "Ada",
+        email: "ada.lovelace@techholding.co",
+        phone: null,
+        scorer: false,
+      }),
+    );
+    const peopleBefore = await db.person.count();
+    await importRegistrations(t.id, actor.id, { ...input, preview: false });
+    assert.equal(await db.person.count(), peopleBefore);
+    assert.equal(await db.registration.count({ where: { tournamentId: t.id } }), 2);
+    assert.equal(
+      (await db.person.findUniqueOrThrow({ where: { id: ada.id } })).email,
+      "ada.lovelace@techholding.co",
+    );
+
     // ── Fixtures: league + final for the two singles players.
     const game = t.games.find((g) => g.sport === "TABLE_TENNIS" && g.entryType === "SINGLES")!;
     const players = await db.person.findMany({
-      where: { email: { in: ["ada@techholding.co", "bea@techholding.co"] } },
+      where: { email: { in: ["ada.lovelace@techholding.co", "bea@techholding.co"] } },
       orderBy: { email: "asc" },
     });
     for (const p of players)
@@ -249,7 +270,9 @@ async function run() {
   } finally {
     await db.tournament.delete({ where: { id: t.id } });
     await db.person.deleteMany({
-      where: { email: { in: [actor.email, "ada@techholding.co", "bea@techholding.co"] } },
+      where: {
+        email: { in: [actor.email, "ada.lovelace@techholding.co", "bea@techholding.co"] },
+      },
     });
   }
 }

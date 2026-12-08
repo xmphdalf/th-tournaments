@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { applyImport, type ImportResult } from "@/lib/import/apply";
+import { applyImport, personsByFormEmail, type ImportResult } from "@/lib/import/apply";
 import { planImport, type ImportPlan } from "@/lib/import/plan";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
 
@@ -51,18 +51,32 @@ export async function previewRegistrations(
     await admin();
     const { file } = previewSchema.parse({ file: formData.get("file") });
     const plan = planImport(await file.text(), allowedDomain);
-    const known = await db.person.count({
-      where: { email: { in: plan.people.map((p) => p.email) } },
-    });
-    const flagged = await db.person.findMany({
-      where: { email: { in: plan.issues.map((i) => i.email) } },
-      select: { id: true, email: true },
-    });
-    const personIds = Object.fromEntries(flagged.map((p) => [p.email, p.id]));
+    const emails = plan.people.map((p) => p.email);
+    const found = personsByFormEmail(
+      await db.person.findMany({
+        where: { OR: [{ email: { in: emails } }, { emailAliases: { hasSome: emails } }] },
+        select: { id: true, email: true, emailAliases: true },
+      }),
+    );
+    const known = emails.filter((e) => found.has(e)).length;
+    const personIds = Object.fromEntries(
+      plan.issues.flatMap((i) => {
+        const p = found.get(i.email);
+        return p ? [[i.email, p.id]] : [];
+      }),
+    );
+    // A non-work email an admin already fixed in People isn't a problem any more.
+    const fixedEarlier = (email: string) => {
+      const p = found.get(email);
+      return !!p && p.email !== email;
+    };
+    const issues = plan.issues.filter(
+      (i) => !(i.kind === "NOT_WORK_EMAIL" && fixedEarlier(i.email)),
+    );
     const { people, ...rest } = plan;
     return {
       ok: true,
-      data: { ...rest, people: people.length, newPeople: people.length - known, personIds },
+      data: { ...rest, issues, people: people.length, newPeople: people.length - known, personIds },
     };
   } catch (error) {
     return fail(error);

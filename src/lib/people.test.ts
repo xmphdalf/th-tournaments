@@ -1,14 +1,30 @@
 import { describe, expect, it } from "vitest";
 import type { Prisma } from "@/generated/prisma/client";
-import { AddScorerInput, addScorer, EditPersonInput, PeopleError, updatePerson } from "./people";
+import {
+  AddScorerInput,
+  addScorer,
+  aliasesAfter,
+  EditPersonInput,
+  PeopleError,
+  updatePerson,
+} from "./people";
 
-type Row = { id: string; name: string; email: string; phone: string | null; isScorer: boolean };
+type Row = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  isScorer: boolean;
+  emailAliases?: string[];
+};
 
 function fakeTx(rows: Row[]) {
   const tx = {
     person: {
       findUnique: async ({ where }: { where: { id?: string; email?: string } }) =>
-        rows.find((r) => (where.id ? r.id === where.id : r.email === where.email)) ?? null,
+        rows
+          .filter((r) => (where.id ? r.id === where.id : r.email === where.email))
+          .map((r) => ({ ...r, emailAliases: r.emailAliases ?? [] }))[0] ?? null,
       findFirst: async ({ where }: { where: { email: string; id: { not: string } } }) =>
         rows.find((r) => r.email === where.email && r.id !== where.id.not) ?? null,
       update: async ({ where, data }: { where: { id: string }; data: Partial<Row> }) =>
@@ -58,6 +74,16 @@ describe("Add a scorer", () => {
   });
 });
 
+describe("old emails", () => {
+  it("keeps the old email, never the current one, without repeats", () => {
+    expect(aliasesAfter([], "a@gmail.com", "a@techholding.co")).toEqual(["a@gmail.com"]);
+    expect(aliasesAfter(["a@gmail.com"], "a@techholding.co", "a@gmail.com")).toEqual([
+      "a@techholding.co",
+    ]);
+    expect(aliasesAfter(["x@y.z"], "a@b.c", "a@b.c")).toEqual(["x@y.z"]);
+  });
+});
+
 describe("Edit a person", () => {
   const input = (over: object) =>
     EditPersonInput.parse({
@@ -80,6 +106,7 @@ describe("Edit a person", () => {
       email: "harsh.patel@techholding.co",
       phone: null,
       isScorer: true,
+      emailAliases: ["harsh.p@gmail.com"],
     });
   });
 

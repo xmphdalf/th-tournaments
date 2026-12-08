@@ -89,6 +89,9 @@ model Person {
   id        String   @id @default(cuid())
   name      String
   email     String   @unique // lower-cased, as on the form; may be non-work until an admin fixes it
+  /// Emails this person had before an admin changed it in People. A re-uploaded form still
+  /// has the old address; the import matches it here instead of adding the person again.
+  emailAliases String[] @default([])
   phone     String? // admin-only: never log it or send it to other clients
   gender    String?
   isAdmin   Boolean  @default(false)

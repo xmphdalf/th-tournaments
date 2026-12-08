@@ -20,6 +20,16 @@ export type ImportResult = {
   ignoredEvents: string[];
 };
 
+/** Form email → person, through the person's email or one of their old emails. */
+export function personsByFormEmail<P extends { email: string; emailAliases: string[] }>(
+  persons: P[],
+): Map<string, P> {
+  const map = new Map<string, P>();
+  for (const p of persons) for (const alias of p.emailAliases) map.set(alias, p);
+  for (const p of persons) map.set(p.email, p);
+  return map;
+}
+
 export async function applyImport(
   tx: Tx,
   input: { tournamentId: string; byId: string; fileName: string; plan: ImportPlan },
@@ -30,15 +40,18 @@ export async function applyImport(
   const games = await tx.game.findMany({ where: { tournamentId } });
   const gameId = new Map(games.map((g) => [`${g.sport}:${g.entryType}`, g.id]));
 
-  const existing = await tx.person.findMany({ where: { email: { in: emails } } });
-  const known = new Set(existing.map((p) => p.email));
+  // A person is found by their email, or by an old email an admin changed in People.
+  const lookup = { OR: [{ email: { in: emails } }, { emailAliases: { hasSome: emails } }] };
+  const existing = await tx.person.findMany({ where: lookup });
+  const byEmail = personsByFormEmail(existing);
+  const known = new Set(emails.filter((e) => byEmail.has(e)));
   const fresh = plan.people.filter((p) => !known.has(p.email));
   await tx.person.createMany({
     data: fresh.map(({ email, name, phone, gender }) => ({ email, name, phone, gender })),
     skipDuplicates: true,
   });
-  const persons = await tx.person.findMany({ where: { email: { in: emails } } });
-  const personId = new Map(persons.map((p) => [p.email, p.id]));
+  const persons = await tx.person.findMany({ where: lookup });
+  const personId = new Map([...personsByFormEmail(persons)].map(([e, p]) => [e, p.id]));
 
   // An older submission never replaces a newer one that is already saved.
   const saved = await tx.registration.findMany({
