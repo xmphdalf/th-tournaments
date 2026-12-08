@@ -4,7 +4,8 @@ dockerfilePath = "docker/railway.Dockerfile"
 
 [deploy]
 # Runs before each deploy: apply migrations, then make sure the first admin exists.
-preDeployCommand = ["npm run db:deploy && npm run account:create -- --bootstrap"]
+# One npm script, because Railway doesn't run the command through a shell (no &&).
+preDeployCommand = ["npm run release"]
 startCommand = "npm start"
 healthcheckPath = "/api/health"
 healthcheckTimeout = 120

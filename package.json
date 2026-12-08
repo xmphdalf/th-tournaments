@@ -21,7 +21,8 @@
     "predev": "node scripts/swagger-assets.mjs",
     "prebuild": "node scripts/swagger-assets.mjs",
     "account:create": "node --import tsx scripts/provision-account.ts",
-    "db:deploy": "prisma migrate deploy"
+    "db:deploy": "prisma migrate deploy",
+    "release": "npm run db:deploy && npm run account:create -- --bootstrap"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

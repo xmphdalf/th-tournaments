@@ -8,7 +8,7 @@ Run `make setup` locally and set BETTER_AUTH_URL and BETTER_AUTH_SECRET. To crea
 
 ## Railway
 
-The pilot uses a dedicated web service and Postgres. The deployment uses docker/railway.Dockerfile and serves the whole app: the site, scorer and admin screens, the API and /docs. Without GOOGLE_CLIENT_ID/SECRET the sign-in page shows the email and password form for pilot accounts. Set DATABASE_URL to the private Postgres URL, BETTER_AUTH_URL to the public HTTPS origin and BETTER_AUTH_SECRET to a random secret. PILOT_ADMIN_EMAIL and PILOT_ADMIN_PASSWORD provision the first admin during pre-deploy after migrations. Re-deploying preserves the existing password. Additional accounts can be created with the same provisioning command inside the running service. The health check is GET /api/health; it fails until the migrations have run.
+The pilot uses a dedicated web service and Postgres. The deployment uses docker/railway.Dockerfile and serves the whole app: the site, scorer and admin screens, the API and /docs. Without GOOGLE_CLIENT_ID/SECRET the sign-in page shows the email and password form for pilot accounts. Set DATABASE_URL to the private Postgres URL, BETTER_AUTH_URL to the public HTTPS origin and BETTER_AUTH_SECRET to a random secret. PILOT_ADMIN_EMAIL and PILOT_ADMIN_PASSWORD provision the first admin during pre-deploy after migrations (`npm run release`). Re-deploying preserves the existing password. Additional accounts can be created with the same provisioning command inside the running service. The health check is GET /api/health; it fails until the migrations have run.
 
 ## Access
 
