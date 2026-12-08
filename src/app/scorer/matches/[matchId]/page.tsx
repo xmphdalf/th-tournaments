@@ -1,11 +1,89 @@
-import { ScreenPlaceholder } from "@/components/screen-placeholder";
+import { notFound, redirect } from "next/navigation";
+import { CarromPad } from "@/components/scorer/carrom-pad";
+import { MyMatchesLink, PadHeader } from "@/components/scorer/pad-parts";
+import { RallyPad } from "@/components/scorer/rally-pad";
+import { StartForm } from "@/components/scorer/start-form";
+import { AppHeader } from "@/components/shell/app-header";
+import { formatWhen } from "@/lib/format";
+import { requireSession } from "@/lib/guards";
+import { canScoreMatch } from "@/lib/permissions";
+import { getScorerMatch } from "@/lib/queries/scorer";
 
-// Mock: design/mock/Scorer-Start.dc.html. Full list in docs/design.md §4.
-export default function ScorerMatchesMatchidPage() {
+const RULES = {
+  TABLE_TENNIS: "games to 11, win by 2",
+  PICKLEBALL: "games to 11, win by 2",
+  FOOSBALL: "games to 5 · decider win by 2, max 8",
+  CARROM: "games to 25 · fouls cost 1 point",
+} as const;
+
+// Mocks: Scorer-Start / W-Scorer-Start before the match starts; then the sport's pad
+// (Scorer-TT, Scorer-Foosball, Scorer-Pickleball, Scorer-Carrom and their W- versions).
+export default async function ScorerMatchPage({ params }: { params: Promise<{ matchId: string }> }) {
+  const { matchId } = await params;
+  const viewer = await requireSession();
+  const m = await getScorerMatch(matchId);
+  if (!m) notFound();
+  if (!canScoreMatch(viewer, m)) redirect("/scorer");
+
+  const label = m.label ? ` · ${m.label}` : "";
+  const venue = m.venue ? ` · ${m.venue}` : "";
+
+  if (m.status === "UPCOMING" || m.status === "WAITING") {
+    return (
+      <div className="flex min-h-dvh flex-col leading-[normal] text-ink md:block">
+        <PadHeader title="Start match" />
+        <div className="hidden md:block">
+          <AppHeader mode="scorer" />
+        </div>
+        <main className="flex flex-1 flex-col gap-5 px-5 pt-5 pb-4 md:mx-auto md:max-w-[640px] md:gap-7 md:px-8 md:pt-10 md:pb-20">
+          <div className="hidden md:block">
+            <MyMatchesLink />
+          </div>
+          <div>
+            <div className="text-[13px] text-muted md:text-[14px]">
+              {m.game}
+              {venue}
+              {m.scheduledAt ? ` · ${formatWhen(m.scheduledAt)}` : ""}
+            </div>
+            <h1 className="mt-2 mb-0 text-[30px] font-bold tracking-[-0.02em] md:text-[36px]">
+              {m.nameA} vs {m.nameB}
+            </h1>
+            <div className="mt-1.5 text-[14px] text-muted md:text-[15px]">
+              {m.info.bestOf === 1 ? "1 game" : `Best of ${m.info.bestOf}`} · {RULES[m.sport]}
+            </div>
+          </div>
+          <StartForm
+            matchId={m.id}
+            sport={m.sport}
+            defaultMode={m.defaultMode}
+            nameA={m.nameA}
+            nameB={m.nameB}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  const web = (
+    <div className="hidden md:block">
+      <AppHeader mode="scorer" />
+    </div>
+  );
+  const common = { matchId: m.id, info: m.info, events: m.events, nameA: m.nameA, nameB: m.nameB };
   return (
-    <ScreenPlaceholder
-      title="Start / live scoring"
-      mocks="Scorer-Start, Scorer-TT, Scorer-Foosball, Scorer-Pickleball, Scorer-Carrom · W-Scorer-*"
-    />
+    <>
+      {web}
+      {m.sport === "CARROM" ? (
+        <CarromPad {...common} title={`${m.game}${venue}`} />
+      ) : (
+        <RallyPad
+         
+          {...common}
+          title={m.sport === "PICKLEBALL" ? `${m.game}${venue}` : `${m.game}${label}`}
+          membersA={m.membersA}
+          membersB={m.membersB}
+        />
+      )}
+    </>
   );
 }

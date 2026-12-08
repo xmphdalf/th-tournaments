@@ -1,6 +1,43 @@
-import { ScreenPlaceholder } from "@/components/screen-placeholder";
+import { redirect } from "next/navigation";
+import { LogoMark } from "@/components/ui/logo";
+import { currentViewer } from "@/lib/guards";
+import { signIn } from "./actions";
 
-// Mock: design/mock/Signin.dc.html. Full list in docs/design.md §4.
-export default function SigninPage() {
-  return <ScreenPlaceholder title="Sign in" mocks="Signin · M-Signin" />;
+// Mocks: design/mock/Signin.dc.html (desktop card), M-Signin.dc.html (phone, button at the bottom).
+export default async function SigninPage() {
+  if (await currentViewer()) redirect("/");
+  return (
+    <div className="flex min-h-dvh flex-col bg-brand-tint leading-[normal] px-6 pb-10 text-ink md:items-center md:justify-center md:px-6 md:py-12">
+      <main className="flex flex-1 flex-col items-center justify-center gap-6 text-center md:w-full md:max-w-[420px] md:flex-none md:gap-7 md:rounded-[24px] md:bg-white md:px-10 md:py-12 md:shadow-[0_1px_3px_rgba(31,34,51,0.06)]">
+        <LogoMark className="h-[71px] w-16 md:h-[62px] md:w-14" />
+        <div>
+          <h1 className="m-0 text-[28px] text-text md:tracking-[-0.01em]">
+            <b className="font-extrabold">TH</b> <span className="font-normal">Tournaments</span>
+          </h1>
+          <p className="mt-2.5 mb-0 text-[15px] leading-normal text-muted">
+            Office games at Tech Holding. Follow live scores, see your matches.
+          </p>
+        </div>
+        <SignInButton className="hidden md:flex" />
+        <p className="m-0 hidden text-[13px] text-muted md:block">techholding.co accounts only</p>
+      </main>
+      <SignInButton className="md:hidden" />
+      <p className="mt-3.5 mb-0 text-center text-[13px] text-muted-2 md:hidden">
+        techholding.co accounts only
+      </p>
+    </div>
+  );
+}
+
+function SignInButton({ className }: { className: string }) {
+  return (
+    <form action={signIn} className={className + " w-full"}>
+      <button
+        type="submit"
+        className="flex h-14 w-full items-center justify-center rounded-[14px] bg-brand text-[16px] font-semibold text-white hover:bg-brand-dark md:h-[52px] md:gap-2.5 md:rounded-xl md:text-[15px]"
+      >
+        Sign in with your work account
+      </button>
+    </form>
+  );
 }

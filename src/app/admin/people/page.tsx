@@ -1,6 +1,157 @@
-import { ScreenPlaceholder } from "@/components/screen-placeholder";
+import Link from "next/link";
+import { PlusIcon, SearchIcon } from "@/components/people/icons";
+import { RoleChip } from "@/components/people/role-chip";
+import { AppHeader } from "@/components/shell/app-header";
+import { requireAdminSession } from "@/lib/guards";
+import { getPeople } from "@/lib/queries/site";
 
-// Mock: design/mock/Admin-People.dc.html. Full list in docs/design.md §4.
-export default function AdminPeoplePage() {
-  return <ScreenPlaceholder title="People" mocks="Admin-People · M-Admin-People" />;
+// Mocks: design/mock/Admin-People.dc.html, M-Admin-People.dc.html.
+// Phone numbers show here only: this page is admin-only.
+
+function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+export default async function AdminPeoplePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  await requireAdminSession();
+  const { q } = await searchParams;
+  const { counts, rows } = await getPeople(q);
+  const summary = `${plural(counts.people, "person", "people")} · ${plural(counts.admins, "admin", "admins")} · ${plural(counts.scorers, "scorer", "scorers")}`;
+
+  const search = (className: string) => (
+    <form role="search" action="/admin/people" className={className}>
+      <label className="flex h-12 items-center gap-2.5 rounded-xl border border-border-strong px-3.5 md:h-11 md:w-[280px] md:rounded-[10px]">
+        <SearchIcon />
+        <input
+          type="text"
+          name="q"
+          defaultValue={q ?? ""}
+          aria-label="Search people"
+          placeholder="Search"
+          className="min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ink outline-none placeholder:text-placeholder"
+        />
+      </label>
+    </form>
+  );
+
+  return (
+    <>
+      <AppHeader mode="admin" active="people" />
+      <main className="mx-auto flex max-w-[1344px] flex-col gap-4 px-5 pt-5 pb-8 leading-[normal] text-ink md:gap-7 md:px-8 md:pt-10 md:pb-20">
+        {/* Phone header */}
+        <div className="flex items-center justify-between md:hidden">
+          <div>
+            <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em]">People</h1>
+            <div className="mt-1 text-[13px] text-muted">{summary}</div>
+          </div>
+          <Link
+            href="#"
+            aria-label="Add a scorer"
+            className="flex size-12 items-center justify-center rounded-[14px] bg-brand text-white hover:text-white"
+          >
+            <PlusIcon size={20} />
+          </Link>
+        </div>
+        {search("md:hidden")}
+
+        {/* Desktop header */}
+        <div className="hidden flex-wrap items-center gap-3 md:flex">
+          <h1 className="m-0 text-[32px] font-bold tracking-[-0.02em]">People</h1>
+          <span className="text-[15px] text-muted">{summary}</span>
+          <span className="flex-1" />
+          {search("")}
+          <Link
+            href="#"
+            className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-brand px-[18px] text-[14px] font-semibold text-white no-underline hover:bg-brand-dark hover:text-white"
+          >
+            <PlusIcon size={15} />
+            Add a scorer
+          </Link>
+        </div>
+
+        {/* Phone list */}
+        <ul className="m-0 list-none p-0 md:hidden">
+          {rows.map((p) => (
+            <li key={p.id}>
+              <Link
+                href="#"
+                className="flex items-center gap-3 border-t border-divider py-3 text-ink no-underline hover:text-ink"
+              >
+                <span className="flex size-10 flex-none items-center justify-center rounded-full bg-chip text-[12px] font-bold">
+                  {p.initials}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold">{p.name}</span>
+                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">
+                    {p.email} ·{" "}
+                    {p.games.length ? plural(p.games.length, "game", "games") : "not playing"}
+                  </span>
+                </span>
+                <RoleChip role={p.role} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        {/* Desktop table */}
+        <table className="hidden w-full border-collapse text-[15px] md:table">
+          <thead>
+            <tr className="text-left text-[13px] text-muted">
+              <th scope="col" className="pb-3 font-semibold">
+                Name
+              </th>
+              <th scope="col" className="pb-3 font-semibold">
+                Work email
+              </th>
+              <th scope="col" className="pb-3 font-semibold">
+                Phone
+              </th>
+              <th scope="col" className="pb-3 font-semibold">
+                Role
+              </th>
+              <th scope="col" className="pb-3 font-semibold">
+                Playing in
+              </th>
+              <th scope="col" className="w-[60px] pb-3 font-semibold">
+                <span className="sr-only">Edit</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p) => (
+              <tr key={p.id} className="border-t border-divider">
+                <td className="py-3">
+                  <span className="flex items-center gap-3">
+                    <span className="flex size-9 flex-none items-center justify-center rounded-full bg-chip text-[12px] font-bold">
+                      {p.initials}
+                    </span>
+                    <span className="font-semibold">{p.name}</span>
+                  </span>
+                </td>
+                <td className="py-3 text-muted-2">{p.email}</td>
+                <td className="py-3 text-muted-2 tabular-nums">{p.phone ?? "—"}</td>
+                <td className="py-3">
+                  <RoleChip role={p.role} />
+                </td>
+                <td className="py-3 text-muted-2">{p.games.join(", ") || "—"}</td>
+                <td className="py-3 text-right">
+                  <Link href="#" className="py-2 text-[14px] font-semibold text-brand no-underline">
+                    Edit
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="m-0 hidden text-[13px] text-muted md:block">
+          People come in from the tournament registrations (New tournament). Scorers see the matches
+          you assign them; anyone can be a player and a scorer, but never in their own match.
+        </p>
+      </main>
+    </>
+  );
 }

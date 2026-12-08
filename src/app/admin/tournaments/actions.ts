@@ -1,0 +1,120 @@
+"use server";
+
+import { z } from "zod";
+import type { EntryType, Sport } from "@/generated/prisma/client";
+import { db } from "@/lib/db";
+import { applyImport } from "@/lib/import/apply";
+import { EVENT_GAMES, EVENT_KEYS, planImport } from "@/lib/import/plan";
+import type { EventKey } from "@/lib/import/registrations";
+import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
+
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const allowedDomain = (process.env.ALLOWED_EMAIL_DOMAIN ?? "techholding.co").toLowerCase();
+
+/** The games an admin can tick. Box cricket is "Coming soon" and is always added. */
+const TICKABLE = EVENT_KEYS.filter((k) => k !== "CRICKET") as [EventKey, ...EventKey[]];
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date.");
+
+const schema = z
+  .object({
+    tournamentId: z.string().min(1).optional(),
+    name: z.string().trim().min(1, "Give the tournament a name.").max(120),
+    startsOn: day,
+    endsOn: day,
+    games: z.array(z.enum(TICKABLE)).min(1, "Tick at least one game."),
+    file: z
+      .instanceof(File)
+      .refine((f) => f.size <= MAX_FILE_BYTES, "That file is too big.")
+      .optional(),
+  })
+  .refine((v) => v.endsOn >= v.startsOn, { message: "The tournament ends before it starts." });
+
+export type SaveResult = { ok: true; tournamentId: string } | { ok: false; error: string };
+
+/**
+ * New tournament / edit tournament. In one transaction: saves the tournament, adds a Game row
+ * for each ticked game (plus box cricket, coming soon), removes unticked games that aren't set
+ * up yet, then saves the CSV's registrations with `applyImport`.
+ */
+export async function saveTournament(formData: FormData): Promise<SaveResult> {
+  try {
+    const viewer = await getViewer();
+    requireAdmin(viewer);
+    if (!viewer.personId) throw new Forbidden();
+    const byId = viewer.personId;
+
+    const raw = formData.get("file");
+    const v = schema.parse({
+      tournamentId: formData.get("tournamentId") || undefined,
+      name: formData.get("name"),
+      startsOn: formData.get("startsOn"),
+      endsOn: formData.get("endsOn"),
+      games: formData.getAll("games"),
+      file: raw instanceof File && raw.size > 0 ? raw : undefined,
+    });
+    const plan = v.file ? planImport(await v.file.text(), allowedDomain) : null;
+    const fileName = v.file?.name ?? "";
+
+    const tournamentId = await db.$transaction(
+      async (tx) => {
+        const data = {
+          name: v.name,
+          startsOn: new Date(v.startsOn),
+          endsOn: new Date(v.endsOn),
+        };
+        const t = v.tournamentId
+          ? await tx.tournament.update({
+              where: { id: v.tournamentId },
+              data,
+              select: { id: true },
+            })
+          : await tx.tournament.create({ data, select: { id: true } });
+
+        const existing = await tx.game.findMany({
+          where: { tournamentId: t.id },
+          select: {
+            id: true,
+            sport: true,
+            entryType: true,
+            status: true,
+            _count: { select: { matches: true } },
+          },
+        });
+        const key = (sport: string, entryType: string) => `${sport}:${entryType}`;
+        const have = new Map(existing.map((g) => [key(g.sport, g.entryType), g]));
+        const wanted = [...v.games, "CRICKET" as const].map((k) => EVENT_GAMES[k]);
+        const wantedKeys = new Set(wanted.map((g) => key(g.sport, g.entryType)));
+
+        for (const g of existing) {
+          if (wantedKeys.has(key(g.sport, g.entryType))) continue;
+          if (g.status !== "NOT_SET_UP" || g._count.matches > 0) {
+            throw new Forbidden("A game that is already set up can't be unticked.");
+          }
+          await tx.game.delete({ where: { id: g.id } });
+        }
+        const fresh = wanted.filter((g) => !have.has(key(g.sport, g.entryType)));
+        if (fresh.length) {
+          await tx.game.createMany({
+            data: fresh.map((g) => ({
+              tournamentId: t.id,
+              sport: g.sport as Sport,
+              entryType: g.entryType as EntryType,
+              status: g.sport === "CRICKET" ? ("COMING_SOON" as const) : ("NOT_SET_UP" as const),
+            })),
+          });
+        }
+        if (plan) await applyImport(tx, { tournamentId: t.id, byId, fileName, plan });
+        return t.id;
+      },
+      { timeout: 30_000 },
+    );
+    return { ok: true, tournamentId };
+  } catch (error) {
+    if (error instanceof Forbidden) return { ok: false, error: error.message };
+    if (error instanceof z.ZodError) {
+      return { ok: false, error: error.issues[0]?.message ?? "That didn't work." };
+    }
+    throw error;
+  }
+}

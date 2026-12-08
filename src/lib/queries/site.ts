@@ -1,0 +1,984 @@
+import type { EntryType, MatchStatus, Sport } from "@/generated/prisma/client";
+import { db } from "@/lib/db";
+import {
+  formatCalendarDate,
+  formatDate,
+  formatDay,
+  formatTime,
+  formatWhen,
+  initials,
+  istDayKey,
+  tournamentStatus,
+} from "@/lib/format";
+import { SPORT_NAME, SPORT_ORDER, gameName } from "@/lib/games";
+import { CARROM_TARGET } from "@/lib/scoring/carrom";
+import type { CarromRound, Score } from "@/lib/scoring/reduce";
+import { computeStandings, type StandingsRow } from "@/lib/standings";
+
+/** Data for the public site (stream A): home, game, match, cricket. Server only. */
+
+// ───────────── names ─────────────
+
+type Member = { person: { name: string } };
+type EntryRow = { id: string; members: Member[] } | null;
+
+const firstName = (name: string) => name.split(/\s+/)[0] ?? name;
+
+/** "Dev", "Meera & Aditya": members' first names, as the mocks show them. */
+export function entryName(entry: EntryRow): string | null {
+  if (!entry?.members.length) return null;
+  return entry.members.map((m) => firstName(m.person.name)).join(" & ");
+}
+
+/** Avatar initials: "DM" for Dev Malhotra, "MA" for a pair. */
+function entryInitials(entry: EntryRow): string {
+  if (!entry?.members.length) return "";
+  if (entry.members.length === 1) return initials(entry.members[0]!.person.name);
+  return entry.members
+    .map((m) => m.person.name[0] ?? "")
+    .join("")
+    .toUpperCase();
+}
+
+/** "Winner of QF 2", "1st in Group A", "2nd in the table" for a side that isn't known yet. */
+function sourceName(seed: string | null, feederLabel: string | null | undefined): string {
+  if (feederLabel) return `Winner of ${feederLabel}`;
+  const m = seed?.match(/^([A-Z]?)(\d+)$/);
+  if (!m) return "To be decided";
+  const n = Number(m[2]);
+  const place = n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`;
+  return m[1] ? `${place} in Group ${m[1]}` : `${place} in the table`;
+}
+
+/** "Dec 2026" from "TH Office Games · Dec 2026". */
+export function shortName(name: string): string {
+  const i = name.lastIndexOf(" · ");
+  return i >= 0 ? name.slice(i + 3) : name;
+}
+
+// ───────────── scores ─────────────
+
+function scoreOf(raw: unknown): Score {
+  const s = (raw ?? {}) as Partial<Score>;
+  return {
+    mode: s.mode ?? null,
+    games: s.games ?? [],
+    current: s.current ?? null,
+    serving: s.serving ?? null,
+    rounds: s.rounds,
+    retired: s.retired,
+    walkover: s.walkover,
+  };
+}
+
+function gamesWon(score: Score): [number, number] {
+  let a = 0;
+  let b = 0;
+  for (const g of score.games) {
+    if (g.a > g.b) a++;
+    else if (g.b > g.a) b++;
+  }
+  return [a, b];
+}
+
+const isFinished = (s: MatchStatus) => s === "DONE" || s === "WALKOVER";
+
+// ───────────── tournaments ─────────────
+
+export type TournamentSummary = {
+  id: string;
+  name: string;
+  shortName: string;
+  startsOn: Date;
+  endsOn: Date;
+  status: "UPCOMING" | "RUNNING" | "ENDED";
+};
+
+async function tournaments(now: Date): Promise<TournamentSummary[]> {
+  const rows = await db.tournament.findMany({ orderBy: { startsOn: "desc" } });
+  return rows.map((t) => ({
+    id: t.id,
+    name: t.name,
+    shortName: shortName(t.name),
+    startsOn: t.startsOn,
+    endsOn: t.endsOn,
+    status: tournamentStatus(t, now),
+  }));
+}
+
+/** The tournament running today (IST), or null. Only one runs at a time. */
+export async function getCurrentTournament(now = new Date()) {
+  return (await tournaments(now)).find((t) => t.status === "RUNNING") ?? null;
+}
+
+// ───────────── shared match pieces ─────────────
+
+const entrySelect = {
+  select: { id: true, members: { select: { person: { select: { name: true } } } } },
+} as const;
+
+const matchSelect = {
+  id: true,
+  stage: true,
+  round: true,
+  slot: true,
+  label: true,
+  bestOf: true,
+  status: true,
+  score: true,
+  venue: true,
+  scheduledAt: true,
+  startedAt: true,
+  finishedAt: true,
+  noShowAt: true,
+  seedA: true,
+  seedB: true,
+  entryAId: true,
+  entryBId: true,
+  winnerEntryId: true,
+  entryA: entrySelect,
+  entryB: entrySelect,
+  feeders: { select: { label: true, nextSide: true } },
+} as const;
+
+type MatchBase = {
+  id: string;
+  stage: "GROUP" | "KNOCKOUT";
+  round: number;
+  slot: number;
+  label: string | null;
+  bestOf: number;
+  status: MatchStatus;
+  score: unknown;
+  venue: string | null;
+  scheduledAt: Date | null;
+  startedAt: Date | null;
+  finishedAt: Date | null;
+  noShowAt: Date | null;
+  seedA: string | null;
+  seedB: string | null;
+  entryAId: string | null;
+  entryBId: string | null;
+  winnerEntryId: string | null;
+  entryA: EntryRow;
+  entryB: EntryRow;
+  feeders: { label: string | null; nextSide: "A" | "B" | null }[];
+};
+
+function sideNames(m: MatchBase) {
+  const feeder = (s: "A" | "B") => m.feeders.find((f) => f.nextSide === s)?.label;
+  const a = entryName(m.entryA);
+  const b = entryName(m.entryB);
+  return {
+    a: a ?? sourceName(m.seedA, feeder("A")),
+    b: b ?? sourceName(m.seedB, feeder("B")),
+    aKnown: a !== null,
+    bKnown: b !== null,
+  };
+}
+
+/** The side that withdrew in a walkover. */
+function withdrewName(m: MatchBase): string {
+  const score = scoreOf(m.score);
+  const { a, b } = sideNames(m);
+  const side = score.walkover?.withdrew ?? (m.winnerEntryId === m.entryAId ? "B" : "A");
+  return side === "A" ? a : b;
+}
+
+/** A row in a "Matches" list. */
+export type MatchRow = {
+  id: string;
+  a: string;
+  b: string;
+  /** "QF 4" or "Group A" (knockout games), "Board 1" (table games). */
+  round: string;
+  venue: string | null;
+  /** "Started 2:40 pm", "Thu 3 Dec, 1:00 pm", "Mon 30 Nov", "Kabir withdrew". */
+  when: string;
+  status: MatchStatus;
+  /** "Live · 1–0", "Upcoming", "Done · 2–1", "Walkover". */
+  statusText: string;
+};
+
+function matchRow(m: MatchBase, now: Date): MatchRow {
+  const { a, b } = sideNames(m);
+  const [ga, gb] = gamesWon(scoreOf(m.score));
+  let when = "";
+  if (m.status === "LIVE") when = m.startedAt ? `Started ${formatTime(m.startedAt)}` : "Started";
+  else if (m.status === "WALKOVER") when = `${withdrewName(m)} withdrew`;
+  else if (m.status === "DONE") {
+    const at = m.scheduledAt ?? m.finishedAt;
+    when = at ? (formatDay(at, now) === "Today" ? formatWhen(at, now) : formatDate(at)) : "";
+  } else when = m.scheduledAt ? formatWhen(m.scheduledAt, now) : "";
+  const statusText =
+    m.status === "LIVE"
+      ? `Live · ${ga}–${gb}`
+      : m.status === "DONE"
+        ? `Done · ${ga}–${gb}`
+        : m.status === "WALKOVER"
+          ? "Walkover"
+          : m.status === "UPCOMING"
+            ? "Upcoming"
+            : "Waiting";
+  return {
+    id: m.id,
+    a,
+    b,
+    round: m.label ?? "",
+    venue: m.venue,
+    when,
+    status: m.status,
+    statusText,
+  };
+}
+
+/** Live first, then upcoming by time, then finished (knockout rounds latest first, then groups). */
+function listOrder(x: MatchBase, y: MatchBase): number {
+  const rank = (m: MatchBase) =>
+    m.status === "LIVE" ? 0 : m.status === "UPCOMING" ? 1 : isFinished(m.status) ? 2 : 3;
+  const r = rank(x) - rank(y);
+  if (r) return r;
+  const t = (m: MatchBase) => m.scheduledAt?.getTime() ?? 0;
+  if (rank(x) === 2) {
+    if (x.stage !== y.stage) return x.stage === "KNOCKOUT" ? -1 : 1;
+    if (x.stage === "KNOCKOUT") return y.round - x.round || x.slot - y.slot;
+    return t(y) - t(x) || x.slot - y.slot;
+  }
+  return t(x) - t(y) || x.slot - y.slot;
+}
+
+// ───────────── home ─────────────
+
+export type SportCard = {
+  sport: Sport;
+  name: string;
+  status: string;
+  live: boolean;
+  href: string;
+};
+
+export type LiveRow = {
+  id: string;
+  /** "Table Tennis singles · QF 4", "Carrom singles · Board 1". */
+  title: string;
+  a: string;
+  b: string;
+  games: string;
+  /** "Game 2 · 7–5", "Game 3 · Round 5 · 12–9". */
+  now: string;
+};
+
+export type MyMatch = {
+  id: string;
+  title: string;
+  opponent: string;
+  when: string;
+  venue: string | null;
+};
+
+export type Home = {
+  tournament: TournamentSummary | null;
+  cricketSoon: boolean;
+  sports: SportCard[];
+  live: LiveRow[];
+  mine: MyMatch[];
+  past: TournamentSummary[];
+};
+
+const ROUND_WORD: Record<string, { short: string; long: string }> = {
+  R16: { short: "last 16", long: "last 16" },
+  QF: { short: "QF", long: "quarterfinals" },
+  SF: { short: "SF", long: "semifinals" },
+  Final: { short: "final", long: "final" },
+};
+const roundKey = (label: string | null) => (label ?? "").split(" ")[0] ?? "";
+
+const ENTRY_WORD: Record<EntryType, string> = {
+  SINGLES: "Singles",
+  DOUBLES: "Doubles",
+  TEAM: "Team",
+};
+
+/** Where a game is: "QF" / "quarterfinals", "groups", "live", "from 7 Dec". */
+function gameStage(
+  g: {
+    status: string;
+    format: string | null;
+    startsOn: Date | null;
+    matches: Pick<MatchBase, "stage" | "status" | "label" | "round">[];
+  },
+  long: boolean,
+): string {
+  if (g.status === "NOT_SET_UP") {
+    return g.startsOn ? `from ${formatCalendarDate(g.startsOn).slice(4)}` : "not set up";
+  }
+  if (g.status === "ENDED") return "ended";
+  const open = g.matches.filter((m) => !isFinished(m.status));
+  if (!open.length) return "ended";
+  const group = open.filter((m) => m.stage === "GROUP");
+  if (group.length) {
+    if (g.format === "ROUND_ROBIN" || g.format === "ROUND_ROBIN_THEN_FINAL") {
+      return group.some((m) => m.status === "LIVE") ? "live" : "league";
+    }
+    return "groups";
+  }
+  const round = Math.min(...open.map((m) => m.round));
+  const word = ROUND_WORD[roundKey(open.find((m) => m.round === round)?.label ?? null)];
+  return word ? (long ? word.long : word.short) : "knockout";
+}
+
+export async function getHome(personId: string | null, now = new Date()): Promise<Home> {
+  const all = await tournaments(now);
+  const tournament = all.find((t) => t.status === "RUNNING") ?? null;
+  const past = all.filter((t) => t.status === "ENDED");
+  if (!tournament) return { tournament, cricketSoon: false, sports: [], live: [], mine: [], past };
+
+  const games = await db.game.findMany({
+    where: { tournamentId: tournament.id },
+    select: {
+      id: true,
+      sport: true,
+      entryType: true,
+      status: true,
+      format: true,
+      startsOn: true,
+      matches: { select: matchSelect },
+    },
+  });
+  const entryOrder: EntryType[] = ["SINGLES", "DOUBLES", "TEAM"];
+  games.sort((x, y) => entryOrder.indexOf(x.entryType) - entryOrder.indexOf(y.entryType));
+
+  const sports: SportCard[] = [];
+  for (const sport of SPORT_ORDER) {
+    const gs = games.filter((g) => g.sport === sport);
+    if (!gs.length) continue;
+    const soon = gs.every((g) => g.status === "COMING_SOON");
+    const status = soon
+      ? "Coming soon"
+      : gs.length === 1
+        ? `${ENTRY_WORD[gs[0]!.entryType]} · ${gameStage(gs[0]!, true)}`
+        : gs
+            .map((g, i) => {
+              const entry = ENTRY_WORD[g.entryType];
+              return `${i ? entry.toLowerCase() : entry} ${gameStage(g, false)}`;
+            })
+            .join(" · ");
+    const target = gs.find((g) => g.status !== "NOT_SET_UP") ?? gs[0]!;
+    sports.push({
+      sport,
+      name: SPORT_NAME[sport],
+      status,
+      live: gs.some((g) => g.matches.some((m) => m.status === "LIVE")),
+      href: sport === "CRICKET" ? "/cricket" : `/games/${target.id}`,
+    });
+  }
+
+  const live: LiveRow[] = [];
+  for (const g of games) {
+    for (const m of g.matches.filter((x) => x.status === "LIVE")) {
+      const score = scoreOf(m.score);
+      const [ga, gb] = gamesWon(score);
+      const { a, b } = sideNames(m);
+      const cur = score.current ?? score.games.at(-1) ?? { a: 0, b: 0 };
+      const gameNo = score.current ? score.games.length + 1 : score.games.length;
+      const round = g.sport === "CARROM" ? `Round ${(score.rounds?.length ?? 0) + 1} · ` : "";
+      live.push({
+        id: m.id,
+        title: `${gameName(g.sport, g.entryType)} · ${m.stage === "KNOCKOUT" ? m.label : m.venue}`,
+        a,
+        b,
+        games: `${ga} – ${gb}`,
+        now: `Game ${gameNo} · ${round}${cur.a}–${cur.b}`,
+      });
+    }
+  }
+
+  const mine: MyMatch[] = [];
+  if (personId) {
+    const rows = await db.match.findMany({
+      where: {
+        game: { tournamentId: tournament.id },
+        status: { in: ["LIVE", "UPCOMING"] },
+        OR: [
+          { entryA: { members: { some: { personId } } } },
+          { entryB: { members: { some: { personId } } } },
+        ],
+      },
+      select: {
+        ...matchSelect,
+        game: { select: { sport: true, entryType: true } },
+        entryA: {
+          select: {
+            ...entrySelect.select,
+            members: { select: { personId: true, person: { select: { name: true } } } },
+          },
+        },
+        entryB: {
+          select: {
+            ...entrySelect.select,
+            members: { select: { personId: true, person: { select: { name: true } } } },
+          },
+        },
+      },
+    });
+    rows.sort(
+      (x, y) =>
+        Number(y.status === "LIVE") - Number(x.status === "LIVE") ||
+        (x.scheduledAt?.getTime() ?? 0) - (y.scheduledAt?.getTime() ?? 0),
+    );
+    for (const m of rows) {
+      const meA = m.entryA?.members.some((x) => x.personId === personId);
+      const opponent = entryName(meA ? m.entryB : m.entryA);
+      if (!opponent) continue;
+      mine.push({
+        id: m.id,
+        title: `${gameName(m.game.sport, m.game.entryType)}${m.stage === "KNOCKOUT" && m.label ? ` · ${m.label}` : ""}`,
+        opponent,
+        when: m.scheduledAt ? formatWhen(m.scheduledAt, now) : "",
+        venue: m.venue,
+      });
+    }
+  }
+
+  return {
+    tournament,
+    cricketSoon: games.some((g) => g.sport === "CRICKET" && g.status === "COMING_SOON"),
+    sports,
+    live,
+    mine,
+    past,
+  };
+}
+
+// ───────────── game ─────────────
+
+export type BracketCard = {
+  id: string;
+  rows: { name: string; score: string; tone: "win" | "lose" | "tbd" | "plain" }[];
+  note: string;
+  live: boolean;
+};
+
+export type BracketColumn = {
+  /** "Quarterfinals" */
+  title: string;
+  /** "Semis" on the phone's round tabs */
+  tab: string;
+  round: number;
+  cards: BracketCard[];
+  /** First scheduled time in this round. */
+  startsAt: Date | null;
+};
+
+export type TableRow = StandingsRow & { name: string };
+
+export type GamePage = {
+  id: string;
+  sport: Sport;
+  entryType: EntryType;
+  name: string;
+  backLabel: string;
+  status: string;
+  format: string | null;
+  entries: number;
+  entryWord: string;
+  /** Pills for the sport's games (Singles / Doubles · 8 pairs). */
+  events: { label: string; href: string; current: boolean }[];
+  layout: "bracket" | "table" | "not-set-up";
+  startsOn: Date | null;
+  bracket: BracketColumn[];
+  tables: { group: string | null; rows: TableRow[] }[];
+  played: number;
+  groupTotal: number;
+  /** Final date for "Top 2 play the final on Fri 11 Dec". */
+  finalAt: Date | null;
+  hasGroups: boolean;
+  matches: MatchRow[];
+  anyLive: boolean;
+};
+
+const COLUMN: Record<string, { title: string; tab: string }> = {
+  R16: { title: "Last 16", tab: "Last 16" },
+  QF: { title: "Quarterfinals", tab: "Quarterfinals" },
+  SF: { title: "Semifinals", tab: "Semis" },
+  Final: { title: "Final", tab: "Final" },
+};
+
+function bracketCard(m: MatchBase, defaultBestOf: number, now: Date): BracketCard {
+  const { a, b, aKnown, bKnown } = sideNames(m);
+  const score = scoreOf(m.score);
+  const [ga, gb] = gamesWon(score);
+  const showGames = m.status === "LIVE" || m.status === "DONE";
+  const winA = isFinished(m.status) && m.winnerEntryId === m.entryAId;
+  const winB = isFinished(m.status) && m.winnerEntryId === m.entryBId;
+  const tone = (known: boolean, win: boolean, lose: boolean) =>
+    win ? "win" : lose ? "lose" : known ? "plain" : "tbd";
+  let what = "";
+  if (m.status === "DONE") what = "Done";
+  else if (m.status === "WALKOVER") what = `Walkover · ${withdrewName(m)} withdrew`;
+  else if (m.status === "LIVE") {
+    const cur = score.current ?? { a: 0, b: 0 };
+    what = `Live · game ${score.games.length + 1}, ${cur.a}–${cur.b}`;
+  } else if (m.noShowAt) what = "Waiting for the organiser";
+  else if (m.scheduledAt) what = formatWhen(m.scheduledAt, now);
+  const extra = m.bestOf !== defaultBestOf && !isFinished(m.status) ? ` · best of ${m.bestOf}` : "";
+  return {
+    id: m.id,
+    rows: [
+      { name: a, score: showGames ? String(ga) : "", tone: tone(aKnown, winA, winB) },
+      { name: b, score: showGames ? String(gb) : "", tone: tone(bKnown, winB, winA) },
+    ],
+    note: [m.label, what].filter(Boolean).join(" · ") + extra,
+    live: m.status === "LIVE",
+  };
+}
+
+export async function getGamePage(gameId: string, now = new Date()): Promise<GamePage | null> {
+  const g = await db.game.findUnique({
+    where: { id: gameId },
+    select: {
+      id: true,
+      sport: true,
+      entryType: true,
+      status: true,
+      format: true,
+      startsOn: true,
+      tournament: { select: { name: true } },
+      entries: {
+        select: { group: true, withdrawnAt: true, replacesId: true, ...entrySelect.select },
+      },
+      matches: { select: matchSelect },
+    },
+  });
+  if (!g || g.sport === "CRICKET") return null;
+
+  const siblings = await db.game.findMany({
+    where: { tournament: { name: g.tournament.name }, sport: g.sport },
+    select: {
+      id: true,
+      entryType: true,
+      status: true,
+      startsOn: true,
+      _count: { select: { entries: { where: { replacedBy: null } } } },
+    },
+    orderBy: { entryType: "asc" },
+  });
+  const countWord = (t: EntryType, n: number) =>
+    t === "DOUBLES" ? `${n} pair${n === 1 ? "" : "s"}` : `${n} player${n === 1 ? "" : "s"}`;
+  const events = siblings.map((s) => {
+    const current = s.id === g.id;
+    const detail =
+      s.status === "NOT_SET_UP"
+        ? s.startsOn
+          ? `from ${formatCalendarDate(s.startsOn)}`
+          : "not set up"
+        : countWord(s.entryType, s._count.entries);
+    return {
+      label: current ? ENTRY_WORD[s.entryType] : `${ENTRY_WORD[s.entryType]} · ${detail}`,
+      href: `/games/${s.id}`,
+      current,
+    };
+  });
+
+  const replaced = new Set(g.entries.map((e) => e.replacesId).filter(Boolean));
+  const current = g.entries.filter((e) => !replaced.has(e.id));
+  const matches = g.matches as MatchBase[];
+  const knockout = matches.filter((m) => m.stage === "KNOCKOUT");
+  const group = matches.filter((m) => m.stage === "GROUP");
+
+  const layout: GamePage["layout"] =
+    g.status === "NOT_SET_UP" || !g.format
+      ? "not-set-up"
+      : g.format === "KNOCKOUT" || g.format === "GROUPS_THEN_KNOCKOUT"
+        ? "bracket"
+        : "table";
+
+  const bestOfCount = new Map<number, number>();
+  for (const m of knockout) bestOfCount.set(m.bestOf, (bestOfCount.get(m.bestOf) ?? 0) + 1);
+  const defaultBestOf = [...bestOfCount.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? 3;
+  const rounds = [...new Set(knockout.map((m) => m.round))].sort((x, y) => x - y);
+  const bracket: BracketColumn[] = rounds.map((round) => {
+    const ms = knockout.filter((m) => m.round === round).sort((x, y) => x.slot - y.slot);
+    const key = roundKey(ms[0]?.label ?? null);
+    const times = ms.map((m) => m.scheduledAt).filter((d): d is Date => !!d);
+    return {
+      title: COLUMN[key]?.title ?? `Round ${round}`,
+      tab: COLUMN[key]?.tab ?? `Round ${round}`,
+      round,
+      cards: ms.map((m) => bracketCard(m, defaultBestOf, now)),
+      startsAt: times.length ? new Date(Math.min(...times.map((d) => d.getTime()))) : null,
+    };
+  });
+
+  const names = new Map(g.entries.map((e) => [e.id, entryName(e) ?? ""]));
+  const standings = computeStandings(
+    g.entries.map((e) => ({
+      id: e.id,
+      group: e.group,
+      withdrawnAt: e.withdrawnAt,
+      replacesId: e.replacesId,
+    })),
+    group,
+  );
+  const groups = [...new Set(standings.map((r) => r.group))];
+  const tables = groups.map((grp) => ({
+    group: grp,
+    rows: standings
+      .filter((r) => r.group === grp)
+      .map((r) => ({ ...r, name: names.get(r.entryId) ?? "" })),
+  }));
+
+  const final = knockout.find((m) => roundKey(m.label) === "Final");
+  return {
+    id: g.id,
+    sport: g.sport,
+    entryType: g.entryType,
+    name: SPORT_NAME[g.sport],
+    backLabel: shortName(g.tournament.name),
+    status: g.status,
+    format: g.format,
+    entries: current.length,
+    entryWord: countWord(g.entryType, current.length),
+    events,
+    layout,
+    startsOn: g.startsOn,
+    bracket,
+    tables,
+    played: group.filter((m) => isFinished(m.status)).length,
+    groupTotal: group.length,
+    finalAt: final?.scheduledAt ?? null,
+    hasGroups: g.format === "GROUPS_THEN_KNOCKOUT" || g.format === "GROUPS",
+    matches: matches
+      .filter((m) => m.status !== "WAITING")
+      .sort(listOrder)
+      .map((m) => matchRow(m, now)),
+    anyLive: matches.some((m) => m.status === "LIVE"),
+  };
+}
+
+// ───────────── match ─────────────
+
+export type MatchPage = {
+  id: string;
+  sport: Sport;
+  gameId: string;
+  gameName: string;
+  status: MatchStatus;
+  /** "QF 4 · Table 2 · Best of 3" */
+  info: string;
+  infoShort: string;
+  a: string;
+  b: string;
+  initialsA: string;
+  initialsB: string;
+  /** 700 or 500 */
+  boldA: boolean;
+  boldB: boolean;
+  noteA: string;
+  noteB: string;
+  /** Big numbers (current game, or games won when done). */
+  scoreline: { a: number; b: number } | null;
+  /** "Thu 3 Dec · 1:00 pm" or "Walkover" when there is no score to show. */
+  big: string | null;
+  bigLines: string[] | null;
+  sub: string;
+  games: {
+    n: string;
+    a: number | null;
+    b: number | null;
+    winner: "a" | "b" | null;
+    status: string;
+    tone: "ink" | "live" | "muted";
+  }[];
+  /** Carrom: rounds of the current (or last) game. */
+  rounds: { title: string; rows: { n: string; text: string }[] } | null;
+  foot: string;
+};
+
+function roundText(r: CarromRound, a: string, b: string): string {
+  const parts = [`${r.winner === "A" ? a : b} +${r.points}`];
+  if (r.queen) parts[0] += " · queen";
+  if (r.foulsA) parts.push(`${a} foul −${r.foulsA}`);
+  if (r.foulsB) parts.push(`${b} foul −${r.foulsB}`);
+  return parts.join(" · ");
+}
+
+export async function getMatchPage(matchId: string, now = new Date()): Promise<MatchPage | null> {
+  const m = await db.match.findUnique({
+    where: { id: matchId },
+    select: {
+      ...matchSelect,
+      game: { select: { id: true, sport: true, entryType: true } },
+      scorer: { select: { name: true } },
+      nextMatch: {
+        select: {
+          label: true,
+          entryAId: true,
+          entryBId: true,
+          seedA: true,
+          seedB: true,
+          entryA: entrySelect,
+          entryB: entrySelect,
+          feeders: { select: { id: true, label: true, nextSide: true } },
+        },
+      },
+      nextSide: true,
+      events: {
+        where: { type: { in: ["WALKOVER", "EDIT", "RESET"] } },
+        orderBy: { seq: "asc" },
+        select: { type: true, createdAt: true, by: { select: { name: true } } },
+      },
+    },
+  });
+  if (!m || m.game.sport === "CRICKET") return null;
+  const base = m as unknown as MatchBase;
+  const sport = m.game.sport;
+  const score = scoreOf(m.score);
+  const { a, b } = sideNames(base);
+  const [ga, gb] = gamesWon(score);
+  const carrom = sport === "CARROM";
+  const knockout = m.stage === "KNOCKOUT";
+  const scorer = m.scorer ? firstName(m.scorer.name) : null;
+
+  const infoParts = [knockout ? m.label : null, m.venue, `Best of ${m.bestOf}`];
+  const info = [...infoParts, carrom ? `games to ${CARROM_TARGET}` : null]
+    .filter(Boolean)
+    .join(" · ");
+  const infoShort = [...infoParts, carrom ? `to ${CARROM_TARGET}` : null]
+    .filter(Boolean)
+    .join(" · ");
+
+  const page: MatchPage = {
+    id: m.id,
+    sport,
+    gameId: m.game.id,
+    gameName: gameName(sport, m.game.entryType),
+    status: m.status,
+    info,
+    infoShort,
+    a,
+    b,
+    initialsA: entryInitials(m.entryA),
+    initialsB: entryInitials(m.entryB),
+    boldA: true,
+    boldB: true,
+    noteA: "",
+    noteB: "",
+    scoreline: null,
+    big: null,
+    bigLines: null,
+    sub: "",
+    games: [],
+    rounds: null,
+    foot: "",
+  };
+
+  // Last admin action after the latest reset.
+  const resets = m.events.map((e) => e.type).lastIndexOf("RESET");
+  const after = m.events.slice(resets + 1).reverse();
+  const edit = after.find((e) => e.type === "EDIT");
+  const walkover = after.find((e) => e.type === "WALKOVER");
+
+  const gameRows = (inPlay: boolean) => {
+    const rows: MatchPage["games"] = score.games.map((g, i) => {
+      const w = g.a > g.b ? "a" : g.b > g.a ? "b" : null;
+      return {
+        n: `Game ${i + 1}`,
+        a: g.a,
+        b: g.b,
+        winner: w,
+        status: w === "a" ? a : w === "b" ? b : "",
+        tone: "ink",
+      };
+    });
+    if (inPlay) {
+      if (score.current) {
+        rows.push({
+          n: `Game ${rows.length + 1}`,
+          a: score.current.a,
+          b: score.current.b,
+          winner: null,
+          status: "In play",
+          tone: "live",
+        });
+      }
+      const need = Math.floor(m.bestOf / 2) + 1;
+      const decided = Math.max(ga, gb) >= need;
+      while (!decided && rows.length < m.bestOf) {
+        rows.push({
+          n: `Game ${rows.length + 1}`,
+          a: null,
+          b: null,
+          winner: null,
+          status: "If needed",
+          tone: "muted",
+        });
+      }
+    }
+    return rows;
+  };
+
+  if (m.status === "LIVE") {
+    const cur = score.current ?? score.games.at(-1) ?? { a: 0, b: 0 };
+    const gameNo = score.current ? score.games.length + 1 : score.games.length;
+    page.scoreline = { a: cur.a, b: cur.b };
+    if (score.serving && !carrom && score.current) {
+      if (score.serving === "A") page.noteA = "Serving";
+      else page.noteB = "Serving";
+    }
+    const tally =
+      ga === gb
+        ? ga
+          ? ` · games ${ga}–${gb}`
+          : ""
+        : ` · ${ga > gb ? a : b} leads ${Math.max(ga, gb)}–${Math.min(ga, gb)} in games`;
+    page.sub = carrom
+      ? `Game ${gameNo} · Round ${(score.rounds?.length ?? 0) + 1} in play · games ${ga}–${gb}`
+      : `Game ${gameNo}${tally}`;
+    page.games = gameRows(true);
+    page.foot = [
+      scorer ? `Scored live by ${scorer}` : null,
+      m.startedAt ? `started ${formatTime(m.startedAt)}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  } else if (m.status === "DONE") {
+    const aWon = m.winnerEntryId === m.entryAId;
+    page.scoreline = { a: ga, b: gb };
+    page.boldA = aWon;
+    page.boldB = !aWon;
+    if (aWon) page.noteA = "Winner";
+    else page.noteB = "Winner";
+    page.sub = score.retired
+      ? `${score.retired === "A" ? a : b} couldn't continue`
+      : `${aWon ? a : b} wins ${Math.max(ga, gb)}–${Math.min(ga, gb)} in games`;
+    page.games = gameRows(false);
+    const fin = m.finishedAt
+      ? `finished ${formatTime(m.finishedAt)} ${istDayKey(m.finishedAt) === istDayKey(now) ? "today" : `on ${formatDate(m.finishedAt)}`}`
+      : null;
+    page.foot = [
+      scorer ? `Scored by ${scorer}` : null,
+      fin,
+      edit ? `Result edited by ${firstName(edit.by.name)}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  } else if (m.status === "WALKOVER") {
+    const aWon = m.winnerEntryId === m.entryAId;
+    page.boldA = aWon;
+    page.boldB = !aWon;
+    const note = knockout ? "Goes through" : "Winner";
+    if (aWon) page.noteA = note;
+    else page.noteB = note;
+    page.big = "Walkover";
+    page.bigLines = ["Walkover"];
+    page.sub = `${withdrewName(base)} withdrew · no games played`;
+    page.foot = walkover
+      ? `Recorded by ${firstName(walkover.by.name)} (admin) on ${formatDate(walkover.createdAt)}`
+      : "";
+  } else {
+    // Upcoming or waiting.
+    if (m.scheduledAt) {
+      page.big = `${formatDay(m.scheduledAt, now)} · ${formatTime(m.scheduledAt)}`;
+      page.bigLines = [formatDay(m.scheduledAt, now), formatTime(m.scheduledAt)];
+    }
+    if (m.noShowAt) page.sub = "Waiting for the organiser";
+    else if (m.nextMatch) {
+      const nm = m.nextMatch;
+      const otherSide = m.nextSide === "A" ? "B" : "A";
+      const otherEntry = otherSide === "A" ? nm.entryA : nm.entryB;
+      const feeder = nm.feeders.find((f) => f.nextSide === otherSide)?.label;
+      const other =
+        entryName(otherEntry) ??
+        sourceName(otherSide === "A" ? nm.seedA : nm.seedB, feeder).replace(/^W/, "the w");
+      page.sub = `Winner plays ${other} in ${nm.label}`;
+    }
+    page.foot = scorer
+      ? `Scorer: ${scorer}. The live score shows here as soon as ${scorer} starts the match.`
+      : "The live score shows here as soon as the match starts.";
+  }
+
+  if (carrom && score.rounds?.length && (m.status === "LIVE" || m.status === "DONE")) {
+    const n = score.current ? score.games.length + 1 : score.games.length;
+    page.rounds = {
+      title: `Rounds in game ${n}`,
+      rows: score.rounds.map((r, i) => ({ n: `Round ${i + 1}`, text: roundText(r, a, b) })),
+    };
+  }
+  return page;
+}
+
+// ───────────── people (admin only: includes phone numbers) ─────────────
+
+const GAME_SHORT: Record<Sport, string> = {
+  TABLE_TENNIS: "TT",
+  PICKLEBALL: "Pickleball",
+  FOOSBALL: "Foosball",
+  CARROM: "Carrom",
+  CRICKET: "Cricket",
+};
+const ENTRY_ORDER: EntryType[] = ["SINGLES", "DOUBLES", "TEAM"];
+const ROLE_ORDER = { Admin: 0, Scorer: 1, Player: 2 } as const;
+
+export type PersonRow = {
+  id: string;
+  name: string;
+  initials: string;
+  email: string;
+  phone: string | null;
+  role: "Admin" | "Scorer" | "Player";
+  /** "TT singles, Carrom doubles" in the current tournament. */
+  games: string[];
+};
+
+/** Everyone on the people list, admins first, then scorers, then players. Call only after an admin check. */
+export async function getPeople(q: string | undefined, now = new Date()) {
+  const tournament = await getCurrentTournament(now);
+  const people = await db.person.findMany({
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      isAdmin: true,
+      isScorer: true,
+      registrations: {
+        where: { tournamentId: tournament?.id ?? "" },
+        select: { games: { select: { game: { select: { sport: true, entryType: true } } } } },
+      },
+    },
+  });
+  const all: PersonRow[] = people.map((p) => {
+    const games = p.registrations
+      .flatMap((r) => r.games.map((g) => g.game))
+      // Cricket is "coming soon", so it isn't a game anyone is playing in yet.
+      .filter((g) => g.sport !== "CRICKET")
+      .sort(
+        (a, b) =>
+          SPORT_ORDER.indexOf(a.sport) - SPORT_ORDER.indexOf(b.sport) ||
+          ENTRY_ORDER.indexOf(a.entryType) - ENTRY_ORDER.indexOf(b.entryType),
+      )
+      .map((g) => `${GAME_SHORT[g.sport]} ${g.entryType.toLowerCase()}`);
+    return {
+      id: p.id,
+      name: p.name,
+      initials: initials(p.name),
+      email: p.email,
+      phone: p.phone,
+      role: p.isAdmin ? "Admin" : p.isScorer ? "Scorer" : "Player",
+      games,
+    };
+  });
+  all.sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
+  const counts = {
+    people: all.length,
+    admins: all.filter((p) => p.role === "Admin").length,
+    scorers: people.filter((p) => p.isScorer).length,
+  };
+  const needle = q?.trim().toLowerCase();
+  const rows = needle
+    ? all.filter((p) => p.name.toLowerCase().includes(needle) || p.email.includes(needle))
+    : all;
+  return { counts, rows };
+}

@@ -1,0 +1,138 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { cn } from "@/lib/cn";
+import type { Mode, Sport } from "@/lib/scoring/reduce";
+import type { Side } from "@/lib/scoring/types";
+
+const MODES: Record<Exclude<Sport, "FOOSBALL">, Record<Mode, string>> = {
+  CARROM: {
+    SIMPLE: "Who won the round and the points. No fouls.",
+    DETAILED: "Coins left, queen and fouls counted for you",
+  },
+  TABLE_TENNIS: {
+    SIMPLE: "Tap the side that won the point. No serve tracking.",
+    DETAILED: "Serve ring, deuce hint, first-server choice",
+  },
+  PICKLEBALL: {
+    SIMPLE: "Tap the side that won the rally. Side-outs and the server are handled silently.",
+    DETAILED: "Score call (4-2-1), server 1/2 shown",
+  },
+};
+
+/** Start match (Scorer-Start, W-Scorer-Start): who starts, Simple or Detailed, then go live. */
+export function StartForm({
+  matchId,
+  sport,
+  defaultMode,
+  nameA,
+  nameB,
+}: {
+  matchId: string;
+  sport: Sport;
+  defaultMode: Mode;
+  nameA: string;
+  nameB: string;
+}) {
+  const router = useRouter();
+  const [first, setFirst] = useState<Side>("A");
+  const [mode, setMode] = useState<Mode>(sport === "FOOSBALL" ? "SIMPLE" : defaultMode);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const askFirst = sport === "CARROM" || sport === "PICKLEBALL" || (sport === "TABLE_TENNIS" && mode === "DETAILED");
+
+  async function start() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const res = await fetch(`/api/matches/${matchId}/events`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ type: "START", mode, ...(askFirst ? { first } : {}) }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      const body = (await res?.json().catch(() => null)) as { error?: string } | null;
+      setError(body?.error ?? "Couldn't start the match. Check the connection and try again.");
+      setBusy(false);
+    }
+    // Started (or someone else started it): the page shows the pad.
+    router.refresh();
+  }
+
+  const radio = (on: boolean) =>
+    on ? "border-2 border-brand bg-select-bg" : "border border-border-strong bg-white";
+
+  return (
+    <>
+      {askFirst && (
+        <section aria-labelledby="first" className="flex flex-col gap-2.5 md:gap-3">
+          <h2 id="first" className="m-0 text-[16px] font-bold md:text-[18px]">
+            {sport === "CARROM" ? "Who breaks first?" : "Who serves first?"}
+          </h2>
+          <div role="radiogroup" aria-labelledby="first" className="grid grid-cols-2 gap-2 md:gap-2.5">
+            {(["A", "B"] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                role="radio"
+                aria-checked={first === s}
+                onClick={() => setFirst(s)}
+                className={cn("h-14 touch-manipulation rounded-[14px] text-[16px] text-ink md:h-[60px] md:text-[17px]", radio(first === s), first === s ? "font-bold" : "font-semibold")}
+              >
+                {s === "A" ? nameA : nameB}
+              </button>
+            ))}
+          </div>
+          <p className="m-0 text-[13px] text-muted md:text-[14px]">Swaps automatically each game.</p>
+        </section>
+      )}
+      {sport !== "FOOSBALL" && (
+        <section aria-labelledby="mode" className="flex flex-col gap-2.5">
+          <h2 id="mode" className="m-0 text-[16px] font-bold md:text-[18px]">
+            How do you want to score?
+          </h2>
+          <div role="radiogroup" aria-labelledby="mode" className="flex flex-col gap-2 md:grid md:grid-cols-2 md:gap-2.5">
+            {(["SIMPLE", "DETAILED"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={mode === m}
+                onClick={() => setMode(m)}
+                className={cn("touch-manipulation rounded-[14px] px-4 py-3.5 text-left text-ink", radio(mode === m))}
+              >
+                <b className="block text-[15px]">{m === "SIMPLE" ? "Simple" : "Detailed"}</b>
+                <span className="mt-0.5 block text-[13px] text-muted">{MODES[sport][m]}</span>
+              </button>
+            ))}
+          </div>
+          <p className="m-0 text-[13px] text-muted">You can switch any time during the match.</p>
+        </section>
+      )}
+      <span className="flex-1 md:hidden" />
+      {error && (
+        <p role="alert" className="m-0 text-[14px] font-semibold text-warn">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-col md:flex-row md:flex-wrap md:items-center md:gap-3 md:pt-2">
+        <button
+          type="button"
+          onClick={start}
+          disabled={busy}
+          className="h-14 touch-manipulation rounded-[14px] bg-brand text-[16px] font-bold text-white disabled:opacity-60 md:px-7"
+        >
+          Start match · goes live for everyone
+        </button>
+        <Link
+          href={`/scorer/matches/${matchId}/no-show`}
+          className="flex h-12 items-center justify-center mt-5 text-[14px] font-semibold text-muted-2 md:mt-0 md:px-2"
+        >
+          A player didn&apos;t turn up
+        </Link>
+      </div>
+    </>
+  );
+}

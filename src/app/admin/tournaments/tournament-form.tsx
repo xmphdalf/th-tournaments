@@ -1,0 +1,473 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { cn } from "@/lib/cn";
+import { gameName } from "@/lib/games";
+import { previewRegistrations, type ImportPreview } from "@/lib/import-actions";
+import { EVENT_GAMES } from "@/lib/import/plan";
+import type { EventKey, Issue } from "@/lib/import/registrations";
+import type { EntryType, Sport } from "@/generated/prisma/client";
+import { saveTournament } from "./actions";
+
+// Mocks: design/mock/Admin-NewTournament.dc.html (mode new and edit), M-Admin-NewTournament.dc.html.
+
+export type TournamentFormValues = {
+  id?: string;
+  name: string;
+  /** YYYY-MM-DD */
+  startsOn: string;
+  endsOn: string;
+  games: EventKey[];
+  lastImport: { fileName: string; text: string } | null;
+};
+
+const TICKABLE: EventKey[] = [
+  "TT_SINGLES",
+  "TT_DOUBLES",
+  "CARROM_SINGLES",
+  "CARROM_DOUBLES",
+  "FOOSBALL_SINGLES",
+  "PICKLEBALL_DOUBLES",
+];
+const DOUBLES = new Set<EventKey>(["TT_DOUBLES", "CARROM_DOUBLES", "PICKLEBALL_DOUBLES"]);
+const SHORT: Partial<Record<EventKey, string>> = {
+  TT_SINGLES: "TT singles",
+  TT_DOUBLES: "TT doubles",
+  CARROM_SINGLES: "Carrom singles",
+  CARROM_DOUBLES: "Carrom doubles",
+  FOOSBALL_SINGLES: "Foosball singles",
+  PICKLEBALL_DOUBLES: "Pickleball doubles",
+};
+
+const FIELD: Record<string, string> = {
+  name: "Name",
+  email: "Email · used to sign in",
+  phone: "Phone",
+  gender: "Gender",
+  games: "Games · each option matched",
+  partner_TT_DOUBLES: "Partner",
+  partner_CARROM_DOUBLES: "Partner",
+  partner_PICKLEBALL_DOUBLES: "Partner",
+  cricketOwner: "Saved for cricket, later",
+};
+
+const CTA: Record<Issue["kind"], [string, string] | null> = {
+  PAIR_CONFLICT: ["Choose pair", "Choose"],
+  NO_PARTNER: ["Pick partner", "Pick"],
+  PARTNER_NOT_FOUND: ["Pick partner", "Pick"],
+  NOT_WORK_EMAIL: ["Edit email", "Edit"],
+  UNKNOWN_GAME: null,
+};
+
+function eventName(e: EventKey) {
+  const g = EVENT_GAMES[e];
+  return gameName(g.sport as Sport, g.entryType as EntryType);
+}
+
+function count(n: number, one: string, many = `${one}s`) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+const label = "flex flex-col gap-1.5 text-[13px] font-semibold md:gap-2 md:text-[13.5px]";
+const input =
+  "h-12 min-w-0 rounded-[10px] border border-border-strong px-3 text-[15px] font-medium text-ink md:px-3.5";
+
+function FileIcon() {
+  return (
+    <span className="flex size-10 flex-none items-center justify-center rounded-[10px] bg-done-bg text-done">
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6" />
+      </svg>
+    </span>
+  );
+}
+
+export function TournamentForm({
+  mode,
+  initial,
+}: {
+  mode: "new" | "edit";
+  initial: TournamentFormValues;
+}) {
+  const router = useRouter();
+  const [games, setGames] = useState<EventKey[]>(initial.games);
+  const [file, setFile] = useState<string | null>(null);
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reading, startReading] = useTransition();
+  const [saving, startSaving] = useTransition();
+
+  function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    setError(null);
+    if (!f) return;
+    setFile(f.name);
+    const fd = new FormData();
+    fd.set("file", f);
+    startReading(async () => {
+      const res = await previewRegistrations(fd);
+      if (res.ok) setPreview(res.data);
+      else {
+        setPreview(null);
+        setError(res.error);
+      }
+    });
+  }
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    setError(null);
+    startSaving(async () => {
+      const res = await saveTournament(fd);
+      if (res.ok) router.push("/admin");
+      else setError(res.error);
+    });
+  }
+
+  const issues = preview?.issues ?? [];
+  const needLook = issues.length;
+  const repeats = preview ? preview.responses - preview.people - preview.badRows.length : 0;
+  const fileText = preview
+    ? mode === "edit"
+      ? `Re-uploaded today · ${count(preview.responses, "response")} · ${count(preview.newPeople, "new person", "new people")} since last time. Games already set up keep their fixtures.`
+      : `${count(preview.responses, "response")} · ${count(preview.people, "person", "people")}${repeats > 0 ? ` after removing ${count(repeats, "repeat submission")}` : ""}`
+    : (initial.lastImport?.text ?? "");
+  const fileName = file ?? initial.lastImport?.fileName ?? null;
+  const shown = [...TICKABLE.filter((k) => games.includes(k)), "CRICKET" as const];
+  const partnerQuestions =
+    preview?.columnMap.filter((c) => c.field?.startsWith("partner_")).length ?? 0;
+  const matched = preview
+    ? [
+        ...(["name", "email", "phone", "gender", "games"] as const)
+          .filter((f) => preview.columnMap.some((c) => c.field === f))
+          .map((f) => (f === "email" ? "work email" : f)),
+        ...(partnerQuestions ? [count(partnerQuestions, "partner question")] : []),
+      ].join(", ")
+    : "";
+  const button =
+    mode === "edit"
+      ? "Save changes"
+      : preview
+        ? `Create tournament · ${count(preview.people, "person", "people")}`
+        : "Create tournament";
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-[30px] md:gap-10">
+      {initial.id && <input type="hidden" name="tournamentId" value={initial.id} />}
+
+      <section aria-labelledby="s1" className="flex flex-col gap-3 md:gap-3.5">
+        <h2 id="s1" className="m-0 text-[16px] font-bold md:text-[18px]">
+          1 · Details
+        </h2>
+        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-[2fr_1fr_1fr] md:gap-3">
+          <label className={cn(label, "col-span-2 md:col-span-1")}>
+            Name
+            <input type="text" name="name" required defaultValue={initial.name} className={input} />
+          </label>
+          <label className={label}>
+            Starts
+            <input
+              type="date"
+              name="startsOn"
+              required
+              defaultValue={initial.startsOn}
+              className={input}
+            />
+          </label>
+          <label className={label}>
+            Ends
+            <input
+              type="date"
+              name="endsOn"
+              required
+              defaultValue={initial.endsOn}
+              className={input}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section aria-labelledby="s2" className="flex flex-col gap-2 md:gap-3.5">
+        <div className="mb-1 md:mb-0">
+          <h2 id="s2" className="m-0 text-[16px] font-bold md:text-[18px]">
+            2 · Games
+          </h2>
+          <p className="mt-1.5 mb-0 hidden text-[14px] text-muted md:block">
+            Tick the games on your form. You set up each one&apos;s format later.
+          </p>
+        </div>
+        <div className="grid gap-2 md:grid-cols-2">
+          {TICKABLE.map((k) => {
+            const on = games.includes(k);
+            return (
+              <label
+                key={k}
+                className="flex h-12 items-center gap-3 rounded-xl border border-select-border bg-select-bg px-3.5 text-[15px] font-semibold text-ink md:h-[52px] md:px-4"
+              >
+                <input
+                  type="checkbox"
+                  name="games"
+                  value={k}
+                  checked={on}
+                  onChange={() => setGames((g) => (on ? g.filter((x) => x !== k) : [...g, k]))}
+                  className="size-5 accent-brand"
+                />
+                {eventName(k)}
+              </label>
+            );
+          })}
+          <label className="flex h-12 items-center gap-3 rounded-xl border border-border bg-surface px-3.5 text-[15px] font-semibold text-muted md:h-[52px] md:px-4">
+            <input type="checkbox" disabled className="size-5 accent-brand" />
+            Box cricket
+            <span className="ml-auto text-[12.5px] font-medium text-muted md:text-[13px]">
+              <span className="md:hidden">Soon</span>
+              <span className="hidden md:inline">Coming soon</span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <section aria-labelledby="s3" className="flex flex-col gap-3.5 md:gap-4">
+        <div>
+          <h2 id="s3" className="m-0 text-[16px] font-bold md:text-[18px]">
+            3 · Registrations
+          </h2>
+          <p className="mt-1.5 mb-0 text-[13px] text-muted md:text-[14px]">
+            <span className="md:hidden">Google Forms › Responses › Download (.csv)</span>
+            <span className="hidden md:inline">
+              In Google Forms: Responses › Download responses (.csv). One row per person.
+            </span>
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3 rounded-[14px] border border-border p-3.5 md:gap-3.5 md:px-[18px] md:py-4">
+          <FileIcon />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14.5px] font-semibold md:text-[15px]">
+              {fileName ?? "No file yet"}
+            </span>
+            {(reading || fileText) && (
+              <span className="mt-0.5 block text-[12.5px] text-muted md:text-[13px]">
+                {reading ? "Reading…" : fileText}
+              </span>
+            )}
+          </span>
+          <input
+            id="file"
+            type="file"
+            name="file"
+            accept=".csv,text/csv"
+            onChange={onFile}
+            className="sr-only"
+          />
+          <label
+            htmlFor="file"
+            className="inline-flex h-11 cursor-pointer items-center px-2.5 text-[14px] font-semibold text-brand md:hidden"
+          >
+            {fileName ? "Change" : "Choose"}
+          </label>
+          <label
+            htmlFor="file"
+            className="hidden h-11 cursor-pointer items-center rounded-[10px] border border-border-strong bg-white px-3.5 text-[14px] font-semibold text-ink md:inline-flex"
+          >
+            {fileName ? "Choose another file" : "Choose file"}
+          </label>
+        </div>
+
+        {preview && (
+          <>
+            <div className="rounded-[14px] bg-surface px-4 py-3.5 text-[13.5px] leading-[1.6] text-muted-2 md:hidden">
+              <b className="text-ink">Matched:</b> {matched}.
+              {preview.columnMap.some((c) => c.field === "cricketOwner") &&
+                " The box cricket question is saved for later."}
+            </div>
+            <div className="hidden rounded-[14px] bg-surface px-5 py-[18px] md:block">
+              <div className="mb-2.5 text-[14px] font-bold">Form questions we matched</div>
+              <div className="grid grid-cols-[1fr_auto_1fr] gap-x-3.5 gap-y-2 text-[14px]">
+                {preview.columnMap
+                  .filter((c) => c.field !== "timestamp")
+                  .map((c, i) => (
+                    <Matched key={i} question={c.question} field={c.field} />
+                  ))}
+              </div>
+            </div>
+
+            <Summary preview={preview} shown={shown} />
+
+            {needLook > 0 && (
+              <div className="rounded-[14px] border border-warn-border bg-warn-soft px-3.5 py-1 md:px-5 md:py-1.5">
+                <div className="pt-2.5 pb-1 text-[14px] font-bold text-warn md:pt-3 md:pb-1.5">
+                  {needLook === 1 ? "1 row needs a look" : `${needLook} rows need a look`}
+                </div>
+                {issues.map((i, n) => {
+                  const cta = CTA[i.kind];
+                  const ev = i.event && SHORT[i.event] ? `${SHORT[i.event]}: ` : "";
+                  return (
+                    <div
+                      key={n}
+                      className="flex items-center gap-2.5 border-t border-warn-divider py-2.5 md:gap-3.5 md:py-3"
+                    >
+                      <span className="flex-1 text-[13.5px] leading-[1.45] md:text-[14.5px] md:leading-[normal]">
+                        <b className="font-semibold">{i.name}</b>
+                        <span className="block text-muted-2 md:inline">
+                          <span className="hidden md:inline"> · </span>
+                          {i.kind === "NOT_WORK_EMAIL" ? (
+                            <>
+                              <span className="md:hidden">Not a work email, can’t sign in</span>
+                              <span className="hidden md:inline">{i.detail}</span>
+                            </>
+                          ) : (
+                            `${ev}${i.detail}`
+                          )}
+                        </span>
+                      </span>
+                      {cta && (
+                        <Link
+                          href="#"
+                          className="inline-flex h-11 items-center px-1.5 text-[13.5px] font-semibold whitespace-nowrap text-brand no-underline md:px-3 md:text-[14px]"
+                        >
+                          <span className="md:hidden">{cta[1]}</span>
+                          <span className="hidden md:inline">{cta[0]}</span>
+                        </Link>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:border-t md:border-border md:pt-5">
+        <span
+          className={cn(
+            "flex-1 text-[14px]",
+            error ? "text-live-dark" : "hidden text-muted md:block",
+          )}
+        >
+          {error ??
+            (preview
+              ? `Everyone comes in as a Player.${needLook ? ` You can fix the ${needLook} rows now or later in People.` : ""}`
+              : "")}
+        </span>
+        <Link
+          href="/admin"
+          className="hidden h-[52px] items-center rounded-xl border border-border-strong px-5 text-[15px] font-semibold text-ink no-underline hover:text-ink md:inline-flex"
+        >
+          Cancel
+        </Link>
+        <button
+          type="submit"
+          disabled={saving || reading}
+          className="flex h-14 items-center justify-center rounded-[14px] bg-brand px-6 text-[16px] font-bold text-white hover:bg-brand-dark disabled:opacity-50 md:inline-flex md:h-[52px] md:rounded-xl md:text-[15px]"
+        >
+          {button}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Matched({ question, field }: { question: string; field: string | null }) {
+  const text = field ? FIELD[field] : "Not used";
+  const later = !field || field === "cricketOwner";
+  return (
+    <>
+      <span className="text-muted-2">{question}</span>
+      <span aria-hidden="true" className="text-placeholder">
+        →
+      </span>
+      <span className={cn("font-semibold", later ? "text-muted" : "text-ink")}>{text}</span>
+    </>
+  );
+}
+
+function Summary({ preview, shown }: { preview: ImportPreview; shown: EventKey[] }) {
+  const rows = shown.map((e) => {
+    const s = preview.summary.find((x) => x.event === e);
+    const signedUp = s?.signedUp ?? 0;
+    if (e === "CRICKET") {
+      return {
+        e,
+        name: "Box cricket",
+        n: `${signedUp} interested`,
+        ready: `Saved for later · ${preview.cricketOwners} want to own a team`,
+        readyShort: "Saved for later",
+        tone: "text-muted",
+      };
+    }
+    const look = s?.needLook ?? 0;
+    const kinds = preview.issues.filter((i) => i.event === e).map((i) => i.kind);
+    const lookText = !look
+      ? ""
+      : kinds.every((k) => k === "NO_PARTNER")
+        ? ` · ${look} ${look === 1 ? "needs" : "need"} a partner`
+        : ` · ${look} ${look === 1 ? "needs" : "need"} a look`;
+    const ready = DOUBLES.has(e)
+      ? `${count(s?.pairs ?? 0, "pair")}${lookText}`
+      : `${signedUp} ready${lookText}`;
+    return {
+      e,
+      name: eventName(e),
+      n: count(signedUp, "player"),
+      ready,
+      readyShort: ready,
+      tone: look ? "text-warn" : "text-done",
+    };
+  });
+  return (
+    <>
+      <div className="md:hidden">
+        {rows.map((r) => (
+          <div key={r.e} className="flex justify-between gap-3 border-t border-divider py-3">
+            <span>
+              <span className="block text-[15px] font-semibold">{r.name}</span>
+              <span className="mt-0.5 block text-[12.5px] text-muted">{r.n}</span>
+            </span>
+            <span className={cn("max-w-40 text-right text-[13px] font-semibold", r.tone)}>
+              {r.readyShort}
+            </span>
+          </div>
+        ))}
+      </div>
+      <table className="hidden w-full border-collapse text-[15px] tabular-nums md:table">
+        <thead>
+          <tr className="text-left text-[13px] text-muted">
+            <th scope="col" className="pb-2.5 font-semibold">
+              Game
+            </th>
+            <th scope="col" className="pb-2.5 font-semibold">
+              Signed up
+            </th>
+            <th scope="col" className="pb-2.5 font-semibold">
+              Ready
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.e} className="border-t border-divider">
+              <td className="py-[13px] font-semibold">{r.name}</td>
+              <td className="py-[13px] text-muted-2">{r.n}</td>
+              <td className={cn("py-[13px] font-semibold", r.tone)}>{r.ready}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
