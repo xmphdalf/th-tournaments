@@ -345,6 +345,17 @@ export function GameManage({
         ))}
       </div>
 
+      {game.unplaced.length > 0 && (
+        <p
+          id="unplaced"
+          className="m-0 rounded-xl border border-dashed border-warn-dot bg-warn-bg px-4 py-3 text-[14px] text-warn"
+        >
+          <b>Not in the draw yet:</b> {game.unplaced.join(", ")}. They signed up after the fixtures
+          were made, so they don&apos;t play unless you bring them in (for example with Replace when
+          someone doesn&apos;t turn up).
+        </p>
+      )}
+
       <p className="m-0 hidden text-[13px] text-muted md:block">
         Edit changes the time, table, scorer or result, or records a walkover. If a new result
         changes who goes through, you&apos;ll see what resets before saving. Players in a match

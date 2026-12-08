@@ -8,11 +8,12 @@ const ATTENTION: Record<Attention["kind"], { box: string; dot: string; action: s
   noShow: { box: "bg-live-bg", dot: "bg-live", action: "Decide" },
   noScorer: { box: "bg-warn-bg", dot: "bg-warn-dot", action: "Assign" },
   setUp: { box: "bg-surface", dot: "bg-brand", action: "Set up" },
+  unplaced: { box: "bg-surface", dot: "bg-brand", action: "See who" },
 };
 
 function attentionHref(a: Attention): string {
   if (a.kind === "noShow") return `/admin/matches/${a.matchId}/no-show`;
-  if (a.kind === "noScorer") return a.href;
+  if (a.kind === "noScorer" || a.kind === "unplaced") return a.href;
   return `/admin/games/${a.gameId}/setup`;
 }
 

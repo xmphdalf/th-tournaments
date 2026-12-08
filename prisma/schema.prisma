@@ -148,6 +148,8 @@ model Registration {
   cricketOwner Boolean? // "Own a box cricket team without playing?", saved for later
   /// Every event ticked on the form: [{ event, partnerText }], also for games not added yet.
   events       Json               @default("[]")
+  /// First upload that brought this person in; later uploads keep it.
+  createdAt    DateTime           @default(now())
   games        RegistrationGame[]
 
   @@unique([tournamentId, personId])

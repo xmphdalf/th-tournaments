@@ -107,7 +107,8 @@ export type GameRow = {
 export type Attention =
   | { kind: "noShow"; matchId: string; title: string; detail: string; detailPhone: string }
   | { kind: "noScorer"; href: string; title: string; detail: string }
-  | { kind: "setUp"; gameId: string; title: string; titlePhone: string; detail: string };
+  | { kind: "setUp"; gameId: string; title: string; titlePhone: string; detail: string }
+  | { kind: "unplaced"; href: string; title: string; detail: string };
 
 /** Everything on the admin tournament page (Admin-Games). */
 export async function tournamentOverview(tournamentId: string) {
@@ -270,6 +271,20 @@ export async function tournamentOverview(tournamentId: string) {
     }
   }
 
+  // Signed up after the game was set up: not in the draw yet (requirements §5.7).
+  for (const g of games) {
+    if (g.status !== "RUNNING") continue;
+    const names = await unplacedFor(g.id);
+    if (!names.length) continue;
+    const game = gameName(g.sport, g.entryType);
+    attention.push({
+      kind: "unplaced",
+      href: `/admin/games/${g.id}#unplaced`,
+      title: `${names.length === 1 ? "1 new player isn't" : `${names.length} new players aren't`} in ${game}`,
+      detail: `${names.map(firstName).join(", ")} signed up after the fixtures were made`,
+    });
+  }
+
   if (noScorerCount) {
     const first = noScorer[0]!;
     const detail =
@@ -332,8 +347,34 @@ const matchSelect = {
 } as const;
 
 /** A game with its matches, for Admin-Game and the sheets over it. */
+/**
+ * People who signed up after a game was set up and so aren't in its draw (requirements §5.7:
+ * they appear as unplaced and the admin decides). People left out at set-up don't count.
+ */
+export async function unplacedFor(gameId: string): Promise<string[]> {
+  const first = await db.match.findFirst({
+    where: { gameId },
+    orderBy: { createdAt: "asc" },
+    select: { createdAt: true },
+  });
+  if (!first) return [];
+  const rows = await db.registrationGame.findMany({
+    where: {
+      gameId,
+      registration: {
+        createdAt: { gt: first.createdAt },
+        person: { entries: { none: { entry: { gameId } } } },
+      },
+    },
+    select: { registration: { select: { person: { select: { name: true } } } } },
+    orderBy: { registration: { person: { name: "asc" } } },
+  });
+  return rows.map((r) => r.registration.person.name);
+}
+
 export async function gameDetail(gameId: string) {
-  return db.game.findUnique({
+  const unplaced = await unplacedFor(gameId);
+  const game = await db.game.findUnique({
     where: { id: gameId },
     include: {
       tournament: true,
@@ -344,6 +385,7 @@ export async function gameDetail(gameId: string) {
       },
     },
   });
+  return game && { ...game, unplaced };
 }
 export type GameDetail = NonNullable<Awaited<ReturnType<typeof gameDetail>>>;
 export type DetailMatch = GameDetail["matches"][number];
