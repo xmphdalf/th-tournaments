@@ -46,7 +46,7 @@ export default async function GamePageRoute({
 
   return (
     <>
-      <AppHeader back={{ label: g.backLabel, href: "/" }} />
+      <AppHeader back={{ label: g.backLabel, href: g.backHref }} />
       {g.anyLive && <AutoRefresh />}
       <main className="mx-auto flex max-w-[1104px] flex-col gap-6 px-5 pt-5 pb-8 leading-[normal] text-ink md:gap-9 md:px-8 md:pt-10 md:pb-20">
         <Header g={g} view={view} />
@@ -124,7 +124,7 @@ function Header({ g, view }: { g: GamePage; view: View }) {
     <>
       <div className="flex flex-col gap-[18px]">
         <Link
-          href="/"
+          href={g.backHref}
           className="hidden text-[14px] font-medium text-muted no-underline hover:text-muted md:block"
         >
           ← {g.backLabel}

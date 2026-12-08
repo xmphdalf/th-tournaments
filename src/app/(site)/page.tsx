@@ -13,10 +13,20 @@ import { getHome, type MyMatch } from "@/lib/queries/site";
 
 // Mocks: design/mock/Main.dc.html (role: player / viewer / scorer), Home-Viewer;
 // M-Home.dc.html (role), M-Home-Viewer, M-Home-Scorer.
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ t?: string | string[] }>;
+}) {
   const viewer = await requireSession();
-  const home = await getHome(viewer.personId);
+  const { t: pastId } = await searchParams;
+  const home = await getHome(
+    viewer.personId,
+    new Date(),
+    typeof pastId === "string" ? pastId : undefined,
+  );
   const t = home.tournament;
+  const ended = t?.status === "ENDED";
 
   return (
     <>
@@ -43,6 +53,11 @@ export default async function HomePage() {
 
         {t ? (
           <section aria-labelledby="tour" className="flex flex-col gap-3.5 px-5 md:gap-5 md:px-0">
+            {ended && (
+              <Link href="/" className="text-[14px] font-medium text-muted no-underline">
+                ← Home
+              </Link>
+            )}
             <div className="md:flex md:flex-wrap md:items-center md:gap-3">
               <h1
                 id="tour"
@@ -52,11 +67,11 @@ export default async function HomePage() {
               </h1>
               <div className="mt-2 flex items-center gap-2.5 md:contents">
                 <Chip
-                  tone="done"
-                  dot
+                  tone={ended ? "neutral" : "done"}
+                  dot={!ended}
                   className="h-6 gap-1.5 px-[9px] text-[12px] md:h-[26px] md:px-2.5 md:text-[12.5px]"
                 >
-                  Running
+                  {ended ? "Ended" : "Running"}
                 </Chip>
                 <span className="hidden flex-1 md:block" />
                 <span className="text-[13px] text-muted md:text-[14px]">
@@ -184,25 +199,26 @@ export default async function HomePage() {
           </section>
         )}
 
-        <section aria-labelledby="past" className="flex flex-col gap-2.5 px-5 md:gap-3.5 md:px-0">
-          <h2 id="past" className="m-0 text-[18px] font-bold md:text-[20px]">
-            Past tournaments
-          </h2>
-          {home.past.length ? (
-            home.past.map((p) => (
-              <p key={p.id} className="m-0 border-t border-divider py-4 text-[16px] font-semibold">
+        {/* No past tournaments: hide the section (design.md §5). Each opens read-only. */}
+        {home.past.length > 0 && (
+          <section aria-labelledby="past" className="flex flex-col gap-2.5 px-5 md:gap-3.5 md:px-0">
+            <h2 id="past" className="m-0 text-[18px] font-bold md:text-[20px]">
+              Past tournaments
+            </h2>
+            {home.past.map((p) => (
+              <Link
+                key={p.id}
+                href={`/?t=${p.id}`}
+                className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-divider py-4 text-[16px] font-semibold text-ink no-underline hover:text-ink"
+              >
                 {p.name}
-                <span className="ml-3 text-[14px] font-normal text-muted">
+                <span className="text-[14px] font-normal whitespace-nowrap text-muted">
                   {formatDateRange(p.startsOn, p.endsOn)}
                 </span>
-              </p>
-            ))
-          ) : (
-            <EmptyState className="p-5 text-[14px] md:p-6 md:text-[15px]">
-              None yet. {t?.shortName ?? "This tournament"} will show here once it&apos;s over.
-            </EmptyState>
-          )}
-        </section>
+              </Link>
+            ))}
+          </section>
+        )}
       </main>
     </>
   );

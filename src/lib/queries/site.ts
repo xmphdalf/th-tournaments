@@ -327,10 +327,19 @@ function gameStage(
   return word ? (long ? word.long : word.short) : "knockout";
 }
 
-export async function getHome(personId: string | null, now = new Date()): Promise<Home> {
+/**
+ * Home: the running tournament, or with `pastId` an ended one, read-only (requirements §2:
+ * past tournaments stay viewable). A past one has no live or "your matches".
+ */
+export async function getHome(
+  personId: string | null,
+  now = new Date(),
+  pastId?: string,
+): Promise<Home> {
   const all = await tournaments(now);
-  const tournament = all.find((t) => t.status === "RUNNING") ?? null;
-  const past = all.filter((t) => t.status === "ENDED");
+  const viewing = pastId ? all.find((t) => t.id === pastId && t.status === "ENDED") : undefined;
+  const tournament = viewing ?? all.find((t) => t.status === "RUNNING") ?? null;
+  const past = all.filter((t) => t.status === "ENDED" && t.id !== viewing?.id);
   if (!tournament) return { tournament, cricketSoon: false, sports: [], live: [], mine: [], past };
 
   const games = await db.game.findMany({
@@ -374,7 +383,7 @@ export async function getHome(personId: string | null, now = new Date()): Promis
   }
 
   const live: LiveRow[] = [];
-  for (const g of games) {
+  for (const g of viewing ? [] : games) {
     for (const m of g.matches.filter((x) => x.status === "LIVE")) {
       const score = scoreOf(m.score);
       const [ga, gb] = gamesWon(score);
@@ -394,7 +403,7 @@ export async function getHome(personId: string | null, now = new Date()): Promis
   }
 
   const mine: MyMatch[] = [];
-  if (personId) {
+  if (personId && !viewing) {
     const rows = await db.match.findMany({
       where: {
         game: { tournamentId: tournament.id },
@@ -478,6 +487,8 @@ export type GamePage = {
   entryType: EntryType;
   name: string;
   backLabel: string;
+  /** Home, or the past tournament's read-only view once it has ended. */
+  backHref: string;
   status: string;
   format: string | null;
   entries: number;
@@ -543,7 +554,7 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
       status: true,
       format: true,
       startsOn: true,
-      tournament: { select: { name: true } },
+      tournament: { select: { id: true, name: true, startsOn: true, endsOn: true } },
       entries: {
         select: { group: true, withdrawnAt: true, replacesId: true, ...entrySelect.select },
       },
@@ -553,7 +564,7 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
   if (!g || g.sport === "CRICKET") return null;
 
   const siblings = await db.game.findMany({
-    where: { tournament: { name: g.tournament.name }, sport: g.sport },
+    where: { tournamentId: g.tournament.id, sport: g.sport },
     select: {
       id: true,
       entryType: true,
@@ -635,6 +646,7 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
     entryType: g.entryType,
     name: SPORT_NAME[g.sport],
     backLabel: shortName(g.tournament.name),
+    backHref: tournamentStatus(g.tournament) === "ENDED" ? `/?t=${g.tournament.id}` : "/",
     status: g.status,
     format: g.format,
     entries: current.length,
