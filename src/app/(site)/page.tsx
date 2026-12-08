@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AddToCalendar } from "@/components/site/add-to-calendar";
 import { AutoRefresh } from "@/components/site/auto-refresh";
 import { AppHeader } from "@/components/shell/app-header";
 import { ButtonLink } from "@/components/ui/button";
@@ -6,6 +7,7 @@ import { Chip, LiveTag } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LogoMark } from "@/components/ui/logo";
 import { SportIcon } from "@/components/ui/sport";
+import { calendarLinks, type CalendarLinks } from "@/lib/calendar-links";
 import { cn } from "@/lib/cn";
 import { formatDateRange } from "@/lib/format";
 import { requireSession } from "@/lib/guards";
@@ -25,6 +27,8 @@ export default async function HomePage({
     new Date(),
     typeof pastId === "string" ? pastId : undefined,
   );
+  const next = home.mine[0];
+  const nextCalendar = next?.calendar ? await calendarLinks(next.id, next.calendar) : null;
   const t = home.tournament;
   const ended = t?.status === "ENDED";
 
@@ -46,7 +50,12 @@ export default async function HomePage({
             </div>
             <div className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-5 md:grid md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] md:gap-3 md:overflow-visible md:px-0">
               {home.mine.map((m, i) => (
-                <MyMatchCard key={m.id} match={m} next={i === 0} />
+                <MyMatchCard
+                  key={m.id}
+                  match={m}
+                  next={i === 0}
+                  calendar={i === 0 ? nextCalendar : null}
+                />
               ))}
             </div>
           </section>
@@ -228,36 +237,67 @@ export default async function HomePage({
   );
 }
 
-function MyMatchCard({ match, next }: { match: MyMatch; next: boolean }) {
+function MyMatchCard({
+  match,
+  next,
+  calendar,
+}: {
+  match: MyMatch;
+  next: boolean;
+  calendar: CalendarLinks | null;
+}) {
+  // The whole card opens the match (a stretched link), so "Add to calendar" can sit inside it.
   return (
-    <Link
-      href={`/matches/${match.id}`}
+    <div
       className={cn(
-        "relative flex w-[290px] flex-none snap-start flex-col gap-3.5 overflow-hidden rounded-[18px] p-5 no-underline md:w-auto md:gap-[18px] md:rounded-[20px] md:p-6",
-        next ? "bg-brand text-white hover:text-white" : "bg-surface text-ink hover:text-ink",
+        "relative flex w-[290px] flex-none snap-start flex-col gap-3.5 rounded-[18px] p-5 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-brand md:w-auto md:gap-[18px] md:rounded-[20px] md:p-6",
+        next ? "bg-brand text-white" : "bg-surface text-ink",
       )}
     >
       {next && (
-        <LogoMark className="absolute -top-[30px] -right-[30px] hidden h-[166px] w-[150px] text-white opacity-[0.08] md:block" />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 hidden overflow-hidden rounded-[20px] md:block"
+        >
+          <LogoMark className="absolute -top-[30px] -right-[30px] h-[166px] w-[150px] text-white opacity-[0.08]" />
+        </span>
       )}
       <span
-        className={cn("relative text-[13px] font-semibold", next ? "text-white/85" : "text-muted")}
+        className={cn(
+          "pointer-events-none relative text-[13px] font-semibold",
+          next ? "text-white/85" : "text-muted",
+        )}
       >
         {match.title}
       </span>
-      <span className="relative text-[26px] font-bold tracking-[-0.02em] md:text-[30px]">
+      <Link
+        href={`/matches/${match.id}`}
+        className={cn(
+          "text-[26px] font-bold tracking-[-0.02em] no-underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-none md:text-[30px]",
+          next ? "text-white hover:text-white" : "text-ink hover:text-ink",
+        )}
+      >
         vs {match.opponent}
-      </span>
+        <span className="sr-only">
+          , {match.title}, {match.when}
+          {match.venue ? `, ${match.venue}` : ""}
+        </span>
+      </Link>
       <span
         className={cn(
-          "relative flex justify-between text-[14px]",
+          "pointer-events-none relative flex justify-between text-[14px]",
           next ? "text-white/90" : "text-muted",
         )}
       >
         <b className={cn("font-bold", next ? "text-white" : "text-ink")}>{match.when}</b>
         <span>{match.venue}</span>
       </span>
-    </Link>
+      {calendar && (
+        <div className="relative z-10 self-start">
+          <AddToCalendar google={calendar.google} ics={calendar.ics} tone="brand" align="start" />
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -1,5 +1,6 @@
 import { isWorkAddress } from "@/lib/people";
 import type { EntryType, MatchStatus, Sport } from "@/generated/prisma/client";
+import type { CalendarEvent } from "@/lib/calendar";
 import { db } from "@/lib/db";
 import {
   agree,
@@ -282,6 +283,7 @@ export type MyMatch = {
   opponent: string;
   when: string;
   venue: string | null;
+  calendar: Omit<CalendarEvent, "details"> | null;
 };
 
 export type Home = {
@@ -451,6 +453,7 @@ export async function getHome(
         (x.scheduledAt?.getTime() ?? 0) - (y.scheduledAt?.getTime() ?? 0),
     );
     for (const m of rows) {
+      const sides = sideNames(m as unknown as MatchBase);
       const meA = m.entryA?.members.some((x) => x.personId === personId);
       const opponent = entryName(meA ? m.entryB : m.entryA);
       if (!opponent) continue;
@@ -460,6 +463,7 @@ export async function getHome(
         opponent,
         when: m.scheduledAt ? formatWhen(m.scheduledAt, now) : "",
         venue: m.venue,
+        calendar: calendarFor(m, gameName(m.game.sport, m.game.entryType), sides.a, sides.b),
       });
     }
   }
@@ -723,6 +727,8 @@ export type MatchPage = {
   /** Carrom: rounds of the current (or last) game. */
   rounds: { title: string; rows: { n: string; text: string }[] } | null;
   foot: string;
+  /** Upcoming, with a time and both sides known: "Add to calendar" (§13). Details need the origin. */
+  calendar: Omit<CalendarEvent, "details"> | null;
 };
 
 function roundText(r: CarromRound, a: string, b: string): string {
@@ -731,6 +737,34 @@ function roundText(r: CarromRound, a: string, b: string): string {
   if (r.foulsA) parts.push(`${a} foul −${r.foulsA}`);
   if (r.foulsB) parts.push(`${b} foul −${r.foulsB}`);
   return parts.join(" · ");
+}
+
+/** The calendar entry for a match that is upcoming, timed, and has both sides (§13). */
+function calendarFor(
+  m: {
+    id: string;
+    status: string;
+    stage: string;
+    label: string | null;
+    scheduledAt: Date | null;
+    noShowAt: Date | null;
+    venue: string | null;
+  },
+  game: string,
+  a: string,
+  b: string,
+): Omit<CalendarEvent, "details"> | null {
+  if (m.status !== "UPCOMING" || !m.scheduledAt || m.noShowAt) return null;
+  return {
+    uid: `${m.id}@th-tournaments`,
+    title: [game, m.stage === "KNOCKOUT" ? m.label : null, `${a} vs ${b}`]
+      .filter(Boolean)
+      .join(" · "),
+    start: m.scheduledAt,
+    // One fixture slot (src/lib/fixtures.ts).
+    minutes: 30,
+    location: m.venue,
+  };
 }
 
 export async function getMatchPage(matchId: string, now = new Date()): Promise<MatchPage | null> {
@@ -805,6 +839,7 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     games: [],
     rounds: null,
     foot: "",
+    calendar: null,
   };
 
   // Last admin action after the latest reset.
@@ -922,6 +957,7 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
       page.big = `${formatDay(m.scheduledAt, now)} · ${formatTime(m.scheduledAt)}`;
       page.bigLines = [formatDay(m.scheduledAt, now), formatTime(m.scheduledAt)];
     }
+    page.calendar = calendarFor(m, page.gameName, a, b);
     if (m.noShowAt) page.sub = "Waiting for the organiser";
     else if (m.nextMatch) {
       const nm = m.nextMatch;

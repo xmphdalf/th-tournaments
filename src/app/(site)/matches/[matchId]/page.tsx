@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AddToCalendar } from "@/components/site/add-to-calendar";
 import { AutoRefresh } from "@/components/site/auto-refresh";
 import { AppHeader } from "@/components/shell/app-header";
 import { MatchChip } from "@/components/ui/chip";
+import { calendarLinks, type CalendarLinks } from "@/lib/calendar-links";
 import { cn } from "@/lib/cn";
 import { getMatchPage, type MatchPage } from "@/lib/queries/site";
 
@@ -17,6 +19,7 @@ export default async function MatchPageRoute({ params }: { params: Promise<{ mat
   if (!m) notFound();
   const carrom = m.sport === "CARROM";
   const backHref = `/games/${m.gameId}`;
+  const calendar = m.calendar ? await calendarLinks(m.id, m.calendar) : null;
 
   return (
     <>
@@ -37,7 +40,7 @@ export default async function MatchPageRoute({ params }: { params: Promise<{ mat
           <MatchChip status={m.status} className="h-[26px] text-[12px] md:h-7 md:text-[12.5px]" />
         </div>
 
-        <Score m={m} carrom={carrom} />
+        <Score m={m} carrom={carrom} calendar={calendar} />
 
         {carrom ? (
           <div className="grid gap-5 md:grid-cols-[repeat(auto-fit,minmax(380px,1fr))] md:gap-8">
@@ -95,7 +98,15 @@ function Side({ m, side, carrom }: { m: MatchPage; side: "a" | "b"; carrom: bool
   );
 }
 
-function Score({ m, carrom }: { m: MatchPage; carrom: boolean }) {
+function Score({
+  m,
+  carrom,
+  calendar,
+}: {
+  m: MatchPage;
+  carrom: boolean;
+  calendar: CalendarLinks | null;
+}) {
   const number = m.scoreline && (
     <div className="text-[96px] leading-none font-extrabold tracking-[-0.04em] md:text-[120px]">
       {m.scoreline.a}
@@ -133,6 +144,11 @@ function Score({ m, carrom }: { m: MatchPage; carrom: boolean }) {
         {big}
         <div className="text-[14px] text-muted md:mt-3.5 md:text-[15px]">{m.sub}</div>
       </div>
+      {calendar && (
+        <div className="md:order-4 md:col-span-3 md:justify-self-center">
+          <AddToCalendar google={calendar.google} ics={calendar.ics} />
+        </div>
+      )}
     </section>
   );
 }

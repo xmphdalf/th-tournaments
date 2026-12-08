@@ -285,6 +285,8 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - "Can't continue?": the scorer confirms who can't continue and publishes the result (the other player wins). The admin can still change it in Edit match.
   - After a tournament ends, it is read-only on the site, but admins can still fix results.
   - The registrations CSV is optional when creating a tournament; it can be uploaded later on Edit.
+  - **Add to calendar (8 Dec):** an upcoming match with a time and both sides known has an "Add to calendar" button on its match page and on the "Your matches" next-match card. On iPhone it opens the .ics file in iOS's own Add to Calendar sheet; on Android it opens Google Calendar filled in; on a laptop it offers Google Calendar or Apple/Outlook (.ics). The entry links to the match page, since a time can still move. A self-updating subscription link is a possible later step.
+  - **Rules editor and hand edits (8 Dec, planned):** admins can edit a game's rules in set-up and after fixtures (only matches not started take the new rules); after fixtures they can change who plays in a match not started, add or delete a match, and redo the draw while nothing has been played.
   - **Sports first (#53):** the New/Edit tournament page ticks sports, not games. Singles, doubles or both is picked in each sport's set-up (`/admin/tournaments/[id]/sports/[sport]`), and the other kind can be added later. A sport with a game already set up can't be unticked. Until a sport's games are picked, the admin page shows "[Sport] isn't set up yet" and Home shows the sport as "Not set up".
 
 **Open (ask before building)**
@@ -293,5 +295,5 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
 - Withdrawing from a whole event (§9.4) works in the API only. Where should the admin screen for it go (suggested: the game's Players list)?
 - Scheduling: fixtures spread evenly over every day of the range, weekends included, at 11:00 am onwards. Keep, or schedule weekdays only?
 - Exact tie-break order for each event (§6 is the default). Confirm with the organisers.
-- Do players get any notification (email or Slack) for their next match? **Not in v1** unless asked.
+- Do players get any notification (email or Slack) for their next match? **Not in v1** unless asked. Instead, "Add to calendar" (decided 8 Dec, below).
 - Should past tournaments keep player phone numbers after they end? The suggested default is to clear them 30 days after the end.
