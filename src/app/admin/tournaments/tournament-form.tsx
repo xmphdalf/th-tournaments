@@ -20,6 +20,8 @@ export type TournamentFormValues = {
   startsOn: string;
   endsOn: string;
   games: EventKey[];
+  /** Edit mode: set-up page per event that isn't set up yet. */
+  setupIds?: Partial<Record<EventKey, string>>;
   lastImport: { fileName: string; text: string } | null;
 };
 
@@ -307,6 +309,28 @@ export function TournamentForm({
 
             <Summary preview={preview} shown={shown} />
 
+            {preview.badRows.length > 0 && (
+              <div className="rounded-[14px] border border-border bg-surface px-3.5 py-1 md:px-5 md:py-1.5">
+                <div className="pt-2.5 pb-1 text-[14px] font-bold md:pt-3 md:pb-1.5">
+                  {preview.badRows.length === 1
+                    ? "1 row can't be imported"
+                    : `${preview.badRows.length} rows can't be imported`}
+                </div>
+                {preview.badRows.map((b, n) => (
+                  <div
+                    key={n}
+                    className="border-t border-divider py-2.5 text-[13.5px] md:py-3 md:text-[14.5px]"
+                  >
+                    <b className="font-semibold">{b.name || b.email || "A row"}</b>
+                    <span className="text-muted-2">
+                      {" "}
+                      · {b.reason}. Fix it in the form&apos;s responses and upload again.
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {needLook > 0 && (
               <div className="rounded-[14px] border border-warn-border bg-warn-soft px-3.5 py-1 md:px-5 md:py-1.5">
                 <div className="pt-2.5 pb-1 text-[14px] font-bold text-warn md:pt-3 md:pb-1.5">
@@ -314,6 +338,14 @@ export function TournamentForm({
                 </div>
                 {issues.map((i, n) => {
                   const cta = CTA[i.kind];
+                  // Edit email → that person in People; pairs → the game's set-up (req §5.6).
+                  const personId = preview.personIds[i.email];
+                  const setupId = i.event ? initial.setupIds?.[i.event] : undefined;
+                  const href =
+                    i.kind === "NOT_WORK_EMAIL"
+                      ? personId && `/admin/people?edit=${personId}`
+                      : setupId && `/admin/games/${setupId}/setup`;
+                  const later = i.kind === "NOT_WORK_EMAIL" ? "in People" : "in set-up";
                   const ev = i.event && SHORT[i.event] ? `${SHORT[i.event]}: ` : "";
                   return (
                     <div
@@ -334,15 +366,19 @@ export function TournamentForm({
                           )}
                         </span>
                       </span>
-                      {cta && (
+                      {cta && href ? (
                         <Link
-                          href="#"
+                          href={href}
                           className="inline-flex h-11 items-center px-1.5 text-[13.5px] font-semibold whitespace-nowrap text-brand no-underline md:px-3 md:text-[14px]"
                         >
                           <span className="md:hidden">{cta[1]}</span>
                           <span className="hidden md:inline">{cta[0]}</span>
                         </Link>
-                      )}
+                      ) : cta ? (
+                        <span className="px-1.5 text-[13px] whitespace-nowrap text-muted md:px-3">
+                          {cta[0]} {later}
+                        </span>
+                      ) : null}
                     </div>
                   );
                 })}

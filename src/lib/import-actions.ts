@@ -24,6 +24,8 @@ export type ImportPreview = Omit<ImportPlan, "people"> & {
   people: number;
   /** People on the file who aren't in the database yet. */
   newPeople: number;
+  /** Flagged people already in People (email → id), so "Edit email" can open them. */
+  personIds: Record<string, string>;
 };
 
 async function admin() {
@@ -52,8 +54,16 @@ export async function previewRegistrations(
     const known = await db.person.count({
       where: { email: { in: plan.people.map((p) => p.email) } },
     });
+    const flagged = await db.person.findMany({
+      where: { email: { in: plan.issues.map((i) => i.email) } },
+      select: { id: true, email: true },
+    });
+    const personIds = Object.fromEntries(flagged.map((p) => [p.email, p.id]));
     const { people, ...rest } = plan;
-    return { ok: true, data: { ...rest, people: people.length, newPeople: people.length - known } };
+    return {
+      ok: true,
+      data: { ...rest, people: people.length, newPeople: people.length - known, personIds },
+    };
   } catch (error) {
     return fail(error);
   }

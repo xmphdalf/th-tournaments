@@ -108,7 +108,7 @@ export type ParsedPerson = {
 
 export type ParseResult = {
   columnMap: { question: string; field: Field | null }[];
-  invalidRows: { row: number; reason: string }[];
+  invalidRows: { row: number; name: string; reason: string }[];
   responses: number;
   people: ParsedPerson[];
   pairs: Record<string, [string, string][]>; // event → [emailA, emailB]
@@ -144,6 +144,7 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
     if (!valid.success) {
       invalidRows.push({
         row: index + 2,
+        name: get(r, "name"),
         reason: valid.error.issues.map((i) => i.path.join(".")).join(", "),
       });
       continue;

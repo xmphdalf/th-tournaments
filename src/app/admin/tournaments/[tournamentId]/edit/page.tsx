@@ -22,7 +22,7 @@ export default async function AdminTournamentEditPage({
       name: true,
       startsOn: true,
       endsOn: true,
-      games: { select: { sport: true, entryType: true } },
+      games: { select: { id: true, sport: true, entryType: true, status: true } },
       imports: {
         orderBy: { createdAt: "desc" },
         take: 1,
@@ -37,6 +37,15 @@ export default async function AdminTournamentEditPage({
     ),
   ).filter((k) => k !== "CRICKET");
   const last = t.imports[0];
+  // "Choose pair" / "Pick partner" open the game's set-up while it isn't set up yet.
+  const setupIds = Object.fromEntries(
+    EVENT_KEYS.flatMap((k) => {
+      const g = t.games.find(
+        (x) => x.sport === EVENT_GAMES[k].sport && x.entryType === EVENT_GAMES[k].entryType,
+      );
+      return g && g.status === "NOT_SET_UP" ? [[k, g.id]] : [];
+    }),
+  );
   const day = (d: Date) => d.toISOString().slice(0, 10);
 
   return (
@@ -52,6 +61,7 @@ export default async function AdminTournamentEditPage({
           startsOn: day(t.startsOn),
           endsOn: day(t.endsOn),
           games,
+          setupIds,
           lastImport: last
             ? {
                 fileName: last.fileName,

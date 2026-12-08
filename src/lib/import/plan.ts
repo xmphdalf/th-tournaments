@@ -83,7 +83,7 @@ export function planImport(csv: string, allowedDomain: string): ImportPlan {
   // Rows without a valid email never become people; list them so nothing is lost silently.
   const badRows: BadRow[] = parsed.invalidRows.map((r) => ({
     email: "",
-    name: `Row ${r.row}`,
+    name: r.name ? `${r.name} (row ${r.row})` : `Row ${r.row}`,
     reason: "No valid email",
   }));
 
