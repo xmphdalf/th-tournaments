@@ -1,6 +1,18 @@
-# Local backend API
+# Backend API
 
-Run `make setup`, set `LOCAL_API_ACTOR_EMAIL=kaushik@techholding.co` in the local environment and start the development server bound to loopback with `npm run dev -- --hostname 127.0.0.1`. The actor must exist in Person. All requests use that identity. These development routes are disabled in production. Google sessions and role checks are a later milestone.
+Open `/docs` to sign in and try the API with your browser session. The OpenAPI 3.1 document is at `/api/openapi`. `GET /api/me` returns the signed-in identity, roster ID and role flags.
+
+## Pilot accounts
+
+Run `make setup` locally and set BETTER_AUTH_URL and BETTER_AUTH_SECRET. To create an account, supply ACCOUNT_EMAIL, ACCOUNT_PASSWORD (12–128 characters), ACCOUNT_NAME and ACCOUNT_ROLE (viewer, scorer or admin) in the process environment and run `npm run account:create`. Clients can call `POST /api/auth/sign-in/email` with email and password, then `GET /api/me` using the session cookie. Use `POST /api/auth/sign-out` to end the session. Registrations link by email. Account creation is restricted to the server operator. Open signup is disabled.
+
+## Railway
+
+The pilot uses a dedicated web service and Postgres. The deployment uses docker/railway.Dockerfile; the local Dockerfile and frontend routes remain independent. Set DATABASE_URL to the private Postgres URL, BETTER_AUTH_URL to the public HTTPS origin and BETTER_AUTH_SECRET to a random secret. PILOT_ADMIN_EMAIL and PILOT_ADMIN_PASSWORD provision the first admin during pre-deploy after migrations. Re-deploying preserves the existing password. Additional accounts can be created with the same provisioning command inside the running service. The health check is GET /api/health.
+
+## Access
+
+All tournament reads require a session. People, registration imports and organiser writes require admin access, including previews. Match events require a current assignment or admin access and exclude participants on either side. Public endpoints are limited to sign-in/session operations, health and API documentation. A signed-in player can read their tournament and match information.
 
 Send JSON with `Content-Type: application/json`. Routes below are relative to `/api`.
 
@@ -10,7 +22,7 @@ Send JSON with `Content-Type: application/json`. Routes below are relative to `/
 | GET / PATCH | /tournaments/{id} | Read a tournament and its games, or update name and dates |
 | GET / POST | /tournaments/{id}/registrations | List registrations, or import a CSV with fileName, csv and preview |
 | GET / POST | /people | List people, or add a scorer with work email and name |
-| GET | /scorer/matches | List matches assigned to the local actor |
+| GET | /scorer/matches | List matches assigned to the signed-in scorer |
 | GET | /games/{id} | Read entries, members and fixtures |
 | PUT | /games/{id}/entries | Set singles or pairs before fixtures exist with groups of person IDs |
 | POST | /games/{id}/fixtures | Preview or generate a schedule |

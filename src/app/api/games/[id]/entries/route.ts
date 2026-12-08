@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { api, body, ApiError } from "@/lib/backend/http";
 import { lockTournament } from "@/lib/backend/fixtures";
 export const PUT = (req: Request, ctx: { params: Promise<{ id: string }> }) =>
-  api(async () => {
+  api(req, "admin", async () => {
     const id = (await ctx.params).id;
     const { groups } = z
       .object({ groups: z.array(z.array(z.string().min(1)).min(1).max(2)).max(200) })

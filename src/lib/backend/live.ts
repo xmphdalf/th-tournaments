@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { advance } from "./results";
+import { canScoreMatch } from "@/lib/permissions";
 import { db } from "@/lib/db";
 import { ApiError } from "./http";
 import { lockTournament } from "./fixtures";
@@ -105,7 +106,7 @@ export function replay(sport: Sport, bestOf: number, plays: Play[], rules: Overr
   };
 }
 
-const command = z.object({
+export const command = z.object({
   requestId: z.string().min(1).max(128),
   expectedSeq: z.number().int().nonnegative(),
   event: EventInput,
@@ -148,6 +149,18 @@ export async function appendEvent(id: string, actorId: string, raw: unknown) {
         entryB: { include: { members: true } },
       },
     });
+    const actor = await tx.person.findUnique({ where: { id: actorId }, select: { isAdmin: true } });
+    const players = [...(m.entryA?.members ?? []), ...(m.entryB?.members ?? [])].map(
+      (p) => p.personId,
+    );
+    if (
+      !actor ||
+      !canScoreMatch(
+        { personId: actorId, isAdmin: actor.isAdmin },
+        { scorerId: m.scorerId, playerIds: players },
+      )
+    )
+      throw new ApiError(403, "Only an assigned scorer or a non-playing admin can score.");
     const max = m.events.at(-1)?.seq ?? 0;
     const retry = m.events.find(
       (e) => (e.payload as { requestId?: string } | null)?.requestId === requestId,
@@ -161,8 +174,6 @@ export async function appendEvent(id: string, actorId: string, raw: unknown) {
     if (expectedSeq !== max) throw new ApiError(409, "Match changed. Reload before retrying.");
     if (!m.entryA || !m.entryB || ["DONE", "WALKOVER"].includes(m.status))
       throw new ApiError(409, "Match unavailable for scoring.");
-    if ([...m.entryA.members, ...m.entryB.members].some((p) => p.personId === actorId))
-      throw new ApiError(403, "Players cannot score their own match.");
     if (m.noShowAt) throw new ApiError(409, "Waiting for the organiser.");
     const active = playsFrom(m.events);
     if (event.type === "NO_SHOW") {

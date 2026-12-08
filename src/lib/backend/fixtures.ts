@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { overrides } from "@/lib/scoring/event-rules";
 import { ApiError } from "./http";
 
-const settings = overrides.extend({
+export const settings = overrides.extend({
   format: z.enum([
     "KNOCKOUT",
     "ROUND_ROBIN",

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { getViewer, type Viewer } from "@/lib/permissions";
 
 export class ApiError extends Error {
   constructor(
@@ -10,16 +10,28 @@ export class ApiError extends Error {
   }
 }
 
-// Temporary local-only API access until the session-backed actor is wired in.
-export async function api(action: (actorId: string) => Promise<Response>) {
+type Access = "viewer" | "admin" | "scorer" | "person";
+export async function api(
+  request: Request,
+  access: Access,
+  action: (viewer: Viewer) => Promise<Response>,
+) {
   try {
-    const email = process.env.LOCAL_API_ACTOR_EMAIL?.trim().toLowerCase();
-    if (process.env.NODE_ENV === "production" || !email) {
-      throw new ApiError(403, "Local API access is disabled.");
+    const viewer = await getViewer(request.headers);
+    if (!viewer) throw new ApiError(401, "Sign in to continue.");
+    if (access !== "viewer" && !viewer.personId)
+      throw new ApiError(403, "Roster identity required.");
+    if (access === "admin" && !viewer.isAdmin) throw new ApiError(403, "Admin access required.");
+    if (access === "scorer" && !viewer.isAdmin && !viewer.isScorer)
+      throw new ApiError(403, "Scorer access required.");
+    if (!["GET", "HEAD"].includes(request.method)) {
+      const origin = request.headers.get("origin");
+      if (origin && origin !== new URL(process.env.BETTER_AUTH_URL ?? request.url).origin)
+        throw new ApiError(403, "Untrusted origin.");
     }
-    const actor = await db.person.findUnique({ where: { email }, select: { id: true } });
-    if (!actor) throw new ApiError(403, "Local API actor does not exist.");
-    return await action(actor.id);
+    const response = await action(viewer);
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
   } catch (error) {
     if (error instanceof ApiError)
       return Response.json({ error: error.message }, { status: error.status });

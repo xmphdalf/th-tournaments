@@ -29,7 +29,7 @@ const decision = z.discriminatedUnion("type", [
     inPersonId: z.string().min(1),
   }),
 ]);
-const input = z.object({
+export const input = z.object({
   expectedSeq: z.number().int().nonnegative(),
   preview: z.boolean().default(true),
   decision,

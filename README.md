@@ -22,7 +22,7 @@ make dev      # http://localhost:3000
 No Node on your machine? `make up` runs Postgres and the app in Docker (`make logs`, `make down`).
 Run `make` to see every command.
 
-**Google OAuth:** create a Web client in Google Cloud Console and set its redirect URI to `http://localhost:3000/api/auth/callback/google`. Put the keys in `.env`. Only `@techholding.co` accounts can sign in (`ALLOWED_EMAIL_DOMAIN`).
+**Pilot sign-in:** use a provisioned email/password account at `/docs` to test the API. Account setup and Railway deployment details are in [the backend guide](docs/backend-api.md).
 
 ## Checks
 

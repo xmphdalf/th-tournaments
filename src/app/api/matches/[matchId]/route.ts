@@ -4,14 +4,14 @@ import { api, ApiError, body } from "@/lib/backend/http";
 import { verifySchedule } from "@/lib/backend/decisions";
 import { lockTournament } from "@/lib/backend/fixtures";
 type Context = { params: Promise<{ matchId: string }> };
-export const GET = (_: Request, ctx: Context) =>
-  api(async () => {
+export const GET = (request: Request, ctx: Context) =>
+  api(request, "viewer", async () => {
     const match = await db.match.findUnique({ where: { id: (await ctx.params).matchId } });
     if (!match) throw new ApiError(404, "Match not found.");
     return Response.json(match);
   });
 export const PATCH = (req: Request, ctx: Context) =>
-  api(async () => {
+  api(req, "admin", async () => {
     const { scorerId } = z
       .object({ scorerId: z.string().min(1).nullable() })
       .parse(await body(req));

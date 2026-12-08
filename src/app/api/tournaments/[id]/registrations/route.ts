@@ -3,8 +3,8 @@ import { api, body } from "@/lib/backend/http";
 import { importRegistrations, loadTournament } from "@/lib/backend/tournaments";
 
 type Context = { params: Promise<{ id: string }> };
-export const GET = (_: Request, ctx: Context) =>
-  api(async () => {
+export const GET = (request: Request, ctx: Context) =>
+  api(request, "admin", async () => {
     const { id } = await ctx.params;
     await loadTournament(id);
     return Response.json(
@@ -18,6 +18,8 @@ export const GET = (_: Request, ctx: Context) =>
     );
   });
 export const POST = (request: Request, ctx: Context) =>
-  api(async (actor) =>
-    Response.json(await importRegistrations((await ctx.params).id, actor, await body(request))),
+  api(request, "admin", async (actor) =>
+    Response.json(
+      await importRegistrations((await ctx.params).id, actor.personId!, await body(request)),
+    ),
   );

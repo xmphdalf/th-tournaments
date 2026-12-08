@@ -14,7 +14,7 @@ const events = {
   CRICKET: ["CRICKET", "TEAM"],
 } as const satisfies Record<EventKey, readonly [Sport, EntryType]>;
 const keys = Object.keys(events) as [EventKey, ...EventKey[]];
-const createInput = z
+export const createInput = z
   .object({
     name: z.string().trim().min(1).max(200),
     startsOn: z.iso.date(),
@@ -62,7 +62,7 @@ export async function loadTournament(id: string, tx: Prisma.TransactionClient = 
   return tournament;
 }
 
-const upload = z.object({
+export const upload = z.object({
   csv: z.string().min(1).max(2_000_000),
   fileName: z.string().trim().min(1).max(255),
   preview: z.boolean().default(true),

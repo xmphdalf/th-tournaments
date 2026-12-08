@@ -1,0 +1,11 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "docker/railway.Dockerfile"
+
+[deploy]
+preDeployCommand = "npm run db:deploy && npm run account:create -- --bootstrap"
+startCommand = "npm start"
+healthcheckPath = "/api/health"
+healthcheckTimeout = 120
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3

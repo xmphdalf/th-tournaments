@@ -1,7 +1,7 @@
 import { api, ApiError } from "@/lib/backend/http";
 import { db } from "@/lib/db";
-export const GET = (_: Request, ctx: { params: Promise<{ id: string }> }) =>
-  api(async () => {
+export const GET = (request: Request, ctx: { params: Promise<{ id: string }> }) =>
+  api(request, "viewer", async () => {
     const game = await db.game.findUnique({
       where: { id: (await ctx.params).id },
       include: {

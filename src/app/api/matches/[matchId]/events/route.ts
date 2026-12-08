@@ -3,11 +3,11 @@ import { api, ApiError, body } from "@/lib/backend/http";
 import { appendEvent } from "@/lib/backend/live";
 type Context = { params: Promise<{ matchId: string }> };
 export const POST = (req: Request, ctx: Context) =>
-  api(async (actor) =>
-    Response.json(await appendEvent((await ctx.params).matchId, actor, await body(req))),
+  api(req, "person", async (actor) =>
+    Response.json(await appendEvent((await ctx.params).matchId, actor.personId!, await body(req))),
   );
-export const GET = (_: Request, ctx: Context) =>
-  api(async () => {
+export const GET = (request: Request, ctx: Context) =>
+  api(request, "viewer", async () => {
     const match = await db.match.findUnique({
       where: { id: (await ctx.params).matchId },
       select: {
