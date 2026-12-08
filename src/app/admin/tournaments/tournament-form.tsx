@@ -142,7 +142,9 @@ export function TournamentForm({
     });
   }
 
-  const issues = preview?.issues ?? [];
+  // Only issues for the games this tournament runs: a pair problem in a game that isn't
+  // ticked has no set-up to fix it in (requirements §5.5). Ticking a game brings them back.
+  const issues = (preview?.issues ?? []).filter((i) => !i.event || games.includes(i.event));
   const needLook = issues.length;
   const repeats = preview ? preview.responses - preview.people - preview.badRows.length : 0;
   const fileText = preview
