@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { previewMatchEdit, saveMatchEdit, type EditPreview } from "@/lib/admin-actions";
+import { checkClash, previewMatchEdit, saveMatchEdit, type EditPreview } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
 import { listLabels } from "./names";
 
@@ -67,6 +67,23 @@ export function EditMatchForm(props: {
       clearTimeout(t);
     };
   }, [filled, touched, withdrew, props.matchId]);
+
+  // Warn (don't block) when the new time or place is already taken (#34).
+  const [clash, setClash] = useState<string | null>(null);
+  const moved = when !== props.when || venue !== props.venue;
+  useEffect(() => {
+    if (!moved) return;
+    let live = true;
+    const t = setTimeout(() => {
+      checkClash(props.matchId, when, venue)
+        .then((c) => live && setClash(c))
+        .catch(() => live && setClash(null));
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [moved, when, venue, props.matchId]);
 
   const shown = touched && !withdrew ? preview : null;
   const resets = shown?.resets ?? [];
@@ -153,6 +170,14 @@ export function EditMatchForm(props: {
           </span>
         </label>
       </div>
+      {moved && clash && (
+        <p
+          role="status"
+          className="m-0 -mt-1 rounded-xl bg-warn-bg px-3.5 py-2.5 text-[13.5px] text-warn"
+        >
+          {clash}
+        </p>
+      )}
 
       {props.names && (
         <section aria-labelledby="res" className="flex flex-col gap-2.5">

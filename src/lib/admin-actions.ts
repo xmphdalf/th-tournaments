@@ -6,8 +6,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { entryName, resetPlayers } from "@/components/admin/names";
-import { parseDay } from "@/components/admin/when";
+import { entryName, firstName, resetPlayers } from "@/components/admin/names";
+import { parseDay, parseWhen } from "@/components/admin/when";
+import { gameName } from "@/lib/games";
 import {
   AdminError,
   computeResets,
@@ -118,6 +119,68 @@ export async function previewMatchEdit(matchId: string, games: unknown): Promise
       wasPlayed: i.wasPlayed,
     })),
   };
+}
+
+/**
+ * Edit match: what else is at the new time, so the sheet can warn before saving (#34): the same
+ * table, board or court in this sport, or a player who is in another match then.
+ */
+export async function checkClash(
+  matchId: string,
+  when: string,
+  venue: string,
+): Promise<string | null> {
+  await admin();
+  const at = parseWhen(z.string().max(80).parse(when));
+  if (!at) return null;
+  const members = {
+    select: {
+      id: true,
+      members: { select: { personId: true, person: { select: { name: true } } } },
+    },
+  } as const;
+  const match = await db.match.findUnique({
+    where: { id: z.string().min(1).parse(matchId) },
+    select: {
+      game: { select: { sport: true, tournamentId: true } },
+      entryA: members,
+      entryB: members,
+    },
+  });
+  if (!match) return null;
+  const others = await db.match.findMany({
+    where: {
+      id: { not: matchId },
+      scheduledAt: at,
+      status: { notIn: ["DONE", "WALKOVER"] },
+      game: { tournamentId: match.game.tournamentId },
+    },
+    select: {
+      label: true,
+      venue: true,
+      game: { select: { sport: true, entryType: true } },
+      entryA: members,
+      entryB: members,
+    },
+  });
+  const mine = new Map(
+    [...(match.entryA?.members ?? []), ...(match.entryB?.members ?? [])].map((m) => [
+      m.personId,
+      m.person.name,
+    ]),
+  );
+  const notes: string[] = [];
+  for (const o of others) {
+    const what = `${entryName(o.entryA)} vs ${entryName(o.entryB)} (${gameName(o.game.sport, o.game.entryType)}${o.label ? ` ${o.label}` : ""})`;
+    if (o.game.sport === match.game.sport && o.venue === venue)
+      notes.push(`${venue} is taken then by ${what}.`);
+    const both = [...(o.entryA?.members ?? []), ...(o.entryB?.members ?? [])]
+      .filter((m) => mine.has(m.personId))
+      .map((m) => firstName(m.person.name));
+    if (both.length)
+      notes.push(`${both.join(" and ")} ${both.length === 1 ? "plays" : "play"} then in ${what}.`);
+  }
+  return notes.length ? notes.join(" ") : null;
 }
 
 const EditBody = z.object({
