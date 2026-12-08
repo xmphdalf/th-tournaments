@@ -35,7 +35,7 @@ Tournament  (e.g. "TH Office Games · Dec 2026", 30 Nov – 18 Dec 2026)
 ```
 
 - Only **one tournament runs at a time**. Admins can create the next one once the current one has ended. Until then the button shows "New tournament · after 18 Dec" and is disabled.
-- Past tournaments stay viewable, read-only.
+- Past tournaments stay viewable, read-only on the site. Admins can still fix their results (decided 8 Dec, §13).
 - A *game* (event) is one sport with one entry type, such as TT singles. One sport can have several events.
 
 ## 3. Roles and permissions
@@ -186,7 +186,7 @@ Every sport has a **Simple / Detailed** switch.
    - The score is published to the site **live**.
    - **Undo** works step by step, **including across game boundaries**. For foosball it reads "Undo last goal".
 4. **Game end.** The next game starts automatically.
-5. **Can't continue?** Use this when a player is injured or has to leave. It needs a confirm step. The admin then records it as a walkover or edits the result.
+5. **Can't continue?** Use this when a player is injured or has to leave. It needs a confirm step: the scorer picks who can't continue, the other side wins, and the scorer publishes it. In standings it counts like a walkover. The admin can still change the result in Edit match (decided 8 Dec, §13).
 6. **Finish & publish.** The match becomes Done and the winner advances. After that, **only an admin can change the result**.
 
 **Storage:** each match has an append-only list of **MatchEvents**:
@@ -280,9 +280,16 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - Fixtures avoid clashes across all games of the tournament (people and same-sport venues) and never start before the time they're generated.
   - Edit tournament refuses dates that leave matches still to play outside them.
 
+- **Answers from the E2E review (8 Dec):**
+  - "Can't continue?": the scorer confirms who can't continue and publishes the result (the other player wins). The admin can still change it in Edit match.
+  - After a tournament ends, it is read-only on the site, but admins can still fix results.
+  - The registrations CSV is optional when creating a tournament; it can be uploaded later on Edit.
+
 **Open (ask before building)**
 - Rules editor (§6.4, §7 "editable"): there is no mock, and live scoring uses the sport defaults. v0.1 hides the set-up "Edit" link; build it once a mock and the per-event rules are agreed.
 - Both players missing: confirm the double-walkover rule (§9) and how the admin screen shows it. The current mock covers only one missing player.
+- Withdrawing from a whole event (§9.4) works in the API only. Where should the admin screen for it go (suggested: the game's Players list)?
+- Scheduling: fixtures spread evenly over every day of the range, weekends included, at 11:00 am onwards. Keep, or schedule weekdays only?
 - Exact tie-break order for each event (§6 is the default). Confirm with the organisers.
 - Do players get any notification (email or Slack) for their next match? **Not in v1** unless asked.
 - Should past tournaments keep player phone numbers after they end? The suggested default is to clear them 30 days after the end.
