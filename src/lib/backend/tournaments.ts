@@ -4,6 +4,7 @@ import { ApiError } from "./http";
 import { type EventKey } from "@/lib/import/registrations";
 import { planImport } from "@/lib/import/plan";
 import { applyImport } from "@/lib/import/apply";
+import { whyNoNewTournament } from "@/lib/tournament-rules";
 import type { Sport, EntryType, Prisma } from "@/generated/prisma/client";
 
 const events = {
@@ -27,19 +28,11 @@ export const createInput = z
 
 export async function createTournament(input: unknown) {
   const data = createInput.parse(input);
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`LOCK TABLE "Tournament" IN SHARE ROW EXCLUSIVE MODE`;
-    const active = await tx.tournament.findFirst({
-      where: {
-        OR: [
-          { startsOn: { lte: new Date(today) }, endsOn: { gte: new Date(today) } },
-          { startsOn: { lte: new Date(data.endsOn) }, endsOn: { gte: new Date(data.startsOn) } },
-        ],
-      },
-    });
-    if (active)
-      throw new ApiError(409, "An existing tournament is running or overlaps these dates.");
+    // Same rule as the New tournament screen: the next one only after the current one ends.
+    const why = await whyNoNewTournament(tx);
+    if (why) throw new ApiError(409, why);
     return tx.tournament.create({
       data: {
         name: data.name,

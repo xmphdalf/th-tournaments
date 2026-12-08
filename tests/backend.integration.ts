@@ -37,6 +37,16 @@ async function run() {
   });
   const admin = { personId: actor.id, isAdmin: true };
   try {
+    // One tournament at a time: a later, non-overlapping one is refused until this one ends.
+    await assert.rejects(
+      createTournament({
+        name: "Second",
+        startsOn: "2100-01-04",
+        endsOn: "2100-01-08",
+        events: ["TT_SINGLES"],
+      }),
+      { status: 409 },
+    );
     const anonymous = new Request("http://localhost/api/tournaments");
     assert.equal((await listTournaments(anonymous)).status, 401);
 

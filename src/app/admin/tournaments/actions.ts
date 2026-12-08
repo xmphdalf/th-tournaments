@@ -7,6 +7,10 @@ import { applyImport } from "@/lib/import/apply";
 import { EVENT_GAMES, EVENT_KEYS, planImport } from "@/lib/import/plan";
 import type { EventKey } from "@/lib/import/registrations";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
+import { overlapping, whyNoNewTournament } from "@/lib/tournament-rules";
+
+/** A refusal the admin can act on, shown as the form error. */
+class Refused extends Error {}
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const allowedDomain = (process.env.ALLOWED_EMAIL_DOMAIN ?? "techholding.co").toLowerCase();
@@ -63,6 +67,15 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
           startsOn: new Date(v.startsOn),
           endsOn: new Date(v.endsOn),
         };
+        // One tournament at a time (requirements §2), checked under a lock so two saves can't race.
+        await tx.$executeRaw`LOCK TABLE "Tournament" IN SHARE ROW EXCLUSIVE MODE`;
+        if (!v.tournamentId) {
+          const why = await whyNoNewTournament(tx);
+          if (why) throw new Refused(why);
+        } else {
+          const clash = await overlapping(tx, data.startsOn, data.endsOn, v.tournamentId);
+          if (clash) throw new Refused(`These dates overlap ${clash.name}.`);
+        }
         const t = v.tournamentId
           ? await tx.tournament.update({
               where: { id: v.tournamentId },
@@ -111,7 +124,9 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
     );
     return { ok: true, tournamentId };
   } catch (error) {
-    if (error instanceof Forbidden) return { ok: false, error: error.message };
+    if (error instanceof Forbidden || error instanceof Refused) {
+      return { ok: false, error: error.message };
+    }
     if (error instanceof z.ZodError) {
       return { ok: false, error: error.issues[0]?.message ?? "That didn't work." };
     }

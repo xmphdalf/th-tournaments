@@ -5,6 +5,7 @@ import type { EntryType } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { formatCalendarDate, formatTime, istDayKey } from "@/lib/format";
 import { gameName } from "@/lib/games";
+import { openTournament } from "@/lib/tournament-rules";
 import {
   entryCount,
   entryName,
@@ -19,9 +20,9 @@ import {
 const person = { select: { name: true } } as const;
 const entrySelect = { select: { id: true, members: { select: { person } } } } as const;
 
-/** The tournament the admin works on: the latest one. */
+/** The tournament the admin works on: the one that isn't over yet, else the latest. */
 export async function currentTournament() {
-  return db.tournament.findFirst({ orderBy: { startsOn: "desc" } });
+  return (await openTournament()) ?? db.tournament.findFirst({ orderBy: { startsOn: "desc" } });
 }
 
 export type PairUp = {
