@@ -3,7 +3,7 @@
 import { z } from "zod";
 import type { EntryType, Sport } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { applyImport } from "@/lib/import/apply";
+import { applyImport, fillAddedGames } from "@/lib/import/apply";
 import { EVENT_GAMES, EVENT_KEYS, planImport } from "@/lib/import/plan";
 import type { EventKey } from "@/lib/import/registrations";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
@@ -118,6 +118,18 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
           });
         }
         if (plan) await applyImport(tx, { tournamentId: t.id, byId, fileName, plan });
+        else if (fresh.length) {
+          // Games ticked now, after the upload: fill them from the saved form answers (#43).
+          const added = await tx.game.findMany({
+            where: {
+              tournamentId: t.id,
+              status: "NOT_SET_UP",
+              registrations: { none: {} },
+            },
+            select: { id: true, sport: true, entryType: true },
+          });
+          await fillAddedGames(tx, t.id, added);
+        }
         return t.id;
       },
       { timeout: 30_000 },

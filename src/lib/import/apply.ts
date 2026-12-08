@@ -7,6 +7,7 @@
 
 import type { Prisma } from "@/generated/prisma/client";
 import { EVENT_GAMES, type ImportPlan } from "./plan";
+import type { EventKey } from "./registrations";
 
 type Tx = Prisma.TransactionClient;
 
@@ -82,8 +83,9 @@ export async function applyImport(
         personId: id,
         submittedAt: p.submittedAt,
         cricketOwner: p.cricketOwner,
+        events: ticked(p.games),
       },
-      update: { submittedAt: p.submittedAt, cricketOwner: p.cricketOwner },
+      update: { submittedAt: p.submittedAt, cricketOwner: p.cricketOwner, events: ticked(p.games) },
       select: { id: true },
     });
     registrationIds.push(registration.id);
@@ -113,4 +115,33 @@ export async function applyImport(
     newPeople: fresh.length,
     ignoredEvents: [...ignored],
   };
+}
+
+const ticked = (games: { event: EventKey; partnerText: string | null }[]) =>
+  games.map((g) => ({ event: g.event, partnerText: g.partnerText }));
+
+/**
+ * A game added to the tournament after the upload: sign up everyone who ticked it on the form,
+ * from the saved registrations, so it doesn't wait for the same file again.
+ */
+export async function fillAddedGames(
+  tx: Prisma.TransactionClient,
+  tournamentId: string,
+  games: { id: string; sport: string; entryType: string }[],
+) {
+  if (!games.length) return;
+  const regs = await tx.registration.findMany({
+    where: { tournamentId },
+    select: { id: true, events: true },
+  });
+  const data: Prisma.RegistrationGameCreateManyInput[] = [];
+  for (const r of regs) {
+    for (const e of (r.events ?? []) as { event: EventKey; partnerText: string | null }[]) {
+      const want = EVENT_GAMES[e.event];
+      const game =
+        want && games.find((g) => g.sport === want.sport && g.entryType === want.entryType);
+      if (game) data.push({ registrationId: r.id, gameId: game.id, partnerText: e.partnerText });
+    }
+  }
+  if (data.length) await tx.registrationGame.createMany({ data, skipDuplicates: true });
 }

@@ -146,6 +146,8 @@ model Registration {
   person       Person             @relation(fields: [personId], references: [id])
   submittedAt  DateTime
   cricketOwner Boolean? // "Own a box cricket team without playing?", saved for later
+  /// Every event ticked on the form: [{ event, partnerText }], also for games not added yet.
+  events       Json               @default("[]")
   games        RegistrationGame[]
 
   @@unique([tournamentId, personId])
