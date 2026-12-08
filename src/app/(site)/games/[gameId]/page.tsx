@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { formatCalendarDate, formatDate } from "@/lib/format";
 import { getGamePage, type GamePage, type TableRow } from "@/lib/queries/site";
 import type { TieBreak } from "@/lib/standings";
+import { RULES_TEXT } from "@/components/admin/setup-rules";
 
 // Mocks: design/mock/Game-TT.dc.html (bracket layout, also used for Foosball),
 // Game-Carrom.dc.html (table layout, also used for Pickleball), M-Game-TT, M-Game-Carrom.
@@ -33,27 +34,32 @@ export default async function GamePageRoute({
   searchParams,
 }: {
   params: Promise<{ gameId: string }>;
-  searchParams: Promise<{ round?: string }>;
+  searchParams: Promise<{ round?: string; view?: string }>;
 }) {
   const { gameId } = await params;
-  const { round } = await searchParams;
+  const { round, view: viewParam } = await searchParams;
   const g = await getGamePage(gameId);
   if (!g) notFound();
+  // Bracket (or Table) is the default view; Groups and Rules come from ?view=.
+  const view =
+    viewParam === "rules" ? "rules" : viewParam === "groups" && g.hasGroups ? "groups" : "main";
 
   return (
     <>
       <AppHeader back={{ label: g.backLabel, href: "/" }} />
       {g.anyLive && <AutoRefresh />}
       <main className="mx-auto flex max-w-[1104px] flex-col gap-6 px-5 pt-5 pb-8 leading-[normal] text-ink md:gap-9 md:px-8 md:pt-10 md:pb-20">
-        <Header g={g} />
+        <Header g={g} view={view} />
         {g.layout === "not-set-up" && (
           <EmptyState>
             {g.startsOn ? `Starts ${formatCalendarDate(g.startsOn)}` : "Not set up yet"}
           </EmptyState>
         )}
-        {g.layout === "bracket" && <Bracket g={g} round={round} />}
-        {g.layout === "table" && <Tables g={g} />}
-        {g.layout !== "not-set-up" && (
+        {view === "rules" && <Rules g={g} />}
+        {view === "groups" && <Tables g={g} />}
+        {view === "main" && g.layout === "bracket" && <Bracket g={g} round={round} />}
+        {view === "main" && g.layout === "table" && <Tables g={g} />}
+        {g.layout !== "not-set-up" && view !== "rules" && (
           <MatchList rows={g.matches} third={g.layout === "bracket" ? "round" : "venue"} />
         )}
       </main>
@@ -61,7 +67,9 @@ export default async function GamePageRoute({
   );
 }
 
-function Header({ g }: { g: GamePage }) {
+type View = "main" | "groups" | "rules";
+
+function Header({ g, view }: { g: GamePage; view: View }) {
   const format = g.format ? FORMAT[g.format] : null;
   const capital = format ? format[0]!.toUpperCase() + format.slice(1) : null;
   const table = g.layout === "table";
@@ -76,12 +84,21 @@ function Header({ g }: { g: GamePage }) {
         .join(" · ")
     : [entry, g.entryWord, format].filter(Boolean).join(" · ");
 
-  const views =
+  const views: { label: string; key: View }[] =
     g.layout === "bracket"
-      ? ["Bracket", ...(g.hasGroups ? ["Groups"] : []), "Rules"]
+      ? [
+          { label: "Bracket", key: "main" },
+          ...(g.hasGroups ? [{ label: "Groups", key: "groups" as const }] : []),
+          { label: "Rules", key: "rules" },
+        ]
       : g.layout === "table"
-        ? ["Table", "Rules"]
+        ? [
+            { label: "Table", key: "main" },
+            { label: "Rules", key: "rules" },
+          ]
         : [];
+  const viewHref = (key: View) =>
+    key === "main" ? `/games/${g.id}` : `/games/${g.id}?view=${key}`;
 
   const pills = (className: string) => (
     <nav aria-label="Event" className={className}>
@@ -132,19 +149,19 @@ function Header({ g }: { g: GamePage }) {
           </div>
           {views.length > 0 && (
             <nav aria-label="View" className="hidden gap-1 rounded-xl bg-chip p-1 md:flex">
-              {views.map((v, i) => (
+              {views.map((v) => (
                 <Link
-                  key={v}
-                  href={i === 0 ? `/games/${g.id}` : "#"}
-                  aria-current={i === 0 ? "page" : undefined}
+                  key={v.key}
+                  href={viewHref(v.key)}
+                  aria-current={v.key === view ? "page" : undefined}
                   className={cn(
                     "inline-flex h-9 items-center rounded-[9px] px-4 text-[14px] font-semibold no-underline",
-                    i === 0
+                    v.key === view
                       ? "bg-white text-brand shadow-[0_1px_2px_rgba(31,34,51,0.1)]"
                       : "text-muted-2 hover:text-muted-2",
                   )}
                 >
-                  {v}
+                  {v.label}
                 </Link>
               ))}
             </nav>
@@ -158,24 +175,49 @@ function Header({ g }: { g: GamePage }) {
           className="grid gap-1 rounded-xl bg-chip p-1 md:hidden"
           style={{ gridTemplateColumns: `repeat(${views.length}, minmax(0, 1fr))` }}
         >
-          {views.map((v, i) => (
+          {views.map((v) => (
             <Link
-              key={v}
-              href={i === 0 ? `/games/${g.id}` : "#"}
-              aria-current={i === 0 ? "page" : undefined}
+              key={v.key}
+              href={viewHref(v.key)}
+              aria-current={v.key === view ? "page" : undefined}
               className={cn(
                 "flex h-11 items-center justify-center rounded-[9px] text-[14px] font-semibold no-underline",
-                i === 0
+                v.key === view
                   ? "bg-white text-brand shadow-[0_1px_2px_rgba(31,34,51,0.1)]"
                   : "text-muted-2 hover:text-muted-2",
               )}
             >
-              {v}
+              {v.label}
             </Link>
           ))}
         </nav>
       )}
     </>
+  );
+}
+
+/** The Rules view: the sport's rules (req §7), the format, and how standings and walkovers count. */
+function Rules({ g }: { g: GamePage }) {
+  if (g.sport === "CRICKET") return null;
+  const format = g.format ? FORMAT[g.format] : null;
+  const groups = g.format !== null && g.format !== "KNOCKOUT";
+  const items = [
+    RULES_TEXT[g.sport].long + ".",
+    format && `Format: ${format}.`,
+    groups &&
+      "A win is 2 points. Ties are broken by head-to-head, then games +/−, then point difference.",
+    "A walkover counts as a win (2 pts). Games are recorded as won without playing (1–0 or 2–0, depending on the format), and no round points are recorded.",
+    "Scorers can score in Simple or Detailed; both give the same result.",
+  ].filter(Boolean) as string[];
+  return (
+    <section aria-label="Rules" className="flex flex-col gap-3">
+      <h2 className="m-0 text-[17px] font-bold">Rules</h2>
+      <ul className="m-0 flex list-disc flex-col gap-2 pl-5 text-[15px] leading-normal text-ink-2">
+        {items.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
