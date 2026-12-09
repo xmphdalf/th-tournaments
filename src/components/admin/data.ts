@@ -3,6 +3,7 @@
  */
 import type { EntryType } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { computeStandings } from "@/lib/standings";
 import { formatCalendarDate, formatTime, istDayKey } from "@/lib/format";
 import { gameName, PLAYABLE_SPORTS, SPORT_ENTRY_TYPES, SPORT_NAME } from "@/lib/games";
 import { eventOf } from "@/lib/import/plan";
@@ -17,6 +18,7 @@ import {
   isFinished,
   roundName,
   type Progress,
+  listLabels,
 } from "./names";
 
 const person = { select: { name: true } } as const;
@@ -153,7 +155,8 @@ export type Attention =
       titlePhone: string;
       detail: string;
     }
-  | { kind: "unplaced"; href: string; title: string; detail: string };
+  | { kind: "unplaced"; href: string; title: string; detail: string }
+  | { kind: "tied"; href: string; title: string; detail: string };
 
 /** Everything on the admin tournament page (Admin-Games). */
 export async function tournamentOverview(tournamentId: string) {
@@ -175,6 +178,8 @@ export async function tournamentOverview(tournamentId: string) {
           status: true,
           noShowAt: true,
           scheduledAt: true,
+          added: true,
+          counts: true,
           scorer: { select: { id: true, name: true } },
           entryA: entryWithIds,
           entryB: entryWithIds,
@@ -278,6 +283,25 @@ export async function tournamentOverview(tournamentId: string) {
       cta: { label: "Manage", href },
       phoneHref: href,
     });
+
+    // A group finished level on everything: a play-off settles it (§13, countback).
+    const groupStage = g.matches.filter((m) => m.stage === "GROUP" && m.counts);
+    if (groupStage.length && groupStage.every((m) => isFinished(m.status))) {
+      for (const tie of await levelTies(g.id)) {
+        const who = listLabels(tie.names);
+        // Two level: one play-off between them. More: the admin adds play-offs between them,
+        // and the countback reads those like any match among the tied (§6).
+        attention.push({
+          kind: "tied",
+          href:
+            tie.ids.length === 2
+              ? `/admin/games/${g.id}/add?a=${tie.ids[0]}&b=${tie.ids[1]}`
+              : `/admin/games/${g.id}/add?playoff=1`,
+          title: `${who} are level${tie.group ? ` in Group ${tie.group}` : ""}`,
+          detail: `Level on every tie-break · ${name}`,
+        });
+      }
+    }
 
     for (const m of g.matches) {
       // A scorer who has since come into the match as a player (a winner moving on, a
@@ -517,3 +541,51 @@ export async function gameDetail(gameId: string) {
 }
 export type GameDetail = NonNullable<Awaited<ReturnType<typeof gameDetail>>>;
 export type DetailMatch = GameDetail["matches"][number];
+
+/** Rows of a finished group stage still level after every tie-break: a play-off decides. */
+async function levelTies(gameId: string) {
+  const [entries, matches] = await Promise.all([
+    db.entry.findMany({
+      where: { gameId },
+      select: {
+        id: true,
+        group: true,
+        withdrawnAt: true,
+        replacesId: true,
+        members: { select: { person: { select: { name: true } } } },
+      },
+    }),
+    db.match.findMany({
+      where: { gameId, stage: "GROUP" },
+      select: {
+        stage: true,
+        status: true,
+        bestOf: true,
+        entryAId: true,
+        entryBId: true,
+        winnerEntryId: true,
+        score: true,
+        counts: true,
+        added: true,
+      },
+    }),
+  ]);
+  const rows = computeStandings(entries, matches);
+  const names = new Map(entries.map((e) => [e.id, entryName(e)]));
+  // Runs of rows the countback left level with the next one: each run is one tie.
+  const ties: { group: string | null; ids: string[]; names: string[] }[] = [];
+  let run: typeof rows = [];
+  for (const r of rows) {
+    if (!r.withdrawn) run.push(r);
+    if (r.tieWithNext === "UNDECIDED" && !r.withdrawn) continue;
+    if (run.length >= 2) {
+      ties.push({
+        group: run[0]!.group,
+        ids: run.map((x) => x.entryId),
+        names: run.map((x) => names.get(x.entryId) ?? "?"),
+      });
+    }
+    run = [];
+  }
+  return ties;
+}

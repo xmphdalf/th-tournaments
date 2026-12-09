@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { googleCalendarUrl, icsFile, type CalendarEvent } from "./calendar";
+import {
+  googleCalendarUrl,
+  icsFeed,
+  icsFile,
+  subscribeLinks,
+  type CalendarEvent,
+} from "./calendar";
 
 const ev: CalendarEvent = {
   uid: "m1@th-tournaments",
@@ -49,5 +55,25 @@ describe("icsFile", () => {
     for (const line of ics.split("\r\n")) {
       expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
     }
+  });
+});
+
+describe("icsFeed", () => {
+  it("holds every event under one calendar name", () => {
+    const feed = icsFeed("TH Tournaments · Kaushik", [ev, { ...ev, uid: "m2@th-tournaments" }]);
+    expect(feed.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(feed).toContain("X-WR-CALNAME:TH Tournaments · Kaushik\r\n");
+    expect(feed).toContain("REFRESH-INTERVAL;VALUE=DURATION:PT1H\r\n");
+  });
+  it("is still a calendar with no events", () => {
+    expect(icsFeed("x", [])).toMatch(/BEGIN:VCALENDAR[\s\S]*END:VCALENDAR\r\n$/);
+  });
+});
+
+describe("subscribeLinks", () => {
+  it("uses webcal for Apple and Google's add-by-URL", () => {
+    const l = subscribeLinks("https://th.example/api/calendar/abc");
+    expect(l.apple).toBe("webcal://th.example/api/calendar/abc");
+    expect(new URL(l.google).searchParams.get("cid")).toBe("webcal://th.example/api/calendar/abc");
   });
 });

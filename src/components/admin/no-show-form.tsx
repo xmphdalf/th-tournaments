@@ -6,7 +6,7 @@ import { decideNoShow } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
 import { WhenPicker } from "@/components/ui/when-picker";
 
-type Choice = "RESCHEDULE" | "WALKOVER" | "REPLACE";
+type Choice = "RESCHEDULE" | "WALKOVER" | "REPLACE" | "BOTH_OUT";
 
 const CONTROL =
   "h-12 min-w-0 rounded-[10px] border border-border-strong bg-white text-[15px] font-medium text-ink";
@@ -73,6 +73,8 @@ export function NoShowForm(props: {
   scorer: string | null;
   scorerNote: string;
   walkoverText: string;
+  /** Both missing: what "Both out" does, or null where it isn't offered (the final). */
+  bothOutText: string | null;
   closeHref: string;
 }) {
   const one = !!props.present;
@@ -127,6 +129,15 @@ export function NoShowForm(props: {
         games played. {props.walkoverText}
       </>
     );
+  } else if (choice === "BOTH_OUT") {
+    action = "Both out";
+    ready = true;
+    changes = (
+      <>
+        {what} is recorded as a walkover with <b className="text-ink">no winner</b>.{" "}
+        {props.bothOutText}
+      </>
+    );
   } else if (choice === "REPLACE") {
     action = replacement ? `Replace with ${replacement}` : `Replace ${props.missing}`;
     ready = !!replacement;
@@ -171,7 +182,7 @@ export function NoShowForm(props: {
       });
       return;
     }
-    if (choice === "WALKOVER") {
+    if (choice === "WALKOVER" || choice === "BOTH_OUT") {
       setError(null);
       startTransition(async () => {
         const result = await decideNoShow({ matchId: props.matchId, choice });
@@ -219,6 +230,14 @@ export function NoShowForm(props: {
             </label>
           </div>
         </Option>
+        {!one && props.bothOutText && (
+          <Option
+            selected={choice === "BOTH_OUT"}
+            title="Both out"
+            text={props.bothOutText}
+            onSelect={() => setChoice("BOTH_OUT")}
+          />
+        )}
         {one && (
           <Option
             selected={choice === "WALKOVER"}
@@ -347,13 +366,20 @@ export function NoShowForm(props: {
           <b className="text-ink">What changes:</b> {changes}
         </div>
       )}
-      <p className="m-0 text-[13px] leading-normal text-muted">
-        A walkover counts as a win (2 pts). Games are recorded as won without playing (1–0 or 2–0,
-        depending on the format), and no round points are recorded. In group and
-        everyone-plays-everyone games, results {props.missing} already played stay and the
-        replacement takes over {props.missing}&apos;s row. Until you decide, the site shows {what}{" "}
-        as Upcoming · Waiting for the organiser.
-      </p>
+      {one ? (
+        <p className="m-0 text-[13px] leading-normal text-muted">
+          A walkover counts as a win (2 pts). Games are recorded as won without playing (1–0 or 2–0,
+          depending on the format), and no round points are recorded. In group and
+          everyone-plays-everyone games, results {props.missing} already played stay and the
+          replacement takes over {props.missing}&apos;s row. Until you decide, the site shows {what}{" "}
+          as Upcoming · Waiting for the organiser.
+        </p>
+      ) : (
+        <p className="m-0 text-[13px] leading-normal text-muted">
+          {props.bothOutText ? "" : "The final needs a winner, so it can only be rescheduled. "}
+          Until you decide, the site shows {what} as Upcoming · Waiting for the organiser.
+        </p>
+      )}
       {error && (
         <p role="alert" className="m-0 text-sm font-semibold text-live-dark">
           {error}

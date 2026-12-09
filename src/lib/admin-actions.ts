@@ -22,6 +22,7 @@ import {
   writeDeleteMatch,
   writeRedo,
   writeSwap,
+  writeWithdraw,
 } from "@/components/admin/draw-writes";
 import { db } from "@/lib/db";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
@@ -227,6 +228,7 @@ const NoShowBody = z.discriminatedUnion("choice", [
     venue: z.string(),
   }),
   z.object({ matchId: z.string().min(1), choice: z.literal("WALKOVER") }),
+  z.object({ matchId: z.string().min(1), choice: z.literal("BOTH_OUT") }),
   z.object({
     matchId: z.string().min(1),
     choice: z.literal("REPLACE"),
@@ -428,4 +430,22 @@ export async function redoGameDraw(gameId: string): Promise<ActionResult> {
   revalidatePath("/admin", "layout");
   revalidatePath(`/games/${gameId}`);
   redirect(`/admin/games/${gameId}/setup`);
+}
+
+/** People › Withdraw: take an entry out of its game (§9.4). */
+export async function withdrawEntry(entryId: string, backHref: string): Promise<ActionResult> {
+  let gameId = "";
+  const result = await attempt(async () => {
+    const viewer = await admin();
+    if (!viewer.personId)
+      throw new Forbidden("Sign in with a work account that is on the people list.");
+    const byId = viewer.personId;
+    gameId = await db.$transaction((tx) => writeWithdraw(tx, Id.parse(entryId), byId), {
+      timeout: 30_000,
+    });
+  });
+  if (result) return result;
+  revalidatePath("/admin", "layout");
+  revalidatePath(`/games/${gameId}`);
+  redirect(backHref.startsWith("/admin/people") ? backHref : "/admin/people");
 }

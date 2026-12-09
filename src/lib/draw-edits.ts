@@ -82,3 +82,51 @@ export function whyNotRedo(matches: Pick<DrawMatch, "status">[]): string | null 
   if (!started) return null;
   return `${started} ${started === 1 ? "match has" : "matches have"} been played or started, so the draw can't be redone.`;
 }
+
+export type WithdrawMatch = {
+  id: string;
+  stage: "GROUP" | "KNOCKOUT";
+  status: DrawMatch["status"];
+  label: string | null;
+  /** This entry's side in the match. */
+  side: "A" | "B";
+  opponentKnown: boolean;
+};
+
+export type WithdrawPlan =
+  | { error: string }
+  | { kind: "group"; played: number; total: number; keepPlayed: boolean; remaining: string[] }
+  | { kind: "knockout"; matchId: string; label: string | null; side: "A" | "B" };
+
+/**
+ * Withdrawing from a whole game (requirements §9.4; the admin screen decided 9 Dec).
+ * Groups or league: under half played → all their results leave the table; otherwise the
+ * played results stay. Either way the matches left go to their opponents as walkovers.
+ * Knockout: their next match becomes a walkover, once the opponent is known.
+ */
+export function planWithdraw(matches: WithdrawMatch[]): WithdrawPlan {
+  if (matches.some((m) => m.status === "LIVE")) {
+    return { error: "A match of theirs is being played. Finish it first." };
+  }
+  const open = (m: WithdrawMatch) => NOT_STARTED.has(m.status);
+  const ko = matches.find((m) => m.stage === "KNOCKOUT" && open(m));
+  if (ko) {
+    if (!ko.opponentKnown) {
+      return {
+        error: `Their opponent in ${ko.label ?? "the next round"} isn't known yet. Withdraw them once it is.`,
+      };
+    }
+    return { kind: "knockout", matchId: ko.id, label: ko.label, side: ko.side };
+  }
+  const group = matches.filter((m) => m.stage === "GROUP");
+  const remaining = group.filter(open);
+  if (!remaining.length) return { error: "They have no matches left to play in this game." };
+  const played = group.filter((m) => m.status === "DONE").length;
+  return {
+    kind: "group",
+    played,
+    total: group.length,
+    keepPlayed: played * 2 >= group.length,
+    remaining: remaining.map((m) => m.id),
+  };
+}

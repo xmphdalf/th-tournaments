@@ -15,6 +15,7 @@ import {
   matchPlayers,
   statusLine,
   tournamentShort,
+  walkoverNote,
   walkoverSide,
 } from "./names";
 
@@ -88,11 +89,14 @@ function toRow(m: DetailMatch, all: DetailMatch[], now: Date): Row {
       ? null
       : (walkoverSide(m.score) ??
         (m.entryA?.withdrawnAt ? "A" : m.entryB?.withdrawnAt ? "B" : null));
+  const note = m.status === "WALKOVER" ? walkoverNote(m.score) : null;
   const when =
     m.status === "WALKOVER"
-      ? withdrew
-        ? `${entryName(withdrew === "A" ? m.entryA : m.entryB)} withdrew`
-        : "Walkover"
+      ? note
+        ? note
+        : withdrew && withdrew !== "BOTH"
+          ? `${entryName(withdrew === "A" ? m.entryA : m.entryB)} withdrew`
+          : "Walkover"
       : m.status === "LIVE" && m.startedAt
         ? `Started ${formatTime(m.startedAt)}`
         : m.scheduledAt

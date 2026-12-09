@@ -60,7 +60,11 @@ export type MatchEvent = Base &
     | { type: "NO_SHOW"; missing: Side[] }
     | { type: "RESCHEDULE" }
     | { type: "REPLACE" }
-    | { type: "WALKOVER"; withdrew: Side }
+    /**
+     * Decided without play. "BOTH": neither turned up, so both lose (§9, decided 9 Dec).
+     * `bye`: the next round of a double walkover, decided before the other side was set.
+     */
+    | { type: "WALKOVER"; withdrew: Side | "BOTH"; bye?: boolean }
     | { type: "EDIT"; games: GameScore[]; winner: Side }
     | { type: "RESET" }
   );
@@ -95,7 +99,8 @@ export interface Score {
   /** "Can't continue?": the side that couldn't continue. */
   retired?: Side;
   /** Walkover recorded by the admin: no games played. */
-  walkover?: { withdrew: Side };
+  /** `bye`: the other side never came (a double walkover fed this match). */
+  walkover?: { withdrew: Side | "BOTH"; bye?: boolean };
 }
 
 export interface Projection {
@@ -125,7 +130,7 @@ interface State {
   pb: pickleball.PickleballState | null;
   rounds: CarromRound[];
   retired: Side | null;
-  walkover: Side | null;
+  walkover: { withdrew: Side | "BOTH"; bye?: boolean } | null;
   winner: Side | null;
   startedAt: Date | null;
   finishedAt: Date | null;
@@ -312,17 +317,20 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
       // The time, venue or entry is changed on the Match itself; the open report is decided.
       return { ...s, noShowAt: null };
     case "WALKOVER":
-      if (s.status === "WAITING") throw new ScoringError("Both players aren't known yet.");
+      // A bye from a double walkover may land while one side is still empty.
+      if (s.status === "WAITING" && !e.bye) {
+        throw new ScoringError("Both players aren't known yet.");
+      }
       return {
         ...s,
         status: "WALKOVER",
-        winner: other(e.withdrew),
+        winner: e.withdrew === "BOTH" ? null : other(e.withdrew),
         games: [],
         current: null,
         pb: null,
         rounds: [],
         retired: null,
-        walkover: e.withdrew,
+        walkover: e.bye ? { withdrew: e.withdrew, bye: true } : { withdrew: e.withdrew },
         finishedAt: e.at,
         noShowAt: null,
       };
@@ -418,7 +426,7 @@ export function reduce(match: MatchInfo, events: MatchEvent[]): Projection {
           : {}),
         ...(match.sport === "CARROM" && s.status === "LIVE" ? { rounds: s.rounds } : {}),
         ...(s.retired ? { retired: s.retired } : {}),
-        ...(s.walkover ? { walkover: { withdrew: s.walkover } } : {}),
+        ...(s.walkover ? { walkover: s.walkover } : {}),
       }
     : null;
   return {

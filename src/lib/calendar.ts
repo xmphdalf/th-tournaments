@@ -60,13 +60,8 @@ function fold(line: string): string {
   return out.join("\r\n ");
 }
 
-export function icsFile(e: CalendarEvent, now = new Date()): string {
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Tech Holding//TH Tournaments//EN",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
+function eventLines(e: CalendarEvent, now: Date): string[] {
+  return [
     "BEGIN:VEVENT",
     `UID:${e.uid}`,
     `DTSTAMP:${stamp(now)}`,
@@ -76,9 +71,47 @@ export function icsFile(e: CalendarEvent, now = new Date()): string {
     ...(e.location ? [`LOCATION:${text(e.location)}`] : []),
     `DESCRIPTION:${text(e.details)}`,
     "END:VEVENT",
+  ];
+}
+
+const HEAD = [
+  "BEGIN:VCALENDAR",
+  "VERSION:2.0",
+  "PRODID:-//Tech Holding//TH Tournaments//EN",
+  "CALSCALE:GREGORIAN",
+  "METHOD:PUBLISH",
+];
+
+export function icsFile(e: CalendarEvent, now = new Date()): string {
+  const lines = [...HEAD, ...eventLines(e, now), "END:VCALENDAR"];
+  return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+/**
+ * A subscribed calendar (requirements §13, decided 9 Dec): every match in it, under one name.
+ * Calendar apps re-read it on their own schedule; the refresh hints ask for hourly.
+ */
+export function icsFeed(name: string, events: CalendarEvent[], now = new Date()): string {
+  const lines = [
+    ...HEAD,
+    `X-WR-CALNAME:${text(name)}`,
+    "X-WR-TIMEZONE:Asia/Kolkata",
+    "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
+    "X-PUBLISHED-TTL:PT1H",
+    ...events.flatMap((e) => eventLines(e, now)),
     "END:VCALENDAR",
   ];
   return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+/** Subscribe links for a feed at `https://…/api/calendar/<key>`. */
+export function subscribeLinks(feedUrl: string) {
+  const webcal = feedUrl.replace(/^https?:/, "webcal:");
+  return {
+    feed: feedUrl,
+    apple: webcal,
+    google: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`,
+  };
 }
 
 /** What the calendar entry says: the match page, since a time can still move. */

@@ -24,14 +24,19 @@ export default async function AddMatchPage({
   const [{ entries, options }, scorers] = await Promise.all([drawEntries(game.id), scorerPool()]);
   const noun = venueNoun(game.sport);
   const name = gameName(game.sport, game.entryType);
+  const query = await searchParams;
+  const pick = (v: unknown) =>
+    typeof v === "string" && options.some((o) => o.id === v) ? v : undefined;
+  // From the "level on every tie-break" card (§6).
+  const playoff = !!(pick(query.a) && pick(query.b)) || query.playoff === "1";
 
   return (
     <OverGame
       game={game}
-      query={await searchParams}
+      query={query}
       eyebrow={name}
-      title="Add match"
-      bar="Add match"
+      title={playoff ? "Add play-off" : "Add match"}
+      bar={playoff ? "Add play-off" : "Add match"}
     >
       <AddMatchForm
         gameId={game.id}
@@ -43,6 +48,8 @@ export default async function AddMatchPage({
         venues={Array.from({ length: game.venueCount }, (_, i) => `${noun} ${i + 1}`)}
         scorers={scorers}
         word={game.entryType === "DOUBLES" ? "pair" : "player"}
+        initialA={pick(query.a)}
+        initialB={pick(query.b)}
       />
     </OverGame>
   );

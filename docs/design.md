@@ -65,6 +65,8 @@ Use this copy exactly.
   - Admin options: Reschedule / Walkover to [Name] / Replace [Name]
   - Before saving: "What changes"
   - Public status meanwhile: "Waiting for the organiser"
+- **Both missing / byes (9 Dec):** "Both out" · "Neither turned up" · "Bye" · "No one from [QF 1]" · "Winner gets a bye in [SF 1]" · "The final needs a winner, so it can only be rescheduled."
+- **Ties (9 Dec):** card "[A] and [B] are level in Group A" · Add play-off · tie note "… on turning up for their matches".
 - **Walkover rule note:** "A walkover counts as a win (2 pts). Games are recorded as won without playing (1–0 or 2–0, depending on the format), and no round points are recorded."
 - **Formats:** Knockout · Groups, then knockout · Everyone plays everyone, top 2 in a final · Groups.
 - **Edits:**
@@ -87,6 +89,7 @@ Routes are suggestions and match the folders in `src/app/`. "Tweaks" are mock pr
 | `/games/[gameId]` | Game: knockout bracket with group stage (TT), or table and matches (Carrom) | `Game-TT` (Singles/Doubles switch), `Game-Carrom` | `M-Game-TT`, `M-Game-Carrom` | Group stage, knockout, Waiting rows, walkover row, tie note |
 | `/games/[gameId]` Pickleball / Foosball | Reuse the layouts above: **Foosball** is a knockout, so use the Game-TT layout; **Pickleball** is groups, so use the Game-Carrom table layout | (reuse) | (reuse) | No dedicated mock |
 | `/matches/[matchId]` | Match: score, games, info, who scores it | `Match-Live` (state: live / upcoming / done / walkover), `Match-Upcoming`, `Match-Done`, `Match-Walkover`, `Match-Carrom` | `M-Match-Live` (state), `M-Match-Upcoming`, `M-Match-Done`, `M-Match-Walkover`, `M-Match-Carrom` | All 4 states. Carrom shows rounds. Edited-result note. "Waiting for the organiser" while a no-show is open |
+| `/calendar` | Sync your matches to your calendar (no mock; the site header and Match page buttons) | — | — | iPhone, Android, laptop buttons; Copy link; Reset link |
 | `/cricket` | Box cricket: Coming soon | `Cricket-Soon` | `M-Cricket-Soon` | Only state |
 
 ### Scorer
@@ -115,7 +118,7 @@ Routes are suggestions and match the folders in `src/app/`. "Tweaks" are mock pr
 | `/admin/matches/[matchId]` | Edit match (sheet over the game) | `Admin-EditMatch` | `M-Admin-EditMatch` | Players greyed as scorer, result change with reset list, walkover |
 | `/admin/matches/[matchId]/swap`, `/delete`; `/admin/games/[gameId]/add`, `/redo` | Hand edits after fixtures: Change who plays, Delete match, Add match, Redo the draw (no mocks; Admin-EditMatch's sheet, fields and "What changes") | — | — | Preview before saving; refused with a reason |
 | `/admin/matches/[matchId]/no-show` | No-show decision (sheet) | `Admin-NoShow` | `M-Admin-NoShow` | Reschedule / Walkover / Replace (lucky loser suggested, scorer excluded), What changes |
-| `/admin/people` | People | `Admin-People` | `M-Admin-People` | 41 people, work email, phone (admin only), events, "Add a scorer" |
+| `/admin/people` | People | `Admin-People` | `M-Admin-People` | 41 people, work email, phone (admin only), events, "Add a scorer". Edit lists "Playing in" with Withdraw (`?withdraw=<entry>` shows "What changes") |
 
 ### Shared parts
 

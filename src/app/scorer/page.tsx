@@ -26,6 +26,13 @@ export default async function ScorerPage() {
             Assigned to you, {firstName}
             <span className="hidden md:inline">. Start a match when the players are ready.</span>
           </p>
+          {/* Subscribe to them (§13, 9 Dec): not in the mock. */}
+          <Link
+            href="/calendar"
+            className="mt-1 inline-flex h-11 items-center text-sm font-semibold no-underline"
+          >
+            Sync to calendar
+          </Link>
         </div>
 
         {empty && <EmptyState>No matches to score right now.</EmptyState>}

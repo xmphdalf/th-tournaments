@@ -146,7 +146,7 @@ const matchSelect = {
   winnerEntryId: true,
   entryA: entrySelect,
   entryB: entrySelect,
-  feeders: { select: { label: true, nextSide: true } },
+  feeders: { select: { label: true, nextSide: true, status: true, winnerEntryId: true } },
 } as const;
 
 type MatchBase = {
@@ -170,16 +170,27 @@ type MatchBase = {
   winnerEntryId: string | null;
   entryA: EntryRow;
   entryB: EntryRow;
-  feeders: { label: string | null; nextSide: "A" | "B" | null }[];
+  feeders: {
+    label: string | null;
+    nextSide: "A" | "B" | null;
+    status?: string;
+    winnerEntryId?: string | null;
+  }[];
 };
 
 function sideNames(m: MatchBase) {
-  const feeder = (s: "A" | "B") => m.feeders.find((f) => f.nextSide === s)?.label;
+  const from = (s: "A" | "B") => m.feeders.find((f) => f.nextSide === s);
+  const feeder = (s: "A" | "B") => from(s)?.label;
+  // A double walkover sends nobody through (§9, 9 Dec).
+  const nobody = (s: "A" | "B") => {
+    const f = from(s);
+    return f?.status === "WALKOVER" && !f.winnerEntryId ? `No one from ${f.label ?? "it"}` : null;
+  };
   const a = entryName(m.entryA);
   const b = entryName(m.entryB);
   return {
-    a: a ?? sourceName(m.seedA, feeder("A")),
-    b: b ?? sourceName(m.seedB, feeder("B")),
+    a: a ?? nobody("A") ?? sourceName(m.seedA, feeder("A")),
+    b: b ?? nobody("B") ?? sourceName(m.seedB, feeder("B")),
     aKnown: a !== null,
     bKnown: b !== null,
   };
@@ -190,7 +201,18 @@ function withdrewName(m: MatchBase): string {
   const score = scoreOf(m.score);
   const { a, b } = sideNames(m);
   const side = score.walkover?.withdrew ?? (m.winnerEntryId === m.entryAId ? "B" : "A");
-  return side === "A" ? a : b;
+  return side === "A" ? a : side === "B" ? b : `${a} and ${b}`;
+}
+
+/**
+ * How a walkover reads: "Kabir withdrew"; "Neither turned up" (a double walkover, both lose);
+ * "Bye" when the other side never came through (§9, decided 9 Dec).
+ */
+function walkoverWords(m: MatchBase): string {
+  const w = scoreOf(m.score).walkover;
+  if (w?.withdrew === "BOTH") return "Neither turned up";
+  if (w?.bye) return "Bye";
+  return `${withdrewName(m)} withdrew`;
 }
 
 /** A row in a "Matches" list. */
@@ -213,7 +235,7 @@ function matchRow(m: MatchBase, now: Date): MatchRow {
   const [ga, gb] = gamesWon(scoreOf(m.score));
   let when = "";
   if (m.status === "LIVE") when = m.startedAt ? `Started ${formatTime(m.startedAt)}` : "Started";
-  else if (m.status === "WALKOVER") when = `${withdrewName(m)} withdrew`;
+  else if (m.status === "WALKOVER") when = walkoverWords(m);
   else if (m.status === "DONE") {
     const at = m.scheduledAt ?? m.finishedAt;
     when = at ? (formatDay(at, now) === "Today" ? formatWhen(at, now) : formatDate(at)) : "";
@@ -375,7 +397,13 @@ export async function getHome(
     if (!gs.length) {
       // Ticked, but singles or doubles isn't picked yet (#53).
       if (tournament.sports.includes(sport)) {
-        sports.push({ sport, name: SPORT_NAME[sport], status: "Not set up", live: false, href: null });
+        sports.push({
+          sport,
+          name: SPORT_NAME[sport],
+          status: "Not set up",
+          live: false,
+          href: null,
+        });
       }
       continue;
     }
@@ -551,7 +579,7 @@ function bracketCard(m: MatchBase, defaultBestOf: number, now: Date): BracketCar
     win ? "win" : lose ? "lose" : known ? "plain" : "tbd";
   let what = "";
   if (m.status === "DONE") what = "Done";
-  else if (m.status === "WALKOVER") what = `Walkover · ${withdrewName(m)} withdrew`;
+  else if (m.status === "WALKOVER") what = `Walkover · ${walkoverWords(m)}`;
   else if (m.status === "LIVE") {
     const cur = score.current ?? { a: 0, b: 0 };
     what = `Live · game ${score.games.length + 1}, ${cur.a}–${cur.b}`;
@@ -793,7 +821,9 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
           seedB: true,
           entryA: entrySelect,
           entryB: entrySelect,
-          feeders: { select: { id: true, label: true, nextSide: true } },
+          feeders: {
+            select: { id: true, label: true, nextSide: true, status: true, winnerEntryId: true },
+          },
         },
       },
       nextSide: true,
@@ -820,12 +850,8 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     m.bestOf === 1 ? "1 game" : `Best of ${m.bestOf}`,
   ];
   const target = matchRulesOf(sport, m.rules).target;
-  const info = [...infoParts, carrom ? `games to ${target}` : null]
-    .filter(Boolean)
-    .join(" · ");
-  const infoShort = [...infoParts, carrom ? `to ${target}` : null]
-    .filter(Boolean)
-    .join(" · ");
+  const info = [...infoParts, carrom ? `games to ${target}` : null].filter(Boolean).join(" · ");
+  const infoShort = [...infoParts, carrom ? `to ${target}` : null].filter(Boolean).join(" · ");
 
   const page: MatchPage = {
     id: m.id,
@@ -949,16 +975,18 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
       .filter(Boolean)
       .join(" · ");
   } else if (m.status === "WALKOVER") {
-    const aWon = m.winnerEntryId === m.entryAId;
+    // A double walkover has no winner (§9, decided 9 Dec).
+    const aWon = !!m.winnerEntryId && m.winnerEntryId === m.entryAId;
+    const bWon = !!m.winnerEntryId && m.winnerEntryId === m.entryBId;
     page.boldA = aWon;
-    page.boldB = !aWon;
+    page.boldB = bWon;
     // A final has nowhere to go through to: the walkover winner is the Winner (#49).
     const note = knockout && m.nextMatch ? "Goes through" : "Winner";
     if (aWon) page.noteA = note;
-    else page.noteB = note;
+    else if (bWon) page.noteB = note;
     page.big = "Walkover";
     page.bigLines = ["Walkover"];
-    page.sub = `${withdrewName(base)} withdrew · no games played`;
+    page.sub = `${walkoverWords(base)} · no games played`;
     page.foot = walkover
       ? `Recorded by ${firstName(walkover.by.name)} (admin) on ${formatDate(walkover.createdAt)}`
       : "";
@@ -974,11 +1002,14 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
       const nm = m.nextMatch;
       const otherSide = m.nextSide === "A" ? "B" : "A";
       const otherEntry = otherSide === "A" ? nm.entryA : nm.entryB;
-      const feeder = nm.feeders.find((f) => f.nextSide === otherSide)?.label;
+      const from = nm.feeders.find((f) => f.nextSide === otherSide);
+      const feeder = from?.label;
+      // The other side was a double walkover: nobody is coming, so it's a bye (§9, 9 Dec).
+      const bye = !otherEntry && from?.status === "WALKOVER" && !from.winnerEntryId;
       const other =
         entryName(otherEntry) ??
         sourceName(otherSide === "A" ? nm.seedA : nm.seedB, feeder).replace(/^W/, "the w");
-      page.sub = `Winner plays ${other} in ${nm.label}`;
+      page.sub = bye ? `Winner gets a bye in ${nm.label}` : `Winner plays ${other} in ${nm.label}`;
     }
     page.foot = m.noShowAt
       ? scorer

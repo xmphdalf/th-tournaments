@@ -51,7 +51,7 @@ const matchSelect = {
   game: { select: { sport: true, entryType: true, defaultScoringMode: true } },
   entryA: entrySelect,
   entryB: entrySelect,
-  feeders: { select: { label: true, nextSide: true } },
+  feeders: { select: { label: true, nextSide: true, status: true, winnerEntryId: true } },
 } as const;
 
 type MatchRow = Awaited<ReturnType<typeof loadMatch>>;
@@ -65,11 +65,16 @@ async function loadMatch(matchId: string) {
 
 function sides(m: Omit<NonNullable<MatchRow>, "events">) {
   const feeder = (s: "A" | "B") => m.feeders.find((f) => f.nextSide === s)?.label ?? undefined;
+  // A double walkover sends nobody through (§9, 9 Dec).
+  const nobody = (s: "A" | "B") => {
+    const f = m.feeders.find((x) => x.nextSide === s);
+    return f?.status === "WALKOVER" && !f.winnerEntryId ? `No one from ${f.label ?? "it"}` : null;
+  };
   const a = memberNames(m.entryA);
   const b = memberNames(m.entryB);
   return {
-    nameA: a.length ? a.join(" & ") : sourceName(m.seedA, feeder("A")),
-    nameB: b.length ? b.join(" & ") : sourceName(m.seedB, feeder("B")),
+    nameA: a.length ? a.join(" & ") : (nobody("A") ?? sourceName(m.seedA, feeder("A"))),
+    nameB: b.length ? b.join(" & ") : (nobody("B") ?? sourceName(m.seedB, feeder("B"))),
     membersA: a,
     membersB: b,
   };

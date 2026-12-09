@@ -9,6 +9,7 @@ const ATTENTION: Record<Attention["kind"], { box: string; dot: string; action: s
   noScorer: { box: "bg-warn-bg", dot: "bg-warn-dot", action: "Assign" },
   setUp: { box: "bg-surface", dot: "bg-brand", action: "Set up" },
   unplaced: { box: "bg-surface", dot: "bg-brand", action: "See who" },
+  tied: { box: "bg-warn-bg", dot: "bg-warn-dot", action: "Add play-off" },
 };
 
 function attentionHref(a: Attention): string {

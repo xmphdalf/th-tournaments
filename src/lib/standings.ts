@@ -1,8 +1,14 @@
 /**
  * Group / round-robin standings (requirements §6). Pure: no DB, no React.
  *
- * Win = 2 points, loss = 0. Ties on points are broken in this order:
- * head-to-head, then games won − games lost, then point difference.
+ * Win = 2 points, loss = 0. On equal points, fewer matches lost by not turning up comes first.
+ * Then ties are broken as table tennis does it (ITTF countback),
+ * decided 9 Dec (§13). Among the tied rows only: points from their matches with each other,
+ * then their games +/−, then their point difference; whenever that splits the tie, each smaller
+ * tie starts again with only its own rows. Still level: games +/− and then point difference over
+ * all group matches. Still level: undecided, and a play-off settles it: an added match between
+ * the two that only the countback reads, so it can't move anyone else. The countback compares
+ * games and points as ratios (won ÷ lost), as the ITTF does; the table shows differences.
  * Walkovers count as a win (2 points) with the games recorded as won without playing, but add
  * no round points, so they never touch the point difference.
  * A replacement entry (Entry.replacesId) shares one row with the entry it replaced.
@@ -32,12 +38,22 @@ export type StandingsMatch = {
   score: unknown;
   /** False for a friendly added by hand: it never touches the table (§13). */
   counts?: boolean;
+  /**
+   * Added by hand. With counts, it's a play-off: it settles the order between its two only
+   * (the countback reads it), and adds no points, games or matches played (§6, 9 Dec).
+   */
+  added?: boolean;
 };
 
-/** The first rule that put a row ahead of its neighbour on equal points. */
-export type TieBreak = "HEAD_TO_HEAD" | "GAMES" | "POINTS" | "UNDECIDED";
+/**
+ * The rule that put a row ahead of its neighbour on equal points. HEAD_TO_HEAD covers every
+ * step of the results between the tied rows only (points, then games, then point difference);
+ * GAMES and POINTS are across all their group matches; UNDECIDED means level on everything,
+ * to be settled by a play-off (an added match that counts, §13).
+ */
+export type TieBreak = "TURNED_UP" | "HEAD_TO_HEAD" | "GAMES" | "POINTS" | "UNDECIDED";
 
-const TIE_ORDER: TieBreak[] = ["HEAD_TO_HEAD", "GAMES", "POINTS", "UNDECIDED"];
+const TIE_ORDER: TieBreak[] = ["TURNED_UP", "HEAD_TO_HEAD", "GAMES", "POINTS", "UNDECIDED"];
 
 export type StandingsRow = {
   rank: number;
@@ -58,16 +74,20 @@ export type StandingsRow = {
   points: number;
   /** A tie-break decided this row's place against a neighbour on equal points (tie note). */
   tieBreak: TieBreak | null;
+  /** The rule that put this row above the next one, when they're level on points. */
+  tieWithNext: TieBreak | null;
   /** Has a match in progress (the "Live" tag). Live matches are not counted yet. */
   live: boolean;
   withdrawn: boolean;
 };
 
-type Row = Omit<StandingsRow, "rank" | "tieBreak" | "live"> & {
+type Row = Omit<StandingsRow, "rank" | "tieBreak" | "tieWithNext" | "live"> & {
   index: number;
   total: number; // group matches involving this row, any status
   inProgress: boolean;
   removed: boolean;
+  /** Matches lost by not turning up (walkovers, both-out): first tie-break (9 Dec). */
+  missed: number;
 };
 
 type Result = {
@@ -77,6 +97,10 @@ type Result = {
   walkover: boolean;
   bestOf: number;
   games: GameScore[];
+  /** A play-off: read by the countback only, never added to the table's columns. */
+  playoff: boolean;
+  /** The loser didn't turn up. */
+  missed: boolean;
 };
 
 function finishedGames(score: unknown): GameScore[] {
@@ -122,6 +146,7 @@ export function computeStandings(
       inProgress: false,
       withdrawn: tail.withdrawnAt !== null,
       removed: false,
+      missed: 0,
     });
   }
 
@@ -134,6 +159,7 @@ export function computeStandings(
     return [{ m, a, b }];
   });
   for (const { m, a, b } of group) {
+    if (m.added) continue; // play-offs aren't part of the schedule
     rows[a]!.total++;
     rows[b]!.total++;
     if (m.status === "LIVE") rows[a]!.inProgress = rows[b]!.inProgress = true;
@@ -142,7 +168,7 @@ export function computeStandings(
   // Withdrawn rows: under half played → drop all their results.
   for (const row of rows.filter((r) => r.withdrawn)) {
     const played = group.filter(
-      ({ m, a, b }) => m.status === "DONE" && (a === row.index || b === row.index),
+      ({ m, a, b }) => !m.added && m.status === "DONE" && (a === row.index || b === row.index),
     ).length;
     row.removed = played * 2 < row.total;
   }
@@ -152,17 +178,33 @@ export function computeStandings(
     const ra = rows[a]!;
     const rb = rows[b]!;
     if (ra.removed || rb.removed) continue;
+    // A double walkover: neither turned up, so both lose, with the games recorded as lost
+    // without playing and no points (§9, 9 Dec). Nobody gains by not turning up.
+    if (m.status === "WALKOVER" && !m.winnerEntryId) {
+      if (m.added) continue;
+      const n = gamesToWin({ bestOf: m.bestOf });
+      for (const r of [ra, rb]) {
+        r.played++;
+        r.lost++;
+        r.gamesLost += n;
+        r.missed++;
+      }
+      continue;
+    }
     const finished = m.status === "DONE" || m.status === "WALKOVER";
     let winner: number | undefined;
     // A match a player couldn't finish counts like a walkover: a win, games recorded as won
     // without playing, no point difference (#15; requirements §9 walkover rule).
     let walkover = m.status === "WALKOVER" || !!(m.score as { retired?: unknown } | null)?.retired;
+    // Didn't turn up: a walkover (not a match they started and couldn't finish).
+    let missed = m.status === "WALKOVER";
     if (finished) {
       winner = [a, b].find((i) => rows[i]!.entryIds.includes(m.winnerEntryId ?? ""));
     } else if (ra.withdrawn !== rb.withdrawn) {
       // The rest of a withdrawn row's matches go to its opponents.
       winner = ra.withdrawn ? b : a;
       walkover = true;
+      missed = true;
     }
     if (winner === undefined) continue;
     results.push({
@@ -172,10 +214,13 @@ export function computeStandings(
       walkover,
       bestOf: m.bestOf,
       games: walkover ? [] : finishedGames(m.score),
+      playoff: !!m.added,
+      missed,
     });
   }
 
   for (const r of results) {
+    if (r.playoff) continue;
     const loser = r.winner === r.a ? r.b : r.a;
     const w = rows[r.winner]!;
     const l = rows[loser]!;
@@ -184,6 +229,7 @@ export function computeStandings(
     w.won++;
     l.lost++;
     w.points += WIN_POINTS;
+    if (r.missed) l.missed++;
     if (r.walkover) {
       const n = gamesToWin({ bestOf: r.bestOf });
       w.gamesWon += n;
@@ -211,6 +257,7 @@ export function computeStandings(
     x === y ? 0 : x === null ? -1 : y === null ? 1 : x.localeCompare(y),
   );
   const tieBreaks = new Map<number, TieBreak>();
+  const withNext = new Map<number, TieBreak>();
   for (const g of groups) {
     const inGroup = rows.filter((r) => r.group === g);
     const live = inGroup.filter((r) => !r.removed);
@@ -219,35 +266,16 @@ export function computeStandings(
     const points = [...new Set(live.map((r) => r.points))].sort((x, y) => y - x);
     for (const p of points) {
       const tied = live.filter((r) => r.points === p);
-      const h2h = new Map(tied.map((r) => [r.index, 0]));
-      for (const r of results) {
-        if (h2h.has(r.a) && h2h.has(r.b)) h2h.set(r.winner, h2h.get(r.winner)! + WIN_POINTS);
-      }
-      const level = (x: Row, y: Row): TieBreak =>
-        h2h.get(x.index) !== h2h.get(y.index)
-          ? "HEAD_TO_HEAD"
-          : x.gamesDiff !== y.gamesDiff
-            ? "GAMES"
-            : x.pointDiff !== y.pointDiff
-              ? "POINTS"
-              : "UNDECIDED";
-      tied.sort(
-        (x, y) =>
-          h2h.get(y.index)! - h2h.get(x.index)! ||
-          y.gamesDiff - x.gamesDiff ||
-          y.pointDiff - x.pointDiff ||
-          x.index - y.index,
-      );
-      tied.forEach((row, i) => {
-        const next = tied[i + 1];
-        if (!next) return;
-        const lv = level(row, next);
-        for (const idx of [row.index, next.index]) {
+      const { order, edges } = breakTie(tied, results);
+      // Each row keeps the deepest rule that placed it against a neighbour (for the tie note).
+      edges.forEach((lv, k) => {
+        withNext.set(order[k]!.index, lv);
+        for (const idx of [order[k]!.index, order[k + 1]!.index]) {
           const prev = tieBreaks.get(idx);
           if (!prev || TIE_ORDER.indexOf(lv) > TIE_ORDER.indexOf(prev)) tieBreaks.set(idx, lv);
         }
       });
-      sorted.push(...tied);
+      sorted.push(...order);
     }
     ordered.push(...sorted, ...removed);
   }
@@ -271,8 +299,89 @@ export function computeStandings(
       pointDiff: row.pointDiff,
       points: row.points,
       tieBreak: tieBreaks.get(row.index) ?? null,
+      tieWithNext: withNext.get(row.index) ?? null,
       live: row.inProgress,
       withdrawn: row.withdrawn,
     };
   });
+}
+
+type Mini = { points: number; gw: number; gl: number; pw: number; pl: number };
+
+/** The results between the rows of `set` only: the mini-table the countback reads. */
+function miniTable(set: Row[], results: Result[]): Map<number, Mini> {
+  const mini = new Map(set.map((r) => [r.index, { points: 0, gw: 0, gl: 0, pw: 0, pl: 0 }]));
+  for (const r of results) {
+    const a = mini.get(r.a);
+    const b = mini.get(r.b);
+    if (!a || !b) continue;
+    const [w, l] = r.winner === r.a ? [a, b] : [b, a];
+    w.points += WIN_POINTS;
+    if (r.walkover) {
+      // Games won without playing; no points either way.
+      const n = gamesToWin({ bestOf: r.bestOf });
+      w.gw += n;
+      l.gl += n;
+      continue;
+    }
+    for (const g of r.games) {
+      const [mine, theirs] = r.winner === r.a ? [g.a, g.b] : [g.b, g.a];
+      if (mine > theirs) {
+        w.gw++;
+        l.gl++;
+      } else if (theirs > mine) {
+        l.gw++;
+        w.gl++;
+      }
+      w.pw += mine;
+      w.pl += theirs;
+      l.pw += theirs;
+      l.pl += mine;
+    }
+  }
+  return mini;
+}
+
+/** Won ÷ (won + lost): orders exactly like the won ÷ lost ratio, without dividing by 0. */
+const share = (won: number, lost: number) => (won + lost === 0 ? 0.5 : won / (won + lost));
+
+type Criterion = { by: TieBreak; value: (r: Row, mini: Map<number, Mini>) => number };
+
+const CRITERIA: Criterion[] = [
+  // Turning up comes first: a played loss ranks above one by not turning up (as the ITTF's
+  // 1 point for a played loss, 0 for an unplayed one). Fewer missed is better.
+  { by: "TURNED_UP", value: (r) => -r.missed },
+  // Between the tied rows only (ITTF countback): points, games ratio, points ratio.
+  { by: "HEAD_TO_HEAD", value: (r, m) => m.get(r.index)!.points },
+  { by: "HEAD_TO_HEAD", value: (r, m) => share(m.get(r.index)!.gw, m.get(r.index)!.gl) },
+  { by: "HEAD_TO_HEAD", value: (r, m) => share(m.get(r.index)!.pw, m.get(r.index)!.pl) },
+  // Then over all their group matches, as the table shows them.
+  { by: "GAMES", value: (r) => r.gamesDiff },
+  { by: "POINTS", value: (r) => r.pointDiff },
+];
+
+/**
+ * Orders rows level on points. `edges[k]` is the rule that separated order[k] from order[k+1].
+ * Exported for tests.
+ */
+export function breakTie(tied: Row[], results: Result[]): { order: Row[]; edges: TieBreak[] } {
+  if (tied.length < 2) return { order: tied, edges: [] };
+  const mini = miniTable(tied, results);
+  for (const c of CRITERIA) {
+    const values = [...new Set(tied.map((r) => c.value(r, mini)))].sort((x, y) => y - x);
+    if (values.length < 2) continue;
+    // This rule splits the tie: each smaller tie starts again on its own rows.
+    const order: Row[] = [];
+    const edges: TieBreak[] = [];
+    values.forEach((v, n) => {
+      const part = tied.filter((r) => c.value(r, mini) === v);
+      if (n > 0) edges.push(c.by);
+      const inner = breakTie(part, results);
+      order.push(...inner.order);
+      edges.push(...inner.edges);
+    });
+    return { order, edges };
+  }
+  const order = [...tied].sort((x, y) => x.index - y.index);
+  return { order, edges: order.slice(1).map(() => "UNDECIDED" as const) };
 }

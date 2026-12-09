@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planSwap, whyNotDelete, whyNotRedo, type DrawMatch } from "./draw-edits";
+import { planSwap, planWithdraw, whyNotDelete, whyNotRedo, type DrawMatch } from "./draw-edits";
 
 const m = (
   id: string,
@@ -72,5 +72,45 @@ describe("whyNotDelete / whyNotRedo", () => {
   it("redoes the draw only while nothing has been played", () => {
     expect(whyNotRedo([{ status: "UPCOMING" }, { status: "WAITING" }])).toBeNull();
     expect(whyNotRedo([{ status: "UPCOMING" }, { status: "WALKOVER" }])).toMatch(/1 match/);
+  });
+});
+
+describe("planWithdraw (§9.4)", () => {
+  const g = (id: string, status: DrawMatch["status"]): import("./draw-edits").WithdrawMatch => ({
+    id,
+    stage: "GROUP",
+    status,
+    label: "Group A",
+    side: "A",
+    opponentKnown: true,
+  });
+  it("under half played: results go; the rest are walkovers", () => {
+    expect(planWithdraw([g("1", "DONE"), g("2", "UPCOMING"), g("3", "UPCOMING")])).toEqual({
+      kind: "group",
+      played: 1,
+      total: 3,
+      keepPlayed: false,
+      remaining: ["2", "3"],
+    });
+  });
+  it("half or more played: results stay", () => {
+    const p = planWithdraw([
+      g("1", "DONE"),
+      g("2", "DONE"),
+      g("3", "UPCOMING"),
+      g("4", "UPCOMING"),
+    ]);
+    expect(p).toMatchObject({ kind: "group", keepPlayed: true });
+  });
+  it("knockout: next match becomes a walkover once the opponent is known", () => {
+    const ko = { ...g("9", "UPCOMING"), stage: "KNOCKOUT" as const, label: "SF 1" };
+    expect(planWithdraw([g("1", "DONE"), ko])).toMatchObject({ kind: "knockout", matchId: "9" });
+    expect(planWithdraw([{ ...ko, status: "WAITING", opponentKnown: false }])).toHaveProperty(
+      "error",
+    );
+  });
+  it("refuses while live or with nothing left", () => {
+    expect(planWithdraw([g("1", "LIVE")])).toHaveProperty("error");
+    expect(planWithdraw([g("1", "DONE")])).toHaveProperty("error");
   });
 });

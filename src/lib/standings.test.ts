@@ -95,6 +95,7 @@ describe("computeStandings", () => {
       pointDiff: 20,
       points: 4,
       tieBreak: null,
+      tieWithNext: null,
       live: false,
       withdrawn: false,
     });
@@ -152,7 +153,8 @@ describe("computeStandings", () => {
     ]);
     expect(ids(rows)).toEqual(["a", "c", "b"]);
     expect(rows.map((r) => r.gamesDiff)).toEqual([1, 0, -1]);
-    expect(rows.map((r) => r.tieBreak)).toEqual(["GAMES", "GAMES", "GAMES"]);
+    // All three played only each other, so the countback decides it on their games.
+    expect(rows.map((r) => r.tieBreak)).toEqual(["HEAD_TO_HEAD", "HEAD_TO_HEAD", "HEAD_TO_HEAD"]);
   });
 
   it("uses point difference when head-to-head and games +/− are level", () => {
@@ -163,7 +165,7 @@ describe("computeStandings", () => {
     ]);
     expect(ids(rows)).toEqual(["b", "c", "a"]);
     expect(rows.map((r) => r.pointDiff)).toEqual([4, -1, -3]);
-    expect(rows.map((r) => r.tieBreak)).toEqual(["POINTS", "POINTS", "POINTS"]);
+    expect(rows.map((r) => r.tieBreak)).toEqual(["HEAD_TO_HEAD", "HEAD_TO_HEAD", "HEAD_TO_HEAD"]);
   });
 
   it("flags rows still level after every rule", () => {
@@ -292,5 +294,79 @@ describe("matches added by hand (§13)", () => {
     const playoff = { ...done("c", "a", [[11, 2]]), counts: true };
     const after = computeStandings(abc, [done("a", "b", [[11, 5]]), playoff]);
     expect(row(after, "c").won).toBe(1);
+  });
+});
+
+describe("countback (ITTF, decided 9 Dec)", () => {
+  const abcd = [entry("a"), entry("b"), entry("c"), entry("d")];
+  // Best of 5, every game 11–5: "3-2" etc. from A's side.
+  const bo5 = (a: string, b: string, aGames: number, bGames: number): StandingsMatch => {
+    const games: [number, number][] = [
+      ...Array.from({ length: aGames }, (): [number, number] => [11, 5]),
+      ...Array.from({ length: bGames }, (): [number, number] => [5, 11]),
+    ];
+    return done(a, b, games, 5);
+  };
+
+  it("ranks a three-way tie on games between the tied only, as ratios", () => {
+    // Table Tennis Scotland's countback example: A, B and D on 2 wins, C on none.
+    const rows = computeStandings(abcd, [
+      bo5("a", "b", 3, 2),
+      bo5("a", "c", 3, 0),
+      bo5("d", "a", 3, 1),
+      bo5("b", "c", 3, 2),
+      bo5("b", "d", 3, 0),
+      bo5("d", "c", 3, 1),
+    ]);
+    // Between A, B, D: B 5–3 (1.67), A 4–5 (0.80), D 3–4 (0.75).
+    expect(ids(rows)).toEqual(["b", "a", "d", "c"]);
+  });
+
+  it("settles each smaller tie by the results between its own rows", () => {
+    // a, b, c each 4 points. a beat b and c, so a is first; b and c then go by their own match.
+    const rows = computeStandings(abcd, [
+      done("a", "b", [[11, 9]]),
+      done("a", "c", [[11, 9]]),
+      done("b", "c", [[11, 1]]),
+      done("c", "d", [[11, 1]]),
+      done("b", "d", [[11, 1]]),
+      done("d", "a", [[11, 1]]),
+    ]);
+    expect(ids(rows).slice(0, 3)).toEqual(["a", "b", "c"]);
+    expect(rows.map((r) => r.tieBreak).slice(0, 3)).toEqual([
+      "HEAD_TO_HEAD",
+      "HEAD_TO_HEAD",
+      "HEAD_TO_HEAD",
+    ]);
+  });
+
+  it("a play-off settles a tie that was level on everything, and only that tie", () => {
+    const before = computeStandings(abc.slice(0, 2), []);
+    expect(before.map((r) => r.tieBreak)).toEqual(["UNDECIDED", "UNDECIDED"]);
+    const playoff = { ...done("b", "a", [[11, 7]]), counts: true, added: true };
+    const after = computeStandings(abc.slice(0, 2), [playoff]);
+    expect(ids(after)).toEqual(["b", "a"]);
+    // It adds no points or matches played: nobody else's place can move.
+    expect(row(after, "b")).toMatchObject({ points: 0, played: 0 });
+    expect(after.map((r) => r.tieWithNext)).toEqual(["HEAD_TO_HEAD", null]);
+  });
+});
+
+describe("double walkover (§9, decided 9 Dec)", () => {
+  it("is a loss for both, with the games lost and no points", () => {
+    const both: StandingsMatch = { ...walkover("a", "b", "a"), winnerEntryId: null };
+    const rows = computeStandings(abc, [both, done("a", "c", [[11, 3]])]);
+    expect(row(rows, "a")).toMatchObject({ played: 2, won: 1, lost: 1, points: 2, gamesDiff: 0 });
+    expect(row(rows, "b")).toMatchObject({ played: 1, won: 0, lost: 1, points: 0, gamesDiff: -1 });
+  });
+
+  it("never ranks a no-show above someone who played and lost", () => {
+    // a beat b 11–9; a–c and b–c were both out. c didn't play at all.
+    const out = (x: string, y: string): StandingsMatch => ({
+      ...walkover(x, y, x),
+      winnerEntryId: null,
+    });
+    const rows = computeStandings(abc, [done("a", "b", [[11, 9]]), out("a", "c"), out("b", "c")]);
+    expect(ids(rows)).toEqual(["a", "b", "c"]);
   });
 });

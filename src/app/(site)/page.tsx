@@ -44,8 +44,12 @@ export default async function HomePage({
               <h2 id="mine" className="m-0 text-[18px] font-bold md:text-[20px]">
                 Your matches
               </h2>
-              <span className="text-[13px] text-muted md:text-[14px]">
+              <span className="flex items-baseline gap-3 text-[13px] text-muted md:text-[14px]">
                 {home.mine.length} coming up
+                {/* Subscribe to them (§13, 9 Dec): not in the mock. */}
+                <Link href="/calendar" className="-my-3.5 inline-flex h-11 items-center font-semibold no-underline">
+                  Sync to calendar
+                </Link>
               </span>
             </div>
             <div className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-5 md:grid md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] md:gap-3 md:overflow-visible md:px-0">

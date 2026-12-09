@@ -192,9 +192,12 @@ export function AddMatchForm(props: {
   scorers: { id: string; name: string; personIds: string[] }[];
   playersOf: Record<string, string[]>;
   word: "player" | "pair";
+  /** Prefilled from the "level on every tie-break" card: a play-off between them. */
+  initialA?: string;
+  initialB?: string;
 }) {
-  const [a, setA] = useState("");
-  const [b, setB] = useState("");
+  const [a, setA] = useState(props.initialA ?? "");
+  const [b, setB] = useState(props.initialB ?? "");
   const [counts, setCounts] = useState(props.hasTable);
   const [when, setWhen] = useState("");
   const [venue, setVenue] = useState(props.venues[0] ?? "");
@@ -239,9 +242,9 @@ export function AddMatchForm(props: {
             className="size-5 flex-none accent-brand"
           />
           <span>
-            Counts in the table
+            Play-off
             <span className="mt-0.5 block text-[13px] font-normal text-muted">
-              On for a play-off, off for a friendly
+              Settles the order between the two in the table. Off for a friendly.
             </span>
           </span>
         </label>
@@ -284,10 +287,10 @@ export function AddMatchForm(props: {
         <p role="status" className={NOTE}>
           <b className="text-ink">What changes:</b>{" "}
           {counts && !sameGroup
-            ? "A match that counts must be between two of the same group."
+            ? "A play-off must be between two of the same group."
             : `${name(a)} vs ${name(b)} is added as ${
                 counts
-                  ? "a play-off. It counts in the table like any group match"
+                  ? "a play-off. It settles their order in the table and adds no points"
                   : props.hasTable
                     ? "a friendly. It's listed with the matches but never counts in the table"
                     : "a friendly. It's listed with the matches and doesn't change the draw"

@@ -671,6 +671,7 @@ export function resetsForResultEdit(
 export interface ResetMatch extends BracketMatch {
   /** False for a friendly added by hand (left out of the standings). */
   counts?: boolean;
+  added?: boolean;
   bestOf: number;
   score: unknown;
 }
@@ -708,6 +709,7 @@ function asStandingsMatch(m: ResetMatch): StandingsMatch {
     winnerEntryId: m.winnerEntryId,
     score: m.score,
     counts: m.counts,
+    added: m.added,
   };
 }
 

@@ -5,9 +5,11 @@
  */
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
+import { appendMatchEvent } from "@/lib/match-events";
 import {
   NOT_STARTED,
   planSwap,
+  planWithdraw,
   whyNotDelete,
   whyNotRedo,
   type DrawMatch,
@@ -165,9 +167,9 @@ export async function writeAddMatch(tx: Tx, input: AddInput) {
   if (!a || !b) throw new AdminError("Pick two sides from this game.");
   if (a.withdrawnAt || b.withdrawnAt) throw new AdminError("One of them has withdrawn.");
   const hasTable = draw.game.format !== "KNOCKOUT";
-  if (input.counts && !hasTable) throw new AdminError("A knockout has no table to count in.");
+  if (input.counts && !hasTable) throw new AdminError("A knockout has no table for a play-off.");
   if (input.counts && a.group !== b.group) {
-    throw new AdminError("A match that counts must be between two of the same group.");
+    throw new AdminError("A play-off must be between two of the same group.");
   }
   const playing = new Set([...a.members, ...b.members].map((p) => p.personId));
   if (input.scorerId) {
@@ -244,4 +246,116 @@ export async function writeRedo(tx: Tx, gameId: string) {
     data: { status: "NOT_SET_UP", format: null },
   });
   return draw.matches.length;
+}
+
+/** What withdrawing an entry from its game does: "What changes", or why it can't. */
+export async function withdrawPreview(tx: Tx, entryId: string) {
+  const entry = await tx.entry.findUnique({
+    where: { id: entryId },
+    select: {
+      id: true,
+      gameId: true,
+      withdrawnAt: true,
+      replacedBy: { select: { id: true } },
+      members: { select: { personId: true, person: { select: { name: true } } } },
+      game: { select: { sport: true, entryType: true, status: true } },
+    },
+  });
+  if (!entry) throw new AdminError("They aren't in this game.");
+  if (entry.withdrawnAt || entry.replacedBy)
+    throw new AdminError("They've already left this game.");
+  if (entry.game.status !== "RUNNING") {
+    throw new AdminError(
+      entry.game.status === "ENDED" ? "This game has ended." : "This game isn't set up yet.",
+    );
+  }
+  // A replacement shares one row with the people it replaced: count the whole row (§9.4).
+  const chain = [entryId];
+  for (let e: string | null = entryId, n = 0; e && n < 20; n++) {
+    const prev: { replacesId: string | null } | null = await tx.entry.findUnique({
+      where: { id: e },
+      select: { replacesId: true },
+    });
+    e = prev?.replacesId ?? null;
+    if (e) chain.push(e);
+  }
+  const rows = await tx.match.findMany({
+    where: {
+      gameId: entry.gameId,
+      added: false,
+      OR: [{ entryAId: { in: chain } }, { entryBId: { in: chain } }],
+    },
+    select: { id: true, stage: true, status: true, label: true, entryAId: true, entryBId: true },
+  });
+  const plan = planWithdraw(
+    rows.map((m) => ({
+      id: m.id,
+      stage: m.stage,
+      status: m.status,
+      label: m.label,
+      side: chain.includes(m.entryAId ?? "") ? ("A" as const) : ("B" as const),
+      opponentKnown: !!(chain.includes(m.entryAId ?? "") ? m.entryBId : m.entryAId),
+    })),
+  );
+  const who = entryName(entry);
+  if ("error" in plan) return { entry, who, plan, text: plan.error };
+  let text: string;
+  if (plan.kind === "knockout") {
+    const m = rows.find((r) => r.id === plan.matchId)!;
+    const oppId = plan.side === "A" ? m.entryBId : m.entryAId;
+    const opp = oppId
+      ? entryName(
+          (await tx.entry.findUnique({
+            where: { id: oppId },
+            select: { id: true, members: { select: { person: { select: { name: true } } } } },
+          }))!,
+        )
+      : "their opponent";
+    text = `${m.label ?? "Their next match"} becomes a walkover: ${opp} ${
+      opp.includes("&") ? "go" : "goes"
+    } through. ${who} ${entry.members.length > 1 ? "are" : "is"} out of this game; other games aren't affected.`;
+  } else {
+    const left = plan.remaining.length;
+    const matchWord = (n: number) => `${n} ${n === 1 ? "match" : "matches"}`;
+    text = plan.keepPlayed
+      ? `${who} played ${plan.played} of ${plan.total}, half or more, so those results stay. The ${matchWord(left)} left go to their opponents as walkovers.`
+      : `${who} played ${plan.played} of ${plan.total}, under half, so all their results leave the table. The ${matchWord(left)} left won't be played.`;
+    text += " Other games aren't affected.";
+  }
+  // Past the groups: their table stays as it is (the half rule is for leaving the groups).
+  const keepsTable = plan.kind === "knockout" && rows.some((m) => m.stage === "GROUP");
+  return { entry, who, plan, text, keepsTable };
+}
+
+/** Withdraw an entry from its game (§9.4): walkovers to their opponents, then re-seed. */
+export async function writeWithdraw(tx: Tx, entryId: string, byId: string) {
+  const { entry, plan, keepsTable } = await withdrawPreview(tx, entryId);
+  if ("error" in plan) throw new AdminError(plan.error);
+  if (!keepsTable) {
+    await tx.entry.update({ where: { id: entryId }, data: { withdrawnAt: new Date() } });
+  }
+  // Their play-offs and friendlies not started yet go too.
+  await tx.match.deleteMany({
+    where: {
+      added: true,
+      status: { in: ["UPCOMING", "WAITING"] },
+      OR: [{ entryAId: entryId }, { entryBId: entryId }],
+    },
+  });
+  if (plan.kind === "knockout") {
+    await appendMatchEvent(tx, plan.matchId, byId, { type: "WALKOVER", withdrew: plan.side });
+  } else {
+    for (const id of plan.remaining) {
+      const m = await tx.match.findUniqueOrThrow({
+        where: { id },
+        select: { entryAId: true, entryBId: true },
+      });
+      if (!m.entryAId || !m.entryBId) continue;
+      await appendMatchEvent(tx, id, byId, {
+        type: "WALKOVER",
+        withdrew: m.entryAId === entryId ? "A" : "B",
+      });
+    }
+  }
+  return entry.gameId;
 }

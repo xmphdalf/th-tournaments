@@ -114,6 +114,13 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
         ? `${present} ${goes} to ${nextWord}${next.scheduledAt ? ` on ${formatDate(next.scheduledAt)}` : ""}. ${goneName} ${is} out of ${name}.`
         : `${present} ${wins} ${name}. ${goneName} ${is} out of ${name}.`
       : `${present} ${gets} the win (2 pts). ${goneName}'s other games aren't affected.`;
+  // Both missing (§9, decided 9 Dec): both lose. Not for the final, which needs a winner.
+  const bothOutText =
+    presentSide || (match.stage === "KNOCKOUT" && !next)
+      ? null
+      : match.stage === "KNOCKOUT"
+        ? `Both are out of ${name}. Whoever reaches ${nextWord} from the other side goes through on a bye.`
+        : "Both get a loss, with the games recorded as lost and no points. Their other matches aren't affected.";
 
   return (
     <>
@@ -147,6 +154,7 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
           scorer={match.scorer ? firstName(match.scorer.name) : null}
           scorerNote="scoring this match"
           walkoverText={walkoverText}
+          bothOutText={bothOutText}
           closeHref="/admin"
         />
       </Sheet>

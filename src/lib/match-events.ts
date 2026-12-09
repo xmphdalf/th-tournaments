@@ -66,7 +66,11 @@ export const AdminEventInput = z.discriminatedUnion("type", [
     scheduledAt: z.iso.datetime(),
     venue: z.string().min(1).optional(),
   }),
-  z.object({ type: z.literal("WALKOVER"), withdrew: side }),
+  z.object({
+    type: z.literal("WALKOVER"),
+    withdrew: z.union([side, z.literal("BOTH")]),
+    bye: z.boolean().optional(),
+  }),
   z.object({
     type: z.literal("REPLACE"),
     side,
@@ -210,10 +214,18 @@ export async function appendMatchEvent(
   } else if ((input.type === "PUBLISH" || input.type === "WALKOVER") && winnerEntryId) {
     await advanceWinner(tx, info, match.nextMatchId, match.nextSide, winnerEntryId);
     if (match.stage === "GROUP") await fillGroupSeeds(tx, info, match.gameId);
+    // The winner may meet an empty side from a double walkover: they go through on a bye.
+    await settleBye(tx, match.nextMatchId, byId);
+  } else if (input.type === "WALKOVER" && input.withdrew === "BOTH") {
+    // Neither turned up: both lose. In a knockout the next match gets a bye (§9, 9 Dec).
+    if (match.stage === "GROUP") await fillGroupSeeds(tx, info, match.gameId);
+    await settleBye(tx, match.nextMatchId, byId);
   }
   if (input.type === "RESET" && previousWinnerId) {
     await withdrawWinner(tx, info, match.nextMatchId, match.nextSide, previousWinnerId);
   }
+  // Resets can reopen a match that was a bye: settle byes again across the game (§9, 9 Dec).
+  if (input.type === "EDIT" || input.type === "RESET") await settleGameByes(tx, match.gameId, byId);
 
   return { ...projection, winnerEntryId };
 }
@@ -247,6 +259,7 @@ export async function fillGroupSeeds(
         winnerEntryId: true,
         score: true,
         counts: true,
+        added: true,
         events: { select: { type: true } },
       },
     }),
@@ -430,4 +443,53 @@ async function withdrawWinner(
   const entryAId = next.nextSide === "A" ? null : next.entryAId;
   const entryBId = next.nextSide === "B" ? null : next.entryBId;
   await setNextSides(tx, info, nextMatchId, next.bestOf, entryAId, entryBId);
+}
+
+/**
+ * A knockout match fed by a double walkover has an empty side for good. Once the other side is
+ * known it goes through on a bye (a walkover); if both sides are empty, it's a double walkover
+ * too, and so on up the bracket (requirements §9, decided 9 Dec). Fresh matches only.
+ */
+async function settleBye(tx: Prisma.TransactionClient, matchId: string | null, byId: string) {
+  if (!matchId) return;
+  const next = await tx.match.findUnique({
+    where: { id: matchId },
+    select: {
+      entryAId: true,
+      entryBId: true,
+      status: true,
+      events: { select: { type: true } },
+      feeders: { select: { nextSide: true, status: true, winnerEntryId: true } },
+    },
+  });
+  if (!next || !isFresh(next.events) || next.status === "WALKOVER") return;
+  const empty = new Set(
+    next.feeders
+      .filter((f) => f.status === "WALKOVER" && f.winnerEntryId === null && f.nextSide)
+      .map((f) => f.nextSide!),
+  );
+  if (empty.size === 0) return;
+  if (empty.size === 2) {
+    await appendMatchEvent(tx, matchId, byId, { type: "WALKOVER", withdrew: "BOTH", bye: true });
+    return;
+  }
+  const gone = [...empty][0]!;
+  const otherKnown = gone === "A" ? next.entryBId : next.entryAId;
+  if (!otherKnown) return;
+  await appendMatchEvent(tx, matchId, byId, { type: "WALKOVER", withdrew: gone, bye: true });
+}
+
+/** Every fresh knockout match of a game fed by a double walkover gets its bye (after resets). */
+async function settleGameByes(tx: Prisma.TransactionClient, gameId: string, byId: string) {
+  const fed = await tx.match.findMany({
+    where: {
+      gameId,
+      stage: "KNOCKOUT",
+      status: { in: ["WAITING", "UPCOMING"] },
+      feeders: { some: { status: "WALKOVER", winnerEntryId: null } },
+    },
+    select: { id: true },
+    orderBy: [{ round: "asc" }, { slot: "asc" }],
+  });
+  for (const m of fed) await settleBye(tx, m.id, byId);
 }

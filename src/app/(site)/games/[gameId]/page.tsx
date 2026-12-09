@@ -23,6 +23,7 @@ const FORMAT: Record<string, string> = {
 };
 
 const TIE_WORD: Record<Exclude<TieBreak, "UNDECIDED">, string> = {
+  TURNED_UP: "turning up for their matches",
   HEAD_TO_HEAD: "head-to-head",
   GAMES: "games +/−",
   POINTS: "point difference",
@@ -273,18 +274,10 @@ function tieNotes(rows: TableRow[]): string[] {
   const notes: string[] = [];
   rows.forEach((r, i) => {
     const next = rows[i + 1];
-    if (!next || next.points !== r.points || !r.tieBreak || r.tieBreak === "UNDECIDED") return;
-    if (!next.tieBreak || next.tieBreak === "UNDECIDED") return;
-    const by =
-      r.gamesDiff !== next.gamesDiff ||
-      r.pointDiff !== next.pointDiff ||
-      r.tieBreak === "HEAD_TO_HEAD"
-        ? r.tieBreak
-        : null;
-    if (by)
-      notes.push(
-        `${r.name} ${agree(r.name, "is", "are")} ahead of ${next.name} on ${TIE_WORD[by]}.`,
-      );
+    // The rule that put this row above the next one (9 Dec: per neighbour, not per row).
+    const by = r.tieWithNext;
+    if (!next || next.points !== r.points || !by || by === "UNDECIDED") return;
+    notes.push(`${r.name} ${agree(r.name, "is", "are")} ahead of ${next.name} on ${TIE_WORD[by]}.`);
   });
   return notes;
 }

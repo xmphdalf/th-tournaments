@@ -59,11 +59,14 @@ export function EditPersonForm({
   closeHref,
   person,
   workEmail,
+  games,
 }: {
   q: string;
   closeHref: string;
   person: { id: string; name: string; email: string; phone: string | null; isScorer: boolean };
   workEmail: boolean;
+  /** The games they play in (§9.4: withdraw from one game). */
+  games?: { key: string; name: string; note: string; href: string | null }[];
 }) {
   const [state, action, pending] = useActionState(updatePersonAction, undefined);
   return (
@@ -111,6 +114,35 @@ export function EditPersonForm({
         Scorer
         <span className="text-sm font-normal text-muted">· can be assigned matches to score</span>
       </label>
+      {games && games.length > 0 && (
+        <div className="flex flex-col">
+          <span id="playing-in" className="mb-1 text-[13px] font-semibold">
+            Playing in
+          </span>
+          <ul aria-labelledby="playing-in" className="m-0 flex list-none flex-col p-0">
+            {games.map((g) => (
+              <li
+                key={g.key}
+                className="flex min-h-12 items-center gap-3 border-t border-divider first:border-t-0"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold">{g.name}</span>
+                  <span className="block text-[13px] text-muted">{g.note}</span>
+                </span>
+                {g.href && (
+                  <Link
+                    href={g.href}
+                    aria-label={`Withdraw from ${g.name}`}
+                    className="inline-flex h-11 flex-none items-center text-sm font-semibold no-underline"
+                  >
+                    Withdraw
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <FormError state={state} />
       <div className="mt-auto flex gap-3 pt-2">
         <Link href={closeHref} className={SECONDARY}>

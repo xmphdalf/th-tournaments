@@ -96,6 +96,8 @@ model Person {
   gender    String?
   isAdmin   Boolean  @default(false)
   isScorer  Boolean  @default(false) // in the scorer pool ("Add a scorer")
+  /// Secret key of their calendar feed (/api/calendar/<key>); reset makes a new one.
+  calendarToken String? @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

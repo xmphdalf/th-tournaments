@@ -185,6 +185,7 @@ export async function loadForReset(tx: Prisma.TransactionClient, gameId: string)
         winnerEntryId: true,
         score: true,
         counts: true,
+        added: true,
       },
     }),
     tx.entry.findMany({
@@ -263,11 +264,21 @@ export async function writeMatchEdit(
       venue: true,
       scorerId: true,
       bestOf: true,
+      score: true,
       entryA: { select: { members: { select: { personId: true } } } },
       entryB: { select: { members: { select: { personId: true } } } },
     },
   });
   if (!match) throw new AdminError("This match doesn't exist.");
+  // Both out, or a bye that came of it: decided without anyone to play, so it stays (§9, 9 Dec).
+  const w = (match.score as { walkover?: { withdrew?: string; bye?: boolean } } | null)?.walkover;
+  if ((input.games || input.withdrew) && (w?.withdrew === "BOTH" || w?.bye)) {
+    throw new AdminError(
+      w.bye
+        ? "This was a bye, so its result can't change."
+        : "Both were out of this match, so its result can't change.",
+    );
+  }
 
   // Time and venue: the columns, plus a RESCHEDULE event for the history.
   const whenText = input.when.trim();
@@ -334,6 +345,8 @@ export async function writeMatchEdit(
 export type NoShowInput =
   | { matchId: string; choice: "RESCHEDULE"; when: string; venue: string }
   | { matchId: string; choice: "WALKOVER" }
+  /** Neither turned up: both lose; a knockout's next match gets a bye (§9, decided 9 Dec). */
+  | { matchId: string; choice: "BOTH_OUT" }
   | {
       matchId: string;
       choice: "REPLACE";
@@ -401,6 +414,7 @@ export async function writeNoShowDecision(
       scorerId: true,
       entryAId: true,
       entryBId: true,
+      nextMatchId: true,
       game: { select: { entryType: true } },
     },
   });
@@ -420,6 +434,15 @@ export async function writeNoShowDecision(
       scheduledAt: scheduledAt.toISOString(),
       ...(venue ? { venue } : {}),
     });
+    return;
+  }
+
+  if (input.choice === "BOTH_OUT") {
+    if (missing.length !== 2) throw new AdminError("Only one side is missing.");
+    if (match.stage === "KNOCKOUT" && (await emptiesFinal(tx, match.id))) {
+      throw new AdminError("The final needs a winner. Pick a new time.");
+    }
+    await appendMatchEvent(tx, match.id, byId, { type: "WALKOVER", withdrew: "BOTH" });
     return;
   }
 
@@ -511,4 +534,26 @@ export async function writeNoShowDecision(
     await tx.entry.update({ where: { id: outEntryId }, data: { withdrawnAt: new Date() } });
   }
   await appendMatchEvent(tx, match.id, byId, { type: "REPLACE", side, outEntryId, inEntryId });
+}
+
+/**
+ * Would Both out here leave the final with nobody? It does when the empty side carries up the
+ * bracket (each next match's other side is already a double walkover) and reaches the final.
+ */
+async function emptiesFinal(tx: Prisma.TransactionClient, matchId: string): Promise<boolean> {
+  let id: string | null = matchId;
+  for (let hops = 0; id && hops < 12; hops++) {
+    const m: { nextMatchId: string | null; nextSide: "A" | "B" | null } | null =
+      await tx.match.findUnique({ where: { id }, select: { nextMatchId: true, nextSide: true } });
+    if (!m) return false;
+    if (!m.nextMatchId) return true; // this one is the final
+    const other = await tx.match.findFirst({
+      where: { nextMatchId: m.nextMatchId, nextSide: m.nextSide === "A" ? "B" : "A" },
+      select: { status: true, winnerEntryId: true },
+    });
+    const otherEmpty = other?.status === "WALKOVER" && !other.winnerEntryId;
+    if (!otherEmpty) return false;
+    id = m.nextMatchId;
+  }
+  return false;
 }

@@ -20,6 +20,7 @@ export const GET = (request: Request, ctx: { params: Promise<{ id: string }> }) 
             winnerEntryId: true,
             score: true,
             counts: true,
+            added: true,
           },
         },
       },

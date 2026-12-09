@@ -4,7 +4,12 @@ import { RoleChip } from "@/components/people/role-chip";
 import { AppHeader } from "@/components/shell/app-header";
 import { AddScorerForm, EditPersonForm } from "@/components/people/person-forms";
 import { Sheet } from "@/components/ui/sheet";
+import { AdminError } from "@/components/admin/writes";
+import { currentTournament } from "@/components/admin/data";
+import { withdrawPreview } from "@/components/admin/draw-writes";
+import { WithdrawConfirm } from "@/components/people/withdraw";
 import { db } from "@/lib/db";
+import { gameName } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
 import { isWorkAddress } from "@/lib/people";
 import { getPeople } from "@/lib/queries/site";
@@ -25,10 +30,11 @@ export default async function AdminPeoplePage({
     edit?: string;
     game?: string;
     already?: string;
+    withdraw?: string;
   }>;
 }) {
   await requireAdminSession();
-  const { q, add, edit, game, already } = await searchParams;
+  const { q, add, edit, game, already, withdraw } = await searchParams;
   const madeScorer = already
     ? await db.person.findUnique({ where: { id: already }, select: { name: true } })
     : null;
@@ -47,6 +53,45 @@ export default async function AdminPeoplePage({
         select: { id: true, name: true, email: true, phone: true, isScorer: true },
       })
     : null;
+  // The games they play in this tournament, each with Withdraw (§9.4).
+  const tournament = editing ? await currentTournament() : null;
+  const entries =
+    editing && tournament
+      ? await db.entry.findMany({
+          where: {
+            members: { some: { personId: editing.id } },
+            game: { tournamentId: tournament.id },
+            replacedBy: null,
+          },
+          select: {
+            id: true,
+            withdrawnAt: true,
+            game: { select: { sport: true, entryType: true, status: true } },
+          },
+          orderBy: [{ game: { sport: "asc" } }, { game: { entryType: "asc" } }],
+        })
+      : [];
+  const playing = entries.map((e) => ({
+    key: e.id,
+    name: gameName(e.game.sport, e.game.entryType),
+    note: e.withdrawnAt
+      ? "Withdrawn"
+      : e.game.status === "ENDED"
+        ? "Ended"
+        : e.game.status === "NOT_SET_UP"
+          ? "Not set up"
+          : "In the draw",
+    href:
+      e.withdrawnAt || e.game.status !== "RUNNING"
+        ? null
+        : keep(`edit=${editing!.id}`) + `&withdraw=${e.id}`,
+  }));
+  const leaving =
+    editing && withdraw && playing.some((p) => p.key === withdraw && p.href)
+      ? await withdrawPreview(db, withdraw).catch((err) =>
+          err instanceof AdminError ? { error: err.message } : Promise.reject(err),
+        )
+      : null;
   const summary = `${plural(counts.people, "person", "people")} · ${plural(counts.admins, "admin", "admins")} · ${plural(counts.scorers, "scorer", "scorers")}`;
 
   const search = (className: string) => (
@@ -207,13 +252,38 @@ export default async function AdminPeoplePage({
           <AddScorerForm q={q ?? ""} closeHref={closeHref} />
         </Sheet>
       )}
-      {editing && (
+      {editing && leaving && (
+        <Sheet
+          eyebrow={
+            "entry" in leaving
+              ? gameName(leaving.entry.game.sport, leaving.entry.game.entryType)
+              : "People"
+          }
+          title={`Withdraw ${"who" in leaving ? leaving.who : editing.name}`}
+          closeHref={keep(`edit=${editing.id}`)}
+        >
+          <WithdrawConfirm
+            entryId={withdraw!}
+            backHref={keep(`edit=${editing.id}`)}
+            closeHref={keep(`edit=${editing.id}`)}
+            changes={"text" in leaving ? leaving.text : leaving.error}
+            blocked={!("plan" in leaving) || "error" in leaving.plan}
+            label={
+              "entry" in leaving
+                ? `Withdraw from ${gameName(leaving.entry.game.sport, leaving.entry.game.entryType)}`
+                : "Withdraw"
+            }
+          />
+        </Sheet>
+      )}
+      {editing && !leaving && (
         <Sheet eyebrow="People" title={`Edit ${editing.name}`} closeHref={closeHref}>
           <EditPersonForm
             q={q ?? ""}
             closeHref={closeHref}
             person={editing}
             workEmail={isWorkAddress(editing.email)}
+            games={playing}
           />
         </Sheet>
       )}

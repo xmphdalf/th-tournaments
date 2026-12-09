@@ -123,10 +123,11 @@ For a sport with two kinds (Table Tennis, Carrom), **Set up** first asks which g
 
 **Standings** (groups and round robin):
 - A win is 2 points and a loss is 0.
-- Ties are broken by:
-  1. head-to-head;
-  2. games won − games lost;
-  3. point difference.
+- Ties on points (decided 9 Dec, §13):
+  0. Fewer matches lost by not turning up (walkovers, Both out) ranks higher, as the ITTF's 1 point for a played loss and 0 for an unplayed one.
+  1. Then the table tennis "countback". Among the tied players only: points from their matches with each other, then their games won ÷ lost, then their points won ÷ lost. Whenever a step separates some of them, the ones still level start again from step 1 with only their own matches (so two left level are split by their own match).
+  2. Still level: games won − lost, then point difference, over all their group matches.
+  3. Still level on everything: a **play-off** decides. The admin gets a card ("Rahul and Pooja are level in Group A" · Add play-off). A play-off is an added match between them that only settles their order: it adds no points, games or matches played, so nobody else's place can move. Three or more level: play-offs between them, read by the countback like any match among the tied.
 
   Walkover matches don't count toward point difference (§9).
 - Show a tie note when a tie-break decided a place.
@@ -220,11 +221,15 @@ The current score is always derived from the events. Undo appends an event; noth
   - **Groups and round robin:** results the no-show already played **stay**. The replacement takes over their row and plays **only the remaining matches**.
   - **Doubles:** replace just the missing partner. The pair keeps its slot.
   - The no-show is out of **this event only**. Their other events aren't affected.
-- **Both players missing:** offer Reschedule. A double walkover (both lose; in a knockout the next match gets a bye) is the proposed rule, but there is no mock for it yet. See §13.
+- **Both players missing** (decided 9 Dec): **Reschedule** (the usual choice at the office), or **Both out**, a double walkover:
+  - Groups and league: a loss for both, with the games recorded as lost without playing and no points. It counts as not turning up (the first tie-break, §6).
+  - Knockout: neither goes through; whoever reaches the next match from the other side goes through on a **bye** (a walkover, "Bye"). If both sides of the next match came from double walkovers, it's a double walkover too.
+  - The final needs a winner, so it can only be rescheduled.
 
-**4. Withdrawing from a whole event** (groups and round robin):
-- If they played **fewer than half** their matches, all their results are **removed** from the standings.
-- Otherwise, played results stay and the rest become walkovers to their opponents.
+**4. Withdrawing from a whole event** (People › Edit › Withdraw, decided 9 Dec):
+- Groups and round robin: if they played **fewer than half** their matches, all their results are **removed** from the standings. Otherwise, played results stay and the rest become walkovers to their opponents.
+- Knockout: their next match becomes a walkover to the opponent, once the opponent is known.
+- Their other events aren't affected. "What changes" shows before saving.
 
 **5. Preview.** Before saving, show **"What changes"**: the new pairing, the time, who scores it, and anything that resets.
 
@@ -289,16 +294,18 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - **Rules editor (8 Dec, built):** set-up's "Edit" on Rules & scoring, and a Rules page per game after fixtures (`/admin/games/[id]/rules`). Saving names how many matches it changes ("Save · 9 matches not started").
   - **Hand edits after fixtures (8–9 Dec, built):**
     - **Change who plays** (Edit match › "Change who plays"): swap one side of a match not started with another player or pair of the game. The two swap places in the draw, so every not-started match of theirs in that stage changes (and their groups too). Refused once either has played in that stage, while a no-show is open, or when it changes nothing (same group, or everyone plays everyone).
-    - **Add match** (game page): two sides, a time, a place and a scorer. "Counts in the table" is on for a play-off (same group only) and off for a friendly, which is listed but never counts. Knockout-only games add friendlies.
+    - **Add match** (game page): two sides, a time, a place and a scorer. "Play-off" (same group only) settles the order between the two in the table and adds no points (§6, refined 9 Dec); off, it's a friendly, listed but never counted. Knockout-only games add friendlies.
     - **Delete match** (Edit match): only a match not started and outside a bracket (group, league or added). Knockout matches use Redo the draw.
     - **Redo the draw** (game page): only while nothing has been played. Matches and the draw go; sign-ups and rules stay; the game goes back to set-up.
     - Each shows "What changes" before saving.
   - **Sports first (#53):** the New/Edit tournament page ticks sports, not games. Singles, doubles or both is picked in each sport's set-up (`/admin/tournaments/[id]/sports/[sport]`), and the other kind can be added later. A sport with a game already set up can't be unticked. Until a sport's games are picked, the admin page shows "[Sport] isn't set up yet" and Home shows the sport as "Not set up".
 
+  - **Calendar subscription (9 Dec):** "Sync to calendar" (Home's Your matches, the scorer page) opens `/calendar`: one private link per person with every match they play or score, from a month back. iPhone gets Calendar's Subscribe sheet (webcal), Android and laptops Google Calendar's add-by-URL; laptops also Apple Calendar and Copy link (Outlook). The calendar app refreshes on its own schedule (Google: every few hours), so the match page stays the one to trust on the day. The link works without signing in (calendar apps can't), holds no phone numbers, and "Reset link" replaces it.
+  - **Withdraw (#46, 9 Dec):** People › Edit lists the games they play in, each with Withdraw (§9.4). In a knockout after the groups, their group table stays as played. Their play-offs and friendlies not started go too.
+  - **Both players missing (9 Dec):** Reschedule or Both out (§9.3), researched against tennis, chess and USATT practice of a "double walkover/forfeit". A Both-out or bye result can't be edited afterwards; Both out is refused where it would leave the final with nobody.
+  - **Tie-breaks (9 Dec):** ITTF countback for every sport (§6), then a play-off. Chosen over USA Pickleball's order (head-to-head, then overall point differential) because it ranks three-way ties fairly and uses one rule for every sport.
+
 **Open (ask before building)**
-- Both players missing: confirm the double-walkover rule (§9) and how the admin screen shows it. The current mock covers only one missing player.
-- Withdrawing from a whole event (§9.4) works in the API only. Where should the admin screen for it go (suggested: the game's Players list)?
 - Scheduling: fixtures spread evenly over every day of the range, weekends included, at 11:00 am onwards. Keep, or schedule weekdays only?
-- Exact tie-break order for each event (§6 is the default). Confirm with the organisers.
 - Do players get any notification (email or Slack) for their next match? **Not in v1** unless asked. Instead, "Add to calendar" (decided 8 Dec, below).
 - Should past tournaments keep player phone numbers after they end? The suggested default is to clear them 30 days after the end.

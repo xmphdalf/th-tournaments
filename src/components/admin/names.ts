@@ -24,8 +24,12 @@ function ordinal(n: number): string {
 /** A side that isn't known yet: "winner of QF 2", "1st in Group A", "2nd in the table". */
 export function sourceText(
   seed: string | null,
-  feeder: { label: string | null } | undefined,
+  feeder: { label: string | null; status?: string; winnerEntryId?: string | null } | undefined,
 ): string | null {
+  // A double walkover sends nobody through (§9, 9 Dec).
+  if (feeder?.status === "WALKOVER" && !feeder.winnerEntryId) {
+    return `no one from ${feeder.label ?? "the previous match"}`;
+  }
   if (feeder) return `winner of ${feeder.label ?? "the previous match"}`;
   if (!seed) return null;
   const grouped = /^([A-Z])(\d+)$/.exec(seed);
@@ -177,7 +181,10 @@ export function tournamentShort(name: string): string {
   return name.split(" · ").at(-1) ?? name;
 }
 
-type Scored = { games?: { a: number; b: number }[]; walkover?: { withdrew: "A" | "B" } } | null;
+type Scored = {
+  games?: { a: number; b: number }[];
+  walkover?: { withdrew: "A" | "B" | "BOTH"; bye?: boolean };
+} | null;
 
 /** Games won by each side: "1–0". */
 export function gamesWon(score: unknown): string {
@@ -188,8 +195,16 @@ export function gamesWon(score: unknown): string {
 }
 
 /** The side that withdrew in a walkover, if any. */
-export function walkoverSide(score: unknown): "A" | "B" | null {
+export function walkoverSide(score: unknown): "A" | "B" | "BOTH" | null {
   return (score as Scored)?.walkover?.withdrew ?? null;
+}
+
+/** "Neither turned up", "Bye", or null for an ordinary walkover (§9, 9 Dec). */
+export function walkoverNote(score: unknown): string | null {
+  const w = (score as Scored)?.walkover;
+  if (!w) return null;
+  if (w.withdrew === "BOTH") return "Neither turned up";
+  return w.bye ? "Bye" : null;
 }
 
 /** "Live · 1–0", "Done · 2–1", "Upcoming", "Waiting", "Walkover". */

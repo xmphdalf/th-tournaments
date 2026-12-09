@@ -43,7 +43,12 @@ function fakeTx(matches: M[], sport = "TABLE_TENNIS", entries: EntryRow[] = []) 
       },
       findUnique: async ({ where }: { where: { id: string } }) => {
         const m = byId(where.id);
-        return m ? { ...m, _count: { events: m.events.length } } : null;
+        if (!m) return null;
+        // The matches that feed this one, as the bye check reads them.
+        const feeders = matches
+          .filter((f) => f.nextMatchId === m.id)
+          .map((f) => ({ nextSide: f.nextSide, status: f.status, winnerEntryId: f.winnerEntryId }));
+        return { ...m, feeders, _count: { events: m.events.length } };
       },
       findMany: async ({ where }: { where: { gameId: string } }) =>
         matches.filter((m) => (m.gameId ?? "g1") === where.gameId),
@@ -165,6 +170,17 @@ describe("appendMatchEvent", () => {
     const r = await appendMatchEvent(tx, "qf1", "neha", { type: "PUBLISH" });
     expect(r).toMatchObject({ status: "DONE", winnerEntryId: "ananya" });
     expect(next).toMatchObject({ entryAId: "ananya", entryBId: "kaushik", status: "UPCOMING" });
+  });
+
+  it("both out: nobody goes through, and the other side gets a bye (§9, 9 Dec)", async () => {
+    const m = { ...qf(), status: "UPCOMING" };
+    const next = sf();
+    const tx = fakeTx([m, next]);
+    await appendMatchEvent(tx, "qf1", "kaushik", { type: "NO_SHOW", missing: ["A", "B"] });
+    const r = await appendMatchEvent(tx, "qf1", "kaushik", { type: "WALKOVER", withdrew: "BOTH" });
+    expect(r).toMatchObject({ status: "WALKOVER", winnerEntryId: null });
+    expect(next).toMatchObject({ status: "WALKOVER", winnerEntryId: "kaushik" });
+    expect(next.events.map((e) => e.payload)).toEqual([{ withdrew: "A", bye: true }]);
   });
 
   it("a walkover advances the player who showed up", async () => {

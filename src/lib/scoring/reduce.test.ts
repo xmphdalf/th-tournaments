@@ -449,6 +449,19 @@ describe("admin events", () => {
     expect(s.p.score?.games).toEqual([{ a: 9, b: 11 }]);
   });
 
+  it("records a double walkover: neither wins", () => {
+    const s = scorer("FOOSBALL").add({ type: "NO_SHOW", missing: ["A", "B"] });
+    s.add({ type: "WALKOVER", withdrew: "BOTH" });
+    expect(s.p).toMatchObject({ status: "WALKOVER", winner: null, noShowAt: null });
+    expect(s.p.score?.walkover).toEqual({ withdrew: "BOTH" });
+  });
+
+  it("takes a bye while the other side is still empty", () => {
+    const s = scorer("FOOSBALL", 3, false);
+    s.add({ type: "WALKOVER", withdrew: "B", bye: true });
+    expect(s.p).toMatchObject({ status: "WALKOVER", winner: "A" });
+  });
+
   it("can't decide a match whose players aren't known", () => {
     const s = scorer("FOOSBALL", 3, false);
     expect(() => s.add({ type: "WALKOVER", withdrew: "A" })).toThrow();
