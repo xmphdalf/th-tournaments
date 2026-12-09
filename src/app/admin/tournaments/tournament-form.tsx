@@ -196,11 +196,9 @@ export function TournamentForm({
     mode === "edit"
       ? "Save changes"
       : preview
-        ? `Create tournament · ${count(
-            preview.eventsByPerson.filter((evs) => evs.some((e) => games.includes(e))).length,
-            "person",
-            "people",
-          )}`
+        ? // Everyone on the form is imported (a cricket-only person is kept for later), so this
+          // matches the "41 people" line above, as in the mock.
+          `Create tournament · ${count(preview.people, "person", "people")}`
         : "Create tournament";
 
   return (
@@ -247,7 +245,8 @@ export function TournamentForm({
             2 · Sports
           </h2>
           <p className="mt-1.5 mb-0 hidden text-[14px] text-muted md:block">
-            Tick the sports on your form. You pick singles, doubles or both when you set each one up.
+            Tick the sports on your form. You pick singles, doubles or both when you set each one
+            up.
           </p>
         </div>
         <div className="grid gap-2 md:grid-cols-2">

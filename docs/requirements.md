@@ -115,11 +115,11 @@ For a sport with two kinds (Table Tennis, Carrom), **Set up** first asks which g
    - **Groups** only.
 
    Show the consequence, e.g. "5 pairs · 10 league matches + 1 final · each pair plays 4 · about 4½ hours of board time".
-3. **When and where.** Set start and end dates and the number of tables or boards (venues).
+3. **When and where.** Set start and end dates, the number of tables or boards (venues), the time of the first match each day (6:00 pm, after work, by default) and whether weekends are included (off by default).
 4. **Rules.** Use the sport defaults from §7. "Edit" opens the rules editor: points (goals) to win a game, best of for group, knockout and final matches, the foosball decider cap and the carrom queen limit. Also set the **default scoring mode**, Simple or Detailed; scorers can switch.
 5. **Generate N fixtures.** This creates the matches:
    - Later knockout rounds start as **Waiting**, with sources like "Winner of QF 2".
-   - Times and venues are spread across the date range so that nobody plays two matches at once.
+   - Times and venues are spread across the date range so that nobody plays two matches at once. Matches start on the half hour from the first-match time, for up to 7 hours and never after 9:30 pm, on weekdays only unless weekends are included. An admin can still move any match to any day and time in Edit match.
 
 **Standings** (groups and round robin):
 - A win is 2 points and a loss is 0.
@@ -305,7 +305,9 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - **Both players missing (9 Dec):** Reschedule or Both out (§9.3), researched against tennis, chess and USATT practice of a "double walkover/forfeit". A Both-out or bye result can't be edited afterwards; Both out is refused where it would leave the final with nobody.
   - **Tie-breaks (9 Dec):** ITTF countback for every sport (§6), then a play-off. Chosen over USA Pickleball's order (head-to-head, then overall point differential) because it ranks three-way ties fairly and uses one rule for every sport.
 
+  - **Scheduling (#12, 9 Dec):** generated matches go on weekdays only, from 6:00 pm (after work). Set-up has "First match" (any half hour, 7:00 am to 9:30 pm) and "Include weekends" per game; both are kept for Redo the draw. Edit match can still put any match on a weekend.
+  - **Import wording (9 Dec):** a named partner who filled in the form but didn't tick that game is flagged "[Name] didn't sign up for [game]", not "isn't on the form".
+
 **Open (ask before building)**
-- Scheduling: fixtures spread evenly over every day of the range, weekends included, at 11:00 am onwards. Keep, or schedule weekdays only?
 - Do players get any notification (email or Slack) for their next match? **Not in v1** unless asked. Instead, "Add to calendar" (decided 8 Dec, below).
 - Should past tournaments keep player phone numbers after they end? The suggested default is to clear them 30 days after the end.

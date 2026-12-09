@@ -62,6 +62,8 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
           starts={(game.startsOn ?? game.tournament.startsOn).toISOString().slice(0, 10)}
           ends={(game.endsOn ?? game.tournament.endsOn).toISOString().slice(0, 10)}
           venueCount={game.venueCount}
+          firstMatch={game.firstMatch}
+          weekends={game.weekends}
           venueLabel={venueLabel(game.sport)}
           rules={rulesText(game.sport, rules)}
           gameRules={rules}

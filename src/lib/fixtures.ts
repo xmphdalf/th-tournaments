@@ -14,11 +14,16 @@ type MatchStatus = "WAITING" | "UPCOMING" | "LIVE" | "DONE" | "WALKOVER";
 
 // ───────────────────────── Constants ─────────────────────────
 
-/** Matches start on the half hour between these hours (IST), so no day runs late. */
-const DAY_START_HOUR = 11;
-const DAY_END_HOUR = 18;
+/**
+ * Matches start on the half hour from the game's first-match time (IST, set in set-up; after
+ * work by default) for up to 7 hours, and never after 9:30 pm, so no day runs late.
+ */
+export const DEFAULT_FIRST_MATCH = 18 * 60;
+/** The first-match times set-up offers: 7:00 am to 9:30 pm. */
+export const FIRST_MATCH_TIMES = Array.from({ length: 30 }, (_, i) => 7 * 60 + i * 30);
+const LAST_START = 21 * 60 + 30;
+const DAY_LENGTH = 7 * 60;
 const SLOT_MINUTES = 30;
-const SLOTS_PER_DAY = ((DAY_END_HOUR - DAY_START_HOUR) * 60) / SLOT_MINUTES;
 /** Board time per match for the "about 4½ hours of board time" line. */
 const MATCH_MINUTES = 25;
 const IST_OFFSET_MINUTES = 330;
@@ -67,6 +72,10 @@ export interface FixtureInput {
   busy?: { at: Date; sport: Sport; venue: string | null; people: string[] }[];
   /** No match before this moment (now, when generating), so none lands in the past. */
   notBefore?: Date;
+  /** First match of the day, in minutes after midnight IST. Default: 6:00 pm, after work. */
+  firstMatch?: number;
+  /** Also use Saturdays and Sundays. Off by default: matches go on weekdays only. */
+  weekends?: boolean;
 }
 
 export interface GeneratedMatch {
@@ -374,6 +383,33 @@ function dayNumber(d: Date): number {
   return Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 86_400_000);
 }
 
+/** The day numbers matches can go on: every day from start to end, or only Mon–Fri. */
+function playDays(input: FixtureInput): number[] {
+  const first = dayNumber(input.startsOn);
+  const last = dayNumber(input.endsOn);
+  if (last < first) throw new Error("The end date can't be before the start date.");
+  const out: number[] = [];
+  for (let d = first; d <= last; d++) {
+    const weekday = new Date(d * 86_400_000).getUTCDay(); // 0 Sunday … 6 Saturday
+    if (input.weekends || (weekday !== 0 && weekday !== 6)) out.push(d);
+  }
+  if (out.length === 0) {
+    throw new Error(
+      "These dates are all on a weekend. Tick Include weekends, or change the dates.",
+    );
+  }
+  return out;
+}
+
+/** Minutes after midnight IST of each half-hour start in a day. */
+function dayStarts(input: FixtureInput): number[] {
+  const first = input.firstMatch ?? DEFAULT_FIRST_MATCH;
+  if (!FIRST_MATCH_TIMES.includes(first)) throw new Error("Pick a first-match time.");
+  const out: number[] = [];
+  for (let t = first; t <= LAST_START && t < first + DAY_LENGTH; t += SLOT_MINUTES) out.push(t);
+  return out;
+}
+
 /**
  * Gives every match a time and venue. First each match gets the earliest half-hour step where a
  * venue is free and none of its entries plays, after the matches that feed it (every knockout
@@ -386,8 +422,8 @@ function schedule(input: FixtureInput, matches: Unscheduled[]): GeneratedMatch[]
   if (!Number.isInteger(input.venueCount) || input.venueCount < 1) {
     throw new Error("There must be at least 1 table, board or court.");
   }
-  const days = dayNumber(input.endsOn) - dayNumber(input.startsOn) + 1;
-  if (days < 1) throw new Error("The end date can't be before the start date.");
+  const days = playDays(input);
+  const starts = dayStarts(input);
 
   // Pass 1: steps only, to size the days.
   const step = new Map<string, number>();
@@ -411,8 +447,8 @@ function schedule(input: FixtureInput, matches: Unscheduled[]): GeneratedMatch[]
   }
 
   // Pass 2: real times, with the other games in the way. More slots a day if they don't fit.
-  for (let perDay = Math.ceil(used.length / days); perDay <= SLOTS_PER_DAY; perDay++) {
-    const placed = placeOnCalendar(input, matches, days, perDay);
+  for (let perDay = Math.ceil(used.length / days.length); perDay <= starts.length; perDay++) {
+    const placed = placeOnCalendar(input, matches, days, starts.slice(0, perDay));
     if (placed) return placed;
   }
   throw new Error(
@@ -423,19 +459,15 @@ function schedule(input: FixtureInput, matches: Unscheduled[]): GeneratedMatch[]
 function placeOnCalendar(
   input: FixtureInput,
   matches: Unscheduled[],
-  days: number,
-  perDay: number,
+  days: number[],
+  starts: number[],
 ): GeneratedMatch[] | null {
   const noun = VENUE_NAME[input.sport];
-  const dayZero = dayNumber(input.startsOn) * 86_400_000;
   const times: number[] = [];
   const earliest = input.notBefore?.getTime() ?? -Infinity;
-  for (let d = 0; d < days; d++) {
-    for (let k = 0; k < perDay; k++) {
-      const at =
-        dayZero +
-        d * 86_400_000 +
-        (DAY_START_HOUR * 60 + k * SLOT_MINUTES - IST_OFFSET_MINUTES) * 60_000;
+  for (const d of days) {
+    for (const minutes of starts) {
+      const at = d * 86_400_000 + (minutes - IST_OFFSET_MINUTES) * 60_000;
       if (at >= earliest) times.push(at);
     }
   }

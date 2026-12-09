@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { entryName, firstName, resetPlayers } from "@/components/admin/names";
 import { parseDay, parseWhen } from "@/components/admin/when";
+import { FIRST_MATCH_TIMES } from "@/lib/fixtures";
 import { gameName } from "@/lib/games";
 import {
   AdminError,
@@ -68,6 +69,11 @@ const GenerateBody = z.object({
   starts: z.string(),
   ends: z.string(),
   venueCount: z.number().int().min(1).max(20),
+  firstMatch: z
+    .number()
+    .int()
+    .refine((m) => FIRST_MATCH_TIMES.includes(m), "Pick a first-match time."),
+  weekends: z.boolean(),
   mode: z.enum(["SIMPLE", "DETAILED"]),
 });
 
@@ -92,6 +98,8 @@ export async function generateGameFixtures(
         startsOn,
         endsOn,
         venueCount: input.venueCount,
+        firstMatch: input.firstMatch,
+        weekends: input.weekends,
         mode: input.mode,
       }),
     );

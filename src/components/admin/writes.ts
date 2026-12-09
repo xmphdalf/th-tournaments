@@ -23,6 +23,10 @@ export type GenerateInput = FormatChoice & {
   startsOn: Date;
   endsOn: Date;
   venueCount: number;
+  /** First match of the day, minutes after midnight IST. */
+  firstMatch: number;
+  /** Generated times may use Saturdays and Sundays. */
+  weekends: boolean;
   mode: ScoringMode;
 };
 
@@ -104,6 +108,8 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       startsOn: input.startsOn,
       endsOn: input.endsOn,
       venueCount: input.venueCount,
+      firstMatch: input.firstMatch,
+      weekends: input.weekends,
     });
   } catch (error) {
     throw new AdminError(error instanceof Error ? error.message : "These fixtures can't be made.");
@@ -157,6 +163,8 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       startsOn: input.startsOn,
       endsOn: input.endsOn,
       venueCount: input.venueCount,
+      firstMatch: input.firstMatch,
+      weekends: input.weekends,
       defaultScoringMode: input.mode,
     },
   });

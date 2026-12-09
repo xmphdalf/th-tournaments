@@ -39,7 +39,7 @@ export function whenText(day: string, minutes: number): string {
   return day ? `${shortDayLabel(day)}, ${timeLabel(minutes)}` : "";
 }
 
-const SLOTS = Array.from({ length: 25 }, (_, i) => 8 * 60 + i * 30); // 8:00 am to 8:00 pm
+const SLOTS = Array.from({ length: 30 }, (_, i) => 7 * 60 + i * 30); // 7:00 am to 9:30 pm
 
 export function WhenPicker({
   at,
@@ -54,7 +54,7 @@ export function WhenPicker({
   /** Id of the caption ("When", "New time"), so the pair reads as one field. */
   labelledBy?: string;
 }) {
-  const start = at ? istParts(at) : { day: "", minutes: 11 * 60 };
+  const start = at ? istParts(at) : { day: "", minutes: 18 * 60 };
   const [day, setDay] = useState(start.day);
   const [minutes, setMinutes] = useState(start.minutes);
   const slots = SLOTS.includes(start.minutes)

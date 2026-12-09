@@ -9,7 +9,8 @@ import { generateGameFixtures } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
 import { shortNames } from "@/components/admin/names";
 import { DatePicker, dayLabel } from "@/components/ui/date-picker";
-import { summarizeFixtures } from "@/lib/fixtures";
+import { FIRST_MATCH_TIMES, summarizeFixtures } from "@/lib/fixtures";
+import { timeLabel } from "@/components/ui/when-picker";
 import { FORMAT_CARD, listLabels } from "./names";
 import type { FormatChoice } from "./setup-rules";
 
@@ -47,6 +48,9 @@ export function SetupForm(props: {
   starts: string;
   ends: string;
   venueCount: number;
+  /** First match of the day, minutes after midnight IST. */
+  firstMatch: number;
+  weekends: boolean;
   venueLabel: string;
   rules: { long: string; short: string };
   /** The game's own rules, for the editor behind "Edit" (requirements §7). */
@@ -64,6 +68,8 @@ export function SetupForm(props: {
   const [starts, setStarts] = useState(props.starts);
   const [ends, setEnds] = useState(props.ends);
   const [venues, setVenues] = useState(String(props.venueCount));
+  const [firstMatch, setFirstMatch] = useState(props.firstMatch);
+  const [weekends, setWeekends] = useState(props.weekends);
   const [mode, setMode] = useState<ScoringMode>(props.mode);
   const [format, setFormat] = useState<FormatChoice>(props.format);
   const [choosing, setChoosing] = useState(false);
@@ -144,6 +150,8 @@ export function SetupForm(props: {
         starts: dayLabel(starts),
         ends: dayLabel(ends),
         venueCount: Number(venues),
+        firstMatch,
+        weekends,
         mode,
       });
       if (result?.error) setError(result.error);
@@ -352,7 +360,7 @@ export function SetupForm(props: {
             Ends
             <DatePicker value={ends} onChange={setEnds} min={starts} ariaLabel="Ends" />
           </div>
-          <label className={cn(LABEL, "col-span-2 md:col-span-1")}>
+          <label className={LABEL}>
             {props.venueLabel}
             <input
               type="number"
@@ -361,6 +369,34 @@ export function SetupForm(props: {
               onChange={(e) => setVenues(e.target.value)}
               className={INPUT}
             />
+          </label>
+          <label className={LABEL}>
+            First match
+            <select
+              value={firstMatch}
+              onChange={(e) => setFirstMatch(Number(e.target.value))}
+              className={INPUT}
+            >
+              {FIRST_MATCH_TIMES.map((m) => (
+                <option key={m} value={m}>
+                  {timeLabel(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="col-span-2 flex min-h-12 items-center gap-3 rounded-xl border border-border px-3.5 py-2.5 text-[15px] font-semibold md:self-end">
+            <input
+              type="checkbox"
+              checked={weekends}
+              onChange={(e) => setWeekends(e.target.checked)}
+              className="size-5 flex-none accent-brand"
+            />
+            <span>
+              Include weekends
+              <span className="mt-0.5 block text-[13px] font-normal text-muted">
+                Off: matches go Monday to Friday. You can still move one to a weekend.
+              </span>
+            </span>
           </label>
         </div>
       </section>

@@ -361,7 +361,7 @@ describe("times and venues", () => {
     expect(new Set(matches.map((m) => m.venue))).toEqual(new Set(["Table 1", "Table 2"]));
   });
 
-  it("starts matches on the half hour in the working day, in IST, within the dates", () => {
+  it("starts matches on the half hour after work by default, in IST, within the dates", () => {
     const { matches } = generateFixtures(
       input({
         format: "ROUND_ROBIN",
@@ -373,8 +373,8 @@ describe("times and venues", () => {
     for (const m of matches) {
       const ist = new Date(m.scheduledAt.getTime() + 330 * 60_000);
       const minutes = ist.getUTCHours() * 60 + ist.getUTCMinutes();
-      expect(minutes).toBeGreaterThanOrEqual(11 * 60);
-      expect(minutes).toBeLessThan(18 * 60);
+      expect(minutes).toBeGreaterThanOrEqual(18 * 60);
+      expect(minutes).toBeLessThanOrEqual(21 * 60 + 30);
       expect(minutes % 30).toBe(0);
       const day = ist.toISOString().slice(0, 10);
       expect(day >= "2026-12-07" && day <= "2026-12-11").toBe(true);
@@ -400,11 +400,76 @@ describe("times and venues", () => {
     expect([...perDay.values()]).toEqual([2, 2, 2, 2, 2]);
   });
 
-  it("puts a single day's matches on that day starting at 11:00 am IST", () => {
+  it("puts a single day's matches on that day starting at 6:00 pm IST", () => {
     const { matches } = generateFixtures(
       input({ entryIds: ids(4), startsOn: new Date("2026-12-07"), endsOn: new Date("2026-12-07") }),
     );
-    expect(matches[0]!.scheduledAt.toISOString()).toBe("2026-12-07T05:30:00.000Z");
+    expect(matches[0]!.scheduledAt.toISOString()).toBe("2026-12-07T12:30:00.000Z");
+  });
+
+  it("starts at the game's first-match time and keeps the day to 7 hours", () => {
+    const { matches } = generateFixtures(
+      input({
+        format: "ROUND_ROBIN",
+        entryIds: ids(6),
+        startsOn: new Date("2026-12-07"),
+        endsOn: new Date("2026-12-07"),
+        firstMatch: 11 * 60,
+      }),
+    );
+    const minutes = matches.map((m) => {
+      const ist = new Date(m.scheduledAt.getTime() + 330 * 60_000);
+      return ist.getUTCHours() * 60 + ist.getUTCMinutes();
+    });
+    expect(Math.min(...minutes)).toBe(11 * 60);
+    expect(Math.max(...minutes)).toBeLessThan(18 * 60);
+  });
+
+  it("never starts a match after 9:30 pm", () => {
+    expect(() =>
+      generateFixtures(
+        input({
+          format: "ROUND_ROBIN",
+          entryIds: ids(4),
+          venueCount: 1,
+          startsOn: new Date("2026-12-07"),
+          endsOn: new Date("2026-12-07"),
+          firstMatch: 21 * 60,
+        }),
+      ),
+    ).toThrow(/don't fit/);
+  });
+
+  it("only uses weekdays unless weekends are included", () => {
+    // Fri 11 Dec to Mon 14 Dec 2026.
+    const days = (weekends: boolean) =>
+      new Set(
+        generateFixtures(
+          input({
+            format: "ROUND_ROBIN",
+            entryIds: ids(6),
+            startsOn: new Date("2026-12-11"),
+            endsOn: new Date("2026-12-14"),
+            weekends,
+          }),
+        ).matches.map((m) =>
+          new Date(m.scheduledAt.getTime() + 330 * 60_000).toISOString().slice(0, 10),
+        ),
+      );
+    expect(days(false)).toEqual(new Set(["2026-12-11", "2026-12-14"]));
+    expect([...days(true)].some((d) => d === "2026-12-12" || d === "2026-12-13")).toBe(true);
+  });
+
+  it("explains when the dates are all on a weekend", () => {
+    expect(() =>
+      generateFixtures(
+        input({
+          entryIds: ids(2),
+          startsOn: new Date("2026-12-12"),
+          endsOn: new Date("2026-12-13"),
+        }),
+      ),
+    ).toThrow(/Include weekends/);
   });
 
   it("explains when the matches can't fit", () => {
@@ -947,21 +1012,21 @@ describe("generateFixtures · other games of the tournament", () => {
   it("other sports don't take this sport's tables", () => {
     const busy = [
       {
-        at: new Date("2026-12-07T05:30:00Z"),
+        at: new Date("2026-12-07T12:30:00Z"),
         sport: "CARROM" as const,
         venue: "Board 1",
         people: [],
       },
     ];
     const m = generateFixtures(input({ entryIds: ids(2), busy })).matches[0]!;
-    expect(m.scheduledAt.toISOString()).toBe("2026-12-07T05:30:00.000Z");
+    expect(m.scheduledAt.toISOString()).toBe("2026-12-07T12:30:00.000Z");
   });
 });
 
 describe("generateFixtures · not in the past", () => {
   it("starts at the first slot at or after notBefore", () => {
-    // 7 Dec 2026, 2:40 pm IST: the 11:00 to 2:30 slots that day are gone.
-    const notBefore = new Date("2026-12-07T09:10:00Z");
+    // 7 Dec 2026, 7:40 pm IST: the 6:00 to 7:30 slots that day are gone.
+    const notBefore = new Date("2026-12-07T14:10:00Z");
     const { matches } = generateFixtures(input({ entryIds: ids(8), notBefore }));
     for (const m of matches)
       expect(m.scheduledAt.getTime()).toBeGreaterThanOrEqual(notBefore.getTime());

@@ -223,6 +223,11 @@ model Game {
   startsOn           DateTime?   @db.Date
   endsOn             DateTime?   @db.Date
   venueCount         Int         @default(1) // tables, boards or courts
+  /// First match of the day, minutes after midnight IST (1080 = 6:00 pm, after work).
+  firstMatch         Int         @default(1080)
+  /// Generated times use Saturdays and Sundays too. Off: weekdays only (an admin can still
+  /// move a match to a weekend by hand).
+  weekends           Boolean     @default(false)
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
 
