@@ -123,7 +123,8 @@ export function DatePicker({
   const start = picked ?? parseIso(todayIso())!;
   const [view, setView] = useState({ y: start.y, m: start.m });
   const [open, setOpen] = useState(false);
-  const [alignRight, setAlignRight] = useState(false);
+  // Where the calendar sits, from the field's left edge, so it stays on screen (it was cut off at the left on a phone).
+  const [shift, setShift] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const autoId = useId();
   const fieldId = id ?? autoId;
@@ -148,7 +149,12 @@ export function DatePicker({
     if (!open) {
       setView({ y: start.y, m: start.m });
       const box = ref.current?.getBoundingClientRect();
-      setAlignRight(!!box && box.left + 328 > window.innerWidth - 12);
+      if (box) {
+        const width = Math.min(328, window.innerWidth - 24);
+        // Keep 12px from both screen edges.
+        const right = window.innerWidth - 12 - (box.left + width);
+        setShift(Math.max(12 - box.left, Math.min(0, right)));
+      }
     }
     setOpen(!open);
   }
@@ -199,9 +205,9 @@ export function DatePicker({
           role="dialog"
           aria-label="Choose a date"
           className={cn(
-            "absolute top-[54px] z-50 w-[328px] max-w-[calc(100vw-40px)] rounded-[14px] border border-border bg-white p-2.5 shadow-[0_8px_24px_rgba(31,34,51,0.14)]",
-            alignRight ? "right-0" : "left-0",
+            "absolute top-[54px] z-50 w-[328px] max-w-[calc(100vw-24px)] rounded-[14px] border border-border bg-white p-2.5 shadow-[0_8px_24px_rgba(31,34,51,0.14)]",
           )}
+          style={{ left: shift }}
         >
           <div className="flex items-center justify-between">
             <button
