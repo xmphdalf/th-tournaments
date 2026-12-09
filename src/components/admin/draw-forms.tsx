@@ -249,7 +249,7 @@ export function AddMatchForm(props: {
           </span>
         </label>
       )}
-      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-[1fr_160px] md:gap-3">
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-[1fr_120px] md:gap-3">
         <div className={cn(FIELD, "col-span-2 md:col-span-1")}>
           <span id="am-when">When</span>
           <WhenPicker at={null} onChange={setWhen} labelledBy="am-when" />
