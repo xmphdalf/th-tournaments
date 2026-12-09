@@ -96,3 +96,16 @@ describe("mutualPairs (import preview and set-up share it)", () => {
     ).toEqual([]);
   });
 });
+
+describe("partner who didn't tick the game", () => {
+  it("says they didn't sign up for it, not that they aren't on the form", () => {
+    const csv = [
+      HEADER,
+      "2026/11/20 10:00,Kaushik R,kaushik@techholding.co,M,900,Table Tennis (Doubles),Harsh Vora,,,",
+      "2026/11/20 10:05,Harsh Vora,harsh@techholding.co,M,901,Foosball,,,,",
+    ].join("\n");
+    const r = parseRegistrations(csv, "techholding.co");
+    const issue = r.issues.find((i) => i.kind === "PARTNER_NOT_FOUND");
+    expect(issue?.detail).toBe("Harsh Vora didn't sign up for Table Tennis doubles");
+  });
+});

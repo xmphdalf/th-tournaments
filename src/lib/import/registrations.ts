@@ -17,6 +17,12 @@ export type EventKey =
 
 export const DOUBLES: EventKey[] = ["TT_DOUBLES", "CARROM_DOUBLES", "PICKLEBALL_DOUBLES"];
 
+const DOUBLES_NAME: Partial<Record<EventKey, string>> = {
+  TT_DOUBLES: "Table Tennis doubles",
+  CARROM_DOUBLES: "Carrom doubles",
+  PICKLEBALL_DOUBLES: "Pickleball doubles",
+};
+
 type Field =
   | "timestamp"
   | "name"
@@ -269,7 +275,13 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
           name: p.name,
           kind: "PARTNER_NOT_FOUND",
           event: ev,
-          detail: `partner "${text}" isn't on the form`,
+          // Named someone who filled in the form but didn't tick this game: say so, not "isn't on the form".
+          detail: (() => {
+            const other = namedPerson(text, people);
+            return other
+              ? `${other.name} didn't sign up for ${DOUBLES_NAME[ev]}`
+              : `partner "${text}" isn't on the form`;
+          })(),
         });
         continue;
       }
