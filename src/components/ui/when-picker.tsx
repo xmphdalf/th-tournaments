@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/cn";
+import { FIRST_MATCH_TIMES } from "@/lib/fixtures";
 import { DatePicker, shortDayLabel } from "./date-picker";
 
 /**
@@ -39,7 +40,7 @@ export function whenText(day: string, minutes: number): string {
   return day ? `${shortDayLabel(day)}, ${timeLabel(minutes)}` : "";
 }
 
-const SLOTS = Array.from({ length: 30 }, (_, i) => 7 * 60 + i * 30); // 7:00 am to 9:30 pm
+const SLOTS = FIRST_MATCH_TIMES; // 7:00 am to 9:30 pm, as in set-up
 
 export function WhenPicker({
   at,

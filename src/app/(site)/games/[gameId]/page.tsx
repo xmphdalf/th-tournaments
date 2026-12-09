@@ -205,7 +205,7 @@ function Rules({ g }: { g: GamePage }) {
     g.rulesLine + ".",
     format && `Format: ${format}.`,
     groups &&
-      "A win is 2 points. Ties are broken by head-to-head, then games +/−, then point difference.",
+      "A win is 2 points. Ties are broken by turning up for matches, then results between the tied players, then games +/−, then point difference. Still level: a play-off.",
     "A walkover counts as a win (2 pts). Games are recorded as won without playing (1–0 or 2–0, depending on the format), and no round points are recorded.",
     "Scorers can score in Simple or Detailed; both give the same result.",
   ].filter(Boolean) as string[];
@@ -362,8 +362,9 @@ function Tables({ g }: { g: GamePage }) {
             </table>
             <p className="mt-2.5 mb-0 text-[13px] text-muted md:mt-3">
               <span className="md:hidden">2 points a win.</span>
-              <span className="hidden md:inline">2 points per win.</span> Ties: head-to-head, then
-              games +/−, then point difference.{finalNote}
+              <span className="hidden md:inline">2 points per win.</span> Ties: turning up for
+              matches, then results between the tied, then games +/−, then point difference.
+              {finalNote}
               {notes && ` ${notes}`}
             </p>
           </section>

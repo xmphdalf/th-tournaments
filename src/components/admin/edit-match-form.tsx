@@ -131,7 +131,8 @@ export function EditMatchForm(props: {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-2.5 md:gap-3">
+      {/* "When" gets the room: a day and a time side by side ("Wed 9 Dec" + "6:00 pm"). */}
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-[1fr_160px] md:gap-3">
         <div className={cn(FIELD, "col-span-2 md:col-span-1")}>
           <span id="em-when">When</span>
           <WhenPicker at={props.at} onChange={setWhen} labelledBy="em-when" />
