@@ -13,7 +13,7 @@ const TONE: Record<MatchStatus, string> = {
 
 /**
  * The "Matches" list on a game page (Game-TT, Game-Carrom and their phone versions).
- * `third` is the desktop's third column: the round ("QF 4") or the venue ("Board 1").
+ * `third` is the desktop's third column: the round ("QF 4") or the venue ("Carrom 1").
  */
 export function MatchList({ rows, third }: { rows: MatchRow[]; third: "round" | "venue" }) {
   return (

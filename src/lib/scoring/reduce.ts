@@ -205,7 +205,7 @@ function requireInPlay(match: MatchInfo, s: State) {
     throw new ScoringError(
       decided(match, s)
         ? "The match is over. Finish & publish the result."
-        : "This game is over. Start the next game.",
+        : "This round is over. Start the next round.",
     );
   }
 }
@@ -237,7 +237,7 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
       requireLive(s);
       return { ...s, mode: e.mode };
     case "POINT": {
-      if (match.sport === "CARROM") throw new ScoringError("Carrom is scored by rounds.");
+      if (match.sport === "CARROM") throw new ScoringError("Carrom is scored by boards.");
       requireInPlay(match, s);
       const cur = s.current as GameScore;
       if (match.sport === "PICKLEBALL" && s.pb) {
@@ -247,14 +247,14 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
       return settle(match, s, e.side === "A" ? { ...cur, a: cur.a + 1 } : { ...cur, b: cur.b + 1 });
     }
     case "ROUND": {
-      if (match.sport !== "CARROM") throw new ScoringError("Only carrom is scored by rounds.");
+      if (match.sport !== "CARROM") throw new ScoringError("Only carrom is scored by boards.");
       requireInPlay(match, s);
       const cur = s.current as GameScore;
       let delta: GameScore;
       let round: CarromRound;
       if (e.coinsLeft === undefined) {
         // Simple: winner + points. Fouls aren't counted in Simple.
-        if (e.points === undefined) throw new ScoringError("Pick the points for the round.");
+        if (e.points === undefined) throw new ScoringError("Pick the points for the board.");
         delta = carrom.simpleRound(e.winner, e.points);
         round = { winner: e.winner, points: e.points, queen: false, foulsA: 0, foulsB: 0 };
       } else {
@@ -286,7 +286,7 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
       // "Start game N" after "Game N-1 over".
       requireLive(s);
       if (s.current || s.retired || decided(match, s))
-        throw new ScoringError("There is no next game to start.");
+        throw new ScoringError("There is no next round to start.");
       const gameIndex = s.games.length;
       return {
         ...s,

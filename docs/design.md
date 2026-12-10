@@ -58,7 +58,8 @@ Use this copy exactly.
 
 - **Status:** Live · Upcoming · Waiting · Done · Walkover.
 - **Event status:** Running · Not set up · Coming soon · Ended.
-- **Scoring:** Simple / Detailed · "How do you want to score?" · "Can't continue?" · "Finish & publish" · "Undo" ("Undo last goal" for foosball).
+- **Scoring:** Simple / Detailed · "How do you want to score?" · "Can't continue?" · "Finish & publish" · "Undo" ("Undo last goal" for foosball, "Undo last board" for carrom).
+- **Rounds (10 Dec):** a match is played in **rounds**, never "games": "Round 2 over", "Start round 3", "Best of 3", "1 round", "Rounds +/−", "rounds to 11". In carrom each turn at the board inside a round is a **board** ("Board 3 · Kaushik +6", "Boards so far"), and carrom venues are "Carrom 1", "Carrom 2". "Game" still means an event, such as Table Tennis singles.
 - **No-show:**
   - "A player didn't turn up" · "Who isn't here?" · "Pick one or both." · "Report to admin"
   - Admin card: "[Name] didn't turn up" · Decide
@@ -67,7 +68,7 @@ Use this copy exactly.
   - Public status meanwhile: "Waiting for the organiser"
 - **Both missing / byes (9 Dec):** "Both out" · "Neither turned up" · "Bye" · "No one from [QF 1]" · "Winner gets a bye in [SF 1]" · "The final needs a winner, so it can only be rescheduled."
 - **Ties (9 Dec):** card "[A] and [B] are level in Group A" · Add play-off · tie note "… on turning up for their matches".
-- **Walkover rule note:** "A walkover counts as a win (2 pts). Games are recorded as won without playing (1–0 or 2–0, depending on the format), and no round points are recorded."
+- **Walkover rule note:** "A walkover counts as a win (2 pts). Rounds are recorded as won without playing (1–0 or 2–0, depending on the format), and no points are recorded."
 - **Formats:** Knockout · Groups, then knockout · Everyone plays everyone, top 2 in a final · Groups.
 - **Edits:**
   - "Result edited by [admin]"

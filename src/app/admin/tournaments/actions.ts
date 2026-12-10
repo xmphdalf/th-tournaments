@@ -115,9 +115,7 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
         for (const g of existing) {
           if (ticked.has(g.sport)) continue;
           if (g.status !== "NOT_SET_UP" || g._count.matches > 0) {
-            throw new Refused(
-              `${SPORT_NAME[g.sport]} is already set up, so it can't be unticked.`,
-            );
+            throw new Refused(`${SPORT_NAME[g.sport]} is already set up, so it can't be unticked.`);
           }
           await tx.game.delete({ where: { id: g.id } });
         }

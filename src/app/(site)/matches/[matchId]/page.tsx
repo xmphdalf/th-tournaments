@@ -161,7 +161,7 @@ function Games({ m }: { m: MatchPage }) {
   return (
     <section aria-labelledby="games" className="flex flex-col">
       <h2 id="games" className="m-0 mb-1.5 text-[17px] font-bold md:mb-2 md:text-[18px]">
-        Games
+        Rounds
       </h2>
       {m.games.map((g) => (
         <div
@@ -206,7 +206,7 @@ function CarromGames({ m }: { m: MatchPage }) {
   return (
     <section aria-labelledby="games">
       <h2 id="games" className="m-0 mb-1.5 text-[17px] font-bold md:mb-2 md:text-[18px]">
-        Games
+        Rounds
       </h2>
       {m.games.map((g) => (
         <div

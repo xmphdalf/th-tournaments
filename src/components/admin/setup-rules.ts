@@ -25,9 +25,9 @@ export function entriesWord(t: EntryType): string {
   return t === "DOUBLES" ? "Pairs" : t === "TEAM" ? "Teams" : "Players";
 }
 
-/** "Table", "Board", "Court": the venue names for a sport ("Table 1"). */
+/** "Table", "Carrom", "Court": the venue names for a sport ("Table 1", "Carrom 1"). */
 export function venueNoun(sport: Sport): string {
-  if (sport === "CARROM") return "Board";
+  if (sport === "CARROM") return "Carrom";
   if (sport === "PICKLEBALL") return "Court";
   if (sport === "CRICKET") return "Ground";
   return "Table";

@@ -206,7 +206,7 @@ describe("everyone plays everyone", () => {
     );
     expect(final.scheduledAt.getTime()).toBeGreaterThan(lastLeague);
     expect(
-      matches.filter((m) => m.stage === "GROUP").every((m) => m.venue.startsWith("Board")),
+      matches.filter((m) => m.stage === "GROUP").every((m) => m.venue.startsWith("Carrom")),
     ).toBe(true);
   });
 
@@ -1014,7 +1014,7 @@ describe("generateFixtures · other games of the tournament", () => {
       {
         at: new Date("2026-12-07T12:30:00Z"),
         sport: "CARROM" as const,
-        venue: "Board 1",
+        venue: "Carrom 1",
         people: [],
       },
     ];

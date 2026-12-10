@@ -86,10 +86,7 @@ export default async function SportSetupPage({
             {open.length < options.length
               ? "Players come from the registrations."
               : "Run singles, doubles or both. Players come from the registrations."}
-            <span className="hidden md:inline">
-              {" "}
-              You pick each one&apos;s format next.
-            </span>
+            <span className="hidden md:inline"> You pick each one&apos;s format next.</span>
           </p>
         </div>
         <SportForm tournamentId={t.id} sport={sport} options={options} picked={picked} />

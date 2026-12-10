@@ -10,7 +10,8 @@ export type PadView =
 
 export function padView(p: Projection, bestOf: number): PadView {
   const score = p.score as Score;
-  if (p.status === "DONE" || p.status === "WALKOVER") return { kind: "published", winner: p.winner };
+  if (p.status === "DONE" || p.status === "WALKOVER")
+    return { kind: "published", winner: p.winner };
   const decided = matchOverWinner(score, bestOf);
   const last = score.games.at(-1) ?? null;
   if (decided) return { kind: "match-over", last, winner: decided, retired: score.retired };
@@ -30,9 +31,7 @@ export function headerGames(score: Score, view: PadView) {
     (view.kind === "match-over" && !view.retired) ||
     (view.kind === "published" && !score.retired && !score.walkover);
   const shownDone =
-    lastGameShown && score.games.length > 0
-      ? score.games.slice(0, -1)
-      : score.games;
+    lastGameShown && score.games.length > 0 ? score.games.slice(0, -1) : score.games;
   const gA = shownDone.filter((g) => g.a > g.b).length;
   const gB = shownDone.filter((g) => g.b > g.a).length;
   return { gameNo: shownDone.length + 1, gA, gB, before: shownDone };

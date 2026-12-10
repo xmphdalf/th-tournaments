@@ -9,7 +9,7 @@ import type { Side } from "@/lib/scoring/types";
 
 const MODES: Record<Exclude<Sport, "FOOSBALL">, Record<Mode, string>> = {
   CARROM: {
-    SIMPLE: "Who won the round and the points. No fouls.",
+    SIMPLE: "Who won the board and the points. No fouls.",
     DETAILED: "Coins left, queen and fouls counted for you",
   },
   TABLE_TENNIS: {
@@ -101,7 +101,7 @@ export function StartForm({
           </div>
           {bestOf > 1 && (
             <p className="m-0 text-[13px] text-muted md:text-[14px]">
-              Swaps automatically each game.
+              Swaps automatically each round.
             </p>
           )}
         </section>

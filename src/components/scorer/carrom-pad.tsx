@@ -158,9 +158,9 @@ export function CarromPad({
   const winnerRadios = (
     <div>
       <div className="mb-2 text-[13px] font-semibold text-muted md:text-[14px]">
-        Who won the round?
+        Who won the board?
       </div>
-      <div role="radiogroup" aria-label="Round winner" className="grid grid-cols-2 gap-2">
+      <div role="radiogroup" aria-label="Board winner" className="grid grid-cols-2 gap-2">
         {(["A", "B"] as const).map((s) => (
           <button
             key={s}
@@ -184,7 +184,7 @@ export function CarromPad({
   );
 
   const history = rounds
-    .map((r, i) => `R${i + 1} ${roundLine(r, nameA, nameB).split(" · ")[0]}`)
+    .map((r, i) => `B${i + 1} ${roundLine(r, nameA, nameB).split(" · ")[0]}`)
     .slice(-3)
     .join(" · ");
 
@@ -210,14 +210,14 @@ export function CarromPad({
 
   const roundForm = (
     <section
-      aria-label={`Round ${roundNo}`}
+      aria-label={`Board ${roundNo}`}
       className={cn(
         "mx-4 flex min-h-0 flex-1 flex-col overflow-y-auto rounded-[22px] bg-surface p-[18px] md:mx-0 md:flex-none md:gap-[22px] md:overflow-visible md:rounded-3xl md:border md:border-border md:bg-white md:p-7",
         detailed ? "gap-3.5" : "gap-4",
       )}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="m-0 text-[17px] font-bold md:text-[20px]">Round {roundNo}</h2>
+        <h2 className="m-0 text-[17px] font-bold md:text-[20px]">Board {roundNo}</h2>
         <span className="min-w-0 text-[12.5px] text-muted md:hidden">{history}</span>
       </div>
       {winnerRadios}
@@ -275,7 +275,7 @@ export function CarromPad({
           </button>
           <div className="flex flex-col gap-2 border-t border-border pt-3 md:gap-2.5 md:border-divider md:pt-4">
             <div className="text-[13px] font-semibold text-muted md:text-[14px]">
-              Fouls this round · each costs 1 point
+              Fouls this board · each costs 1 point
             </div>
             {(["A", "B"] as const).map((s) => {
               const n = s === "A" ? form.foulsA : form.foulsB;
@@ -315,7 +315,7 @@ export function CarromPad({
       ) : (
         <div>
           <div className="mb-2 text-[13px] font-semibold text-muted md:text-[14px]">
-            Points for the round
+            Points for the board
           </div>
           <div role="radiogroup" aria-label="Points" className="grid grid-cols-6 gap-1.5">
             {Array.from({ length: 12 }, (_, i) => i + 1).map((v) => (
@@ -375,10 +375,10 @@ export function CarromPad({
     panel = (
       <OverPanel
         className={edge}
-        label={`Game ${gameNo} over · ${lead ? `${name(lead)} leads ${Math.max(wa, wb)}–${Math.min(wa, wb)} in games` : `${wa}–${wb} in games`}`}
-        headline={`${name(view.winner)} ${agree(name(view.winner), "takes", "take")} the game`}
+        label={`Round ${gameNo} over · ${lead ? `${name(lead)} leads ${Math.max(wa, wb)}–${Math.min(wa, wb)} in rounds` : `${wa}–${wb} in rounds`}`}
+        headline={`${name(view.winner)} ${agree(name(view.winner), "takes", "take")} the round`}
         score={`${view.last.a} – ${view.last.b}`}
-        action={`Start game ${gameNo + 1}`}
+        action={`Start round ${gameNo + 1}`}
         onAction={() => guard("next", () => send({ type: "GAME_END" }))}
       />
     );
@@ -389,7 +389,7 @@ export function CarromPad({
         label={view.retired ? `${name(view.retired)} retired` : "Match over"}
         headline={`${name(view.winner)} ${agree(name(view.winner), "wins", "win")} the match`}
         score={
-          view.retired || !view.last ? `${gA} – ${gB} in games` : `${view.last.a} – ${view.last.b}`
+          view.retired || !view.last ? `${gA} – ${gB} in rounds` : `${view.last.a} – ${view.last.b}`
         }
         action="Finish & publish result"
         onAction={() => guard("publish", () => send({ type: "PUBLISH" }))}
@@ -424,7 +424,7 @@ export function CarromPad({
           <MyMatchesLink />
           <span className="flex-1" />
           <span className="text-[14px] text-muted">
-            {title} · Game {gameNo} to {target}
+            {title} · Round {gameNo} to {target}
           </span>
           {/* The scorer can switch at any time (requirements §8), on the web too. */}
           {modeSwitch(true)}
@@ -452,7 +452,7 @@ export function CarromPad({
             </div>
           ))}
           <div className="order-2 text-[12.5px] leading-normal text-muted">
-            Game {gameNo}
+            Round {gameNo}
             <br />
             to {target}
           </div>
@@ -488,13 +488,13 @@ export function CarromPad({
             </div>
             {rounds.length > 0 && (
               <div className="flex flex-col">
-                <div className="mb-1.5 text-[13px] font-semibold text-muted">Rounds so far</div>
+                <div className="mb-1.5 text-[13px] font-semibold text-muted">Boards so far</div>
                 {rounds.map((r, i) => (
                   <div
                     key={i}
                     className="flex justify-between border-t border-border py-2.5 text-[15px]"
                   >
-                    <span>Round {i + 1}</span>
+                    <span>Board {i + 1}</span>
                     <b>{roundLine(r, nameA, nameB)}</b>
                   </div>
                 ))}
@@ -513,7 +513,7 @@ export function CarromPad({
                   onClick={undo}
                   className="h-14 w-full touch-manipulation rounded-[14px] border border-border-strong bg-white text-[15px] font-semibold text-ink md:w-auto md:min-w-60 md:px-5"
                 >
-                  {view.kind === "match-over" && view.retired ? "Undo" : "Undo last round"}
+                  {view.kind === "match-over" && view.retired ? "Undo" : "Undo last board"}
                 </button>
               </div>
             )}

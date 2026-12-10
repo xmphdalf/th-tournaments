@@ -108,7 +108,7 @@ export async function decide(id: string, actor: string, raw: unknown) {
           matchRulesOf(m.game.sport as RuleSport, m.rules),
         );
         if (!won || matchWinner(d.games.slice(0, i), { bestOf: m.bestOf }))
-          throw new ApiError(400, "Invalid finished games.");
+          throw new ApiError(400, "Invalid finished rounds.");
       }
       const r = await computeResets(tx, id, d.games);
       if (!r.side) throw new ApiError(400, "Result requires a match winner.");
@@ -121,7 +121,7 @@ export async function decide(id: string, actor: string, raw: unknown) {
       });
     } else if (d.type === "WALKOVER") {
       if (m.status === "DONE")
-        throw new ApiError(409, "This match has a result. Edit the games instead.");
+        throw new ApiError(409, "This match has a result. Edit the rounds instead.");
       if (m.noShowAt) {
         const report = await tx.matchEvent.findFirst({
           where: { matchId: id, type: "NO_SHOW" },

@@ -331,13 +331,13 @@ export async function writeMatchEdit(
 
   if (input.withdrew) {
     if (match.status === "DONE") {
-      throw new AdminError("This match has a result. Change the games instead.");
+      throw new AdminError("This match has a result. Change the rounds instead.");
     }
     await appendMatchEvent(tx, match.id, byId, { type: "WALKOVER", withdrew: input.withdrew });
   } else if (input.games) {
     const games = input.games;
     const r = await computeResets(tx, match.id, games);
-    if (!r.side) throw new AdminError("Enter games that give the match a winner.");
+    if (!r.side) throw new AdminError("Enter rounds that give the match a winner.");
     await appendMatchEvent(tx, match.id, byId, {
       type: "EDIT",
       games,

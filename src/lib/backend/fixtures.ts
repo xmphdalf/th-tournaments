@@ -50,7 +50,7 @@ export function makeFixtures(
   const start = Date.parse(input.startsAt),
     end = Date.parse(input.endsAt),
     duration = input.slotMinutes * 60000;
-  const venueName = sport === "CARROM" ? "Board" : sport === "PICKLEBALL" ? "Court" : "Table";
+  const venueName = sport === "CARROM" ? "Carrom" : sport === "PICKLEBALL" ? "Court" : "Table";
   const people = new Map(entries.map((e) => [e.id, e.members.map((m) => m.personId)]));
   const all = entries.flatMap((e) => people.get(e.id)!);
   if (entries.length < 2) throw new ApiError(422, "At least two entries are required.");

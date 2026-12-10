@@ -120,7 +120,7 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
       ? null
       : match.stage === "KNOCKOUT"
         ? `Both are out of ${name}. Whoever reaches ${nextWord} from the other side goes through on a bye.`
-        : "Both get a loss, with the games recorded as lost and no points. Their other matches aren't affected.";
+        : "Both get a loss, with the rounds recorded as lost and no points. Their other matches aren't affected.";
 
   return (
     <>

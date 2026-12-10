@@ -25,7 +25,7 @@ const FORMAT: Record<string, string> = {
 const TIE_WORD: Record<Exclude<TieBreak, "UNDECIDED">, string> = {
   TURNED_UP: "turning up for their matches",
   HEAD_TO_HEAD: "head-to-head",
-  GAMES: "games +/−",
+  GAMES: "rounds +/−",
   POINTS: "point difference",
 };
 
@@ -205,8 +205,8 @@ function Rules({ g }: { g: GamePage }) {
     g.rulesLine + ".",
     format && `Format: ${format}.`,
     groups &&
-      "A win is 2 points. Ties are broken by turning up for matches, then results between the tied players, then games +/−, then point difference. Still level: a play-off.",
-    "A walkover counts as a win (2 pts). Games are recorded as won without playing (1–0 or 2–0, depending on the format), and no round points are recorded.",
+      "A win is 2 points. Ties are broken by turning up for matches, then results between the tied players, then rounds +/−, then point difference. Still level: a play-off.",
+    "A walkover counts as a win (2 pts). Rounds are recorded as won without playing (1–0 or 2–0, depending on the format), and no points are recorded.",
     "Scorers can score in Simple or Detailed; both give the same result.",
   ].filter(Boolean) as string[];
   return (
@@ -231,7 +231,7 @@ function Bracket({ g, round }: { g: GamePage; round?: string }) {
     <>
       <BracketColumns columns={g.bracket} />
       <section aria-label="Bracket" className="flex flex-col gap-3 md:hidden">
-        <nav aria-label="Round" className="flex gap-2">
+        <nav aria-label="Stage" className="flex gap-2">
           {g.bracket.map((c) => (
             <Link
               key={c.round}
@@ -269,7 +269,7 @@ function sign(n: number) {
   return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";
 }
 
-/** "Rahul is ahead of Pooja on games +/−." for each place a tie-break decided. */
+/** "Rahul is ahead of Pooja on rounds +/−." for each place a tie-break decided. */
 function tieNotes(rows: TableRow[]): string[] {
   const notes: string[] = [];
   rows.forEach((r, i) => {
@@ -323,10 +323,10 @@ function Tables({ g }: { g: GamePage }) {
                     Lost
                   </th>
                   <th scope="col" className="w-11 pb-2.5 font-semibold md:w-[100px] md:pb-3">
-                    <abbr title="Games won minus lost" className="no-underline md:hidden">
+                    <abbr title="Rounds won minus lost" className="no-underline md:hidden">
                       +/−
                     </abbr>
-                    <span className="hidden md:inline">Games +/−</span>
+                    <span className="hidden md:inline">Rounds +/−</span>
                   </th>
                   <th scope="col" className="w-12 pb-2.5 font-semibold md:w-20 md:pb-3">
                     <span className="md:hidden">Pts</span>
@@ -363,7 +363,7 @@ function Tables({ g }: { g: GamePage }) {
             <p className="mt-2.5 mb-0 text-[13px] text-muted md:mt-3">
               <span className="md:hidden">2 points a win.</span>
               <span className="hidden md:inline">2 points per win.</span> Ties: turning up for
-              matches, then results between the tied, then games +/−, then point difference.
+              matches, then results between the tied, then rounds +/−, then point difference.
               {finalNote}
               {notes && ` ${notes}`}
             </p>

@@ -31,7 +31,7 @@ const IST_OFFSET_MINUTES = 330;
 const VENUE_NAME: Record<Sport, string> = {
   TABLE_TENNIS: "Table",
   FOOSBALL: "Table",
-  CARROM: "Board",
+  CARROM: "Carrom", // "Carrom 1": "Board" is a part of a carrom round (10 Dec)
   PICKLEBALL: "Court",
   CRICKET: "Ground",
 };
@@ -97,7 +97,7 @@ export interface GeneratedMatch {
   /** UPCOMING when both sides are known, otherwise WAITING. */
   status: "WAITING" | "UPCOMING";
   scheduledAt: Date;
-  /** "Table 1", "Board 2", "Court 1" */
+  /** "Table 1", "Carrom 2", "Court 1" */
   venue: string;
 }
 
@@ -420,7 +420,7 @@ function dayStarts(input: FixtureInput): number[] {
  */
 function schedule(input: FixtureInput, matches: Unscheduled[]): GeneratedMatch[] {
   if (!Number.isInteger(input.venueCount) || input.venueCount < 1) {
-    throw new Error("There must be at least 1 table, board or court.");
+    throw new Error("There must be at least 1 table, carrom board or court.");
   }
   const days = playDays(input);
   const starts = dayStarts(input);
@@ -452,7 +452,7 @@ function schedule(input: FixtureInput, matches: Unscheduled[]): GeneratedMatch[]
     if (placed) return placed;
   }
   throw new Error(
-    "These matches don't fit in the dates given. Add days, or more tables, boards or courts.",
+    "These matches don't fit in the dates given. Add days, or more tables, carrom boards or courts.",
   );
 }
 
@@ -580,7 +580,9 @@ export function summarizeFixtures(
   const whole = Math.floor(boardHours);
   const amount = boardHours % 1 === 0 ? `${whole}` : `${whole === 0 ? "" : whole}½`;
   const unit = boardHours <= 1 ? "hour" : "hours";
-  parts.push(`about ${amount} ${unit} of ${VENUE_NAME[input.sport].toLowerCase()} time`);
+  // "board time" for carrom: its venues are "Carrom 1", but the time is still on a board.
+  const timeOn = input.sport === "CARROM" ? "board" : VENUE_NAME[input.sport].toLowerCase();
+  parts.push(`about ${amount} ${unit} of ${timeOn} time`);
 
   return {
     leagueMatches,

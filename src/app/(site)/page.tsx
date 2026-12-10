@@ -47,7 +47,10 @@ export default async function HomePage({
               <span className="flex items-baseline gap-3 text-[13px] text-muted md:text-[14px]">
                 {home.mine.length} coming up
                 {/* Subscribe to them (§13, 9 Dec): not in the mock. */}
-                <Link href="/calendar" className="-my-3.5 inline-flex h-11 items-center font-semibold no-underline">
+                <Link
+                  href="/calendar"
+                  className="-my-3.5 inline-flex h-11 items-center font-semibold no-underline"
+                >
                   Sync to calendar
                 </Link>
               </span>

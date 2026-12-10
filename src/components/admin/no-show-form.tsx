@@ -126,7 +126,7 @@ export function NoShowForm(props: {
     changes = (
       <>
         {what} is recorded as a walkover to <b className="text-ink">{props.present}</b>, with no
-        games played. {props.walkoverText}
+        rounds played. {props.walkoverText}
       </>
     );
   } else if (choice === "BOTH_OUT") {
@@ -368,9 +368,9 @@ export function NoShowForm(props: {
       )}
       {one ? (
         <p className="m-0 text-[13px] leading-normal text-muted">
-          A walkover counts as a win (2 pts). Games are recorded as won without playing (1–0 or 2–0,
-          depending on the format), and no round points are recorded. In group and
-          everyone-plays-everyone games, results {props.missing} already played stay and the
+          A walkover counts as a win (2 pts). Rounds are recorded as won without playing (1–0 or
+          2–0, depending on the format), and no points are recorded. In group and
+          everyone-plays-everyone formats, results {props.missing} already played stay and the
           replacement takes over {props.missing}&apos;s row. Until you decide, the site shows {what}{" "}
           as Upcoming · Waiting for the organiser.
         </p>

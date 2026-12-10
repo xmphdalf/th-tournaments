@@ -97,10 +97,10 @@ export function rulesSchema(sport: RuleSport) {
     .refine(
       (r) =>
         r.deciderCap === undefined || (r.deciderCap > r.target && r.deciderCap <= r.target + 10),
-      { message: "The decider cap must be above the goals per game.", path: ["deciderCap"] },
+      { message: "The decider cap must be above the goals per round.", path: ["deciderCap"] },
     )
     .refine((r) => r.queenLimit === undefined || (r.queenLimit >= 1 && r.queenLimit <= r.target), {
-      message: "The queen limit can't be above the points per game.",
+      message: "The queen limit can't be above the points per round.",
       path: ["queenLimit"],
     });
 }
@@ -140,10 +140,10 @@ export function matchRulesOf(sport: RuleSport, stored: unknown): MatchRules {
 }
 
 const WORD: Record<RuleSport, string> = {
-  TABLE_TENNIS: "Games",
-  PICKLEBALL: "Games",
-  FOOSBALL: "Games",
-  CARROM: "Games",
+  TABLE_TENNIS: "Rounds",
+  PICKLEBALL: "Rounds",
+  FOOSBALL: "Rounds",
+  CARROM: "Rounds",
 };
 
 function bestOfText(b: BestOf, short: boolean): string {
@@ -153,13 +153,13 @@ function bestOfText(b: BestOf, short: boolean): string {
       ? `best of ${b.knockout}`
       : `best of ${b.knockout}, final ${b.final}`;
   }
-  const one = (n: number) => (n === 1 ? "1 game" : `best of ${n}`);
+  const one = (n: number) => (n === 1 ? "1 round" : `best of ${n}`);
   if (b.knockout === b.final) return `groups ${one(b.group)}, knockout ${one(b.knockout)}`;
   if (b.group === b.knockout) return `${one(b.knockout)}, final ${one(b.final)}`;
   return `groups ${one(b.group)}, knockout ${one(b.knockout)}, final ${one(b.final)}`;
 }
 
-/** The "Rules & scoring" line, desktop and phone: "Games to 11 · win by 2 · …". */
+/** The "Rules & scoring" line, desktop and phone: "Rounds to 11 · win by 2 · …". */
 export function rulesText(sport: RuleSport, r: GameRules): { long: string; short: string } {
   const to = `${WORD[sport]} to ${r.target}`;
   const toShort = `To ${r.target}`;

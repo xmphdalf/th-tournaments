@@ -22,7 +22,8 @@ function stored(info: MatchInfo, events: MatchEvent[], input: EventInput): Match
     const undoesSeq = nextUndo(info, events);
     return undoesSeq === null ? null : { ...base, type: "UNDO", undoesSeq };
   }
-  if (input.type === "START") return { ...base, type: "START", mode: input.mode, first: input.first };
+  if (input.type === "START")
+    return { ...base, type: "START", mode: input.mode, first: input.first };
   if (input.type === "MODE_CHANGE") return { ...base, type: "MODE_CHANGE", mode: input.mode };
   return { ...base, ...input } as MatchEvent;
 }
@@ -79,10 +80,14 @@ export function useMatchEvents(matchId: string, info: MatchInfo, initial: PadEve
             body: JSON.stringify(input),
           });
           const body = (await res.json().catch(() => null)) as
-            | (Projection & { error?: string })
-            | null;
-          if (!res.ok) message = body?.error ?? "Couldn't save. Check the connection and try again.";
-          else if (body && (body.status !== after.status || JSON.stringify(body.score) !== JSON.stringify(after.score)))
+            (Projection & { error?: string }) | null;
+          if (!res.ok)
+            message = body?.error ?? "Couldn't save. Check the connection and try again.";
+          else if (
+            body &&
+            (body.status !== after.status ||
+              JSON.stringify(body.score) !== JSON.stringify(after.score))
+          )
             message = "The score changed on another device. Showing the latest.";
         } catch {
           message = "Couldn't save. Check the connection and try again.";

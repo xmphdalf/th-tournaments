@@ -3,19 +3,19 @@ import { describe, expect, it } from "vitest";
 /** The rules line before rules could be edited: the defaults must still read the same. */
 const RULES_TEXT = {
   CARROM: {
-    long: "Games to 25 · best of 3 · a foul costs 1 point",
+    long: "Rounds to 25 · best of 3 · a foul costs 1 point",
     short: "To 25 · best of 3 · foul −1",
   },
   TABLE_TENNIS: {
-    long: "Games to 11 · win by 2 · groups 1 game, knockout best of 3, final best of 5",
+    long: "Rounds to 11 · win by 2 · groups 1 round, knockout best of 3, final best of 5",
     short: "To 11 · win by 2 · best of 3, final 5",
   },
   FOOSBALL: {
-    long: "Games to 5 · best of 3 · decider won by 2, up to 8",
+    long: "Rounds to 5 · best of 3 · decider won by 2, up to 8",
     short: "To 5 · best of 3 · decider max 8",
   },
   PICKLEBALL: {
-    long: "Games to 11 · win by 2 · best of 3 · side-out scoring",
+    long: "Rounds to 11 · win by 2 · best of 3 · side-out scoring",
     short: "To 11 · win by 2 · best of 3",
   },
 };
@@ -69,7 +69,7 @@ describe("rules", () => {
   it("names changed rules in the line", () => {
     const r = { ...defaultRules("CARROM"), target: 21, queenLimit: 18 };
     expect(rulesText("CARROM", r).long).toBe(
-      "Games to 21 · best of 3 · a foul costs 1 point · queen counts below 18",
+      "Rounds to 21 · best of 3 · a foul costs 1 point · queen counts below 18",
     );
     const tt = { target: 21, bestOf: { group: 3, knockout: 3, final: 3 } };
     expect(rulesText("TABLE_TENNIS", tt).short).toBe("To 21 · win by 2 · best of 3");

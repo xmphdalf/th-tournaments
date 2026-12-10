@@ -54,14 +54,14 @@ export default async function ScorerPage() {
                 {m.who}
               </span>
               <span className="hidden text-[15px] tabular-nums text-white/90 md:mt-1.5 md:block">
-                Games {m.games[0]}–{m.games[1]}
+                Rounds {m.games[0]}–{m.games[1]}
                 {m.current &&
-                  ` · game ${m.games[0] + m.games[1] + 1} at ${m.current.a}–${m.current.b}`}
+                  ` · round ${m.games[0] + m.games[1] + 1} at ${m.current.a}–${m.current.b}`}
               </span>
             </span>
             <span className="flex items-center justify-between md:contents">
               <span className="text-[15px] tabular-nums text-white/90 md:hidden">
-                Games {m.games[0]}–{m.games[1]}
+                Rounds {m.games[0]}–{m.games[1]}
                 {m.current && ` · ${m.current.a}–${m.current.b}`}
               </span>
               <span className="inline-flex h-11 items-center rounded-[10px] bg-white px-4 text-[14px] font-bold text-brand-dark md:h-[52px] md:rounded-xl md:px-6 md:text-[15px]">

@@ -306,6 +306,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - **Tie-breaks (9 Dec):** ITTF countback for every sport (§6), then a play-off. Chosen over USA Pickleball's order (head-to-head, then overall point differential) because it ranks three-way ties fairly and uses one rule for every sport.
 
   - **Scheduling (#12, 9 Dec):** generated matches go on weekdays only, from 6:00 pm (after work). Set-up has "First match" (any half hour, 7:00 am to 9:30 pm) and "Include weekends" per game; both are kept for Redo the draw. Edit match can still put any match on a weekend.
+  - **Rounds, not games (10 Dec):** on every screen the games inside a match are called **rounds** (Round 1, best of 3 rounds, Rounds +/−). This document still says "game" for them (§6–§9). Carrom's scoring turns inside a round are **boards**, and carrom venues are named "Carrom 1", "Carrom 2" so they don't clash with boards. "Game" keeps meaning an event, such as Table Tennis singles.
   - **Admins (10 Dec):** an admin can make someone an admin, or remove another admin's access, with the Admin tick in People › Edit. Rules: nobody removes their own admin access ("Ask another admin"); only someone who already has an account can be made admin (sign-up refuses admin emails, so marking first would lock them out); there is always at least one admin. The change applies on their next page load.
   - **Import wording (9 Dec):** a named partner who filled in the form but didn't tick that game is flagged "[Name] didn't sign up for [game]", not "isn't on the form".
 

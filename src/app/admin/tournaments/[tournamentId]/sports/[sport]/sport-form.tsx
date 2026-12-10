@@ -104,7 +104,8 @@ export function SportForm({
           aria-live="polite"
           className={cn("flex-1 text-[14px]", error ? "text-live-dark" : "text-muted")}
         >
-          {error ?? (both ? "You set up singles first, then doubles from the tournament page." : "")}
+          {error ??
+            (both ? "You set up singles first, then doubles from the tournament page." : "")}
         </span>
         <Link
           href="/admin"

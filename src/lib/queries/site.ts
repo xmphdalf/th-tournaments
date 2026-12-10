@@ -220,7 +220,7 @@ export type MatchRow = {
   id: string;
   a: string;
   b: string;
-  /** "QF 4" or "Group A" (knockout games), "Board 1" (table games). */
+  /** "QF 4" or "Group A" (knockout games), "Carrom 1" (table games). */
   round: string;
   venue: string | null;
   /** "Started 2:40 pm", "Thu 3 Dec, 1:00 pm", "Mon 30 Nov", "Kabir withdrew". */
@@ -292,12 +292,12 @@ export type SportCard = {
 
 export type LiveRow = {
   id: string;
-  /** "Table Tennis singles · QF 4", "Carrom singles · Board 1". */
+  /** "Table Tennis singles · QF 4", "Carrom singles · Carrom 1". */
   title: string;
   a: string;
   b: string;
   games: string;
-  /** "Game 2 · 7–5", "Game 3 · Round 5 · 12–9". */
+  /** "Round 2 · 7–5", "Round 3 · Board 5 · 12–9". */
   now: string;
 };
 
@@ -436,7 +436,7 @@ export async function getHome(
       const { a, b } = sideNames(m);
       const cur = score.current ?? score.games.at(-1) ?? { a: 0, b: 0 };
       const gameNo = score.current ? score.games.length + 1 : score.games.length;
-      const round = g.sport === "CARROM" ? `Round ${(score.rounds?.length ?? 0) + 1} · ` : "";
+      const round = g.sport === "CARROM" ? `Board ${(score.rounds?.length ?? 0) + 1} · ` : "";
       live.push({
         id: m.id,
         title: `${gameName(g.sport, g.entryType)} · ${m.stage === "KNOCKOUT" ? m.label : m.venue}`,
@@ -444,7 +444,7 @@ export async function getHome(
         b,
         // The score is the hero (design.md §1): the game in play big, the games count small.
         games: `${cur.a} – ${cur.b}`,
-        now: `Game ${gameNo} · ${round}games ${ga}–${gb}`,
+        now: `Round ${gameNo} · ${round}rounds ${ga}–${gb}`,
       });
     }
   }
@@ -582,7 +582,7 @@ function bracketCard(m: MatchBase, defaultBestOf: number, now: Date): BracketCar
   else if (m.status === "WALKOVER") what = `Walkover · ${walkoverWords(m)}`;
   else if (m.status === "LIVE") {
     const cur = score.current ?? { a: 0, b: 0 };
-    what = `Live · game ${score.games.length + 1}, ${cur.a}–${cur.b}`;
+    what = `Live · round ${score.games.length + 1}, ${cur.a}–${cur.b}`;
   } else if (m.noShowAt) what = "Waiting for the organiser";
   else if (m.scheduledAt) what = formatWhen(m.scheduledAt, now);
   const extra = m.bestOf !== defaultBestOf && !isFinished(m.status) ? ` · best of ${m.bestOf}` : "";
@@ -847,10 +847,10 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
   const infoParts = [
     knockout ? m.label : null,
     m.venue,
-    m.bestOf === 1 ? "1 game" : `Best of ${m.bestOf}`,
+    m.bestOf === 1 ? "1 round" : `Best of ${m.bestOf}`,
   ];
   const target = matchRulesOf(sport, m.rules).target;
-  const info = [...infoParts, carrom ? `games to ${target}` : null].filter(Boolean).join(" · ");
+  const info = [...infoParts, carrom ? `rounds to ${target}` : null].filter(Boolean).join(" · ");
   const infoShort = [...infoParts, carrom ? `to ${target}` : null].filter(Boolean).join(" · ");
 
   const page: MatchPage = {
@@ -889,7 +889,7 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     const rows: MatchPage["games"] = score.games.map((g, i) => {
       const w = g.a > g.b ? "a" : g.b > g.a ? "b" : null;
       return {
-        n: `Game ${i + 1}`,
+        n: `Round ${i + 1}`,
         a: g.a,
         b: g.b,
         winner: w,
@@ -900,7 +900,7 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     if (inPlay) {
       if (score.current) {
         rows.push({
-          n: `Game ${rows.length + 1}`,
+          n: `Round ${rows.length + 1}`,
           a: score.current.a,
           b: score.current.b,
           winner: null,
@@ -912,7 +912,7 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
       const decided = Math.max(ga, gb) >= need;
       while (!decided && rows.length < m.bestOf) {
         rows.push({
-          n: `Game ${rows.length + 1}`,
+          n: `Round ${rows.length + 1}`,
           a: null,
           b: null,
           winner: null,
@@ -935,12 +935,12 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     const tally =
       ga === gb
         ? ga
-          ? ` · games ${ga}–${gb}`
+          ? ` · rounds ${ga}–${gb}`
           : ""
-        : ` · ${ga > gb ? a : b} ${agree(ga > gb ? a : b, "leads", "lead")} ${Math.max(ga, gb)}–${Math.min(ga, gb)} in games`;
+        : ` · ${ga > gb ? a : b} ${agree(ga > gb ? a : b, "leads", "lead")} ${Math.max(ga, gb)}–${Math.min(ga, gb)} in rounds`;
     page.sub = carrom
-      ? `Game ${gameNo} · Round ${(score.rounds?.length ?? 0) + 1} in play · games ${ga}–${gb}`
-      : `Game ${gameNo}${tally}`;
+      ? `Round ${gameNo} · Board ${(score.rounds?.length ?? 0) + 1} in play · rounds ${ga}–${gb}`
+      : `Round ${gameNo}${tally}`;
     page.games = gameRows(true);
     page.foot = [
       scorer ? `Scored live by ${scorer}` : null,
@@ -962,7 +962,7 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
       ? `${score.retired === "A" ? a : b} couldn't continue`
       : only
         ? `${aWon ? a : b} ${agree(aWon ? a : b, "wins", "win")}`
-        : `${aWon ? a : b} ${agree(aWon ? a : b, "wins", "win")} ${Math.max(ga, gb)}–${Math.min(ga, gb)} in games`;
+        : `${aWon ? a : b} ${agree(aWon ? a : b, "wins", "win")} ${Math.max(ga, gb)}–${Math.min(ga, gb)} in rounds`;
     page.games = gameRows(false);
     const fin = m.finishedAt
       ? `finished ${formatTime(m.finishedAt)} ${istDayKey(m.finishedAt) === istDayKey(now) ? "today" : `on ${formatDate(m.finishedAt)}`}`
@@ -986,7 +986,7 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     else if (bWon) page.noteB = note;
     page.big = "Walkover";
     page.bigLines = ["Walkover"];
-    page.sub = `${walkoverWords(base)} · no games played`;
+    page.sub = `${walkoverWords(base)} · no rounds played`;
     page.foot = walkover
       ? `Recorded by ${firstName(walkover.by.name)} (admin) on ${formatDate(walkover.createdAt)}`
       : "";
@@ -1023,8 +1023,8 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
   if (carrom && score.rounds?.length && (m.status === "LIVE" || m.status === "DONE")) {
     const n = score.current ? score.games.length + 1 : score.games.length;
     page.rounds = {
-      title: `Rounds in game ${n}`,
-      rows: score.rounds.map((r, i) => ({ n: `Round ${i + 1}`, text: roundText(r, a, b) })),
+      title: `Boards in round ${n}`,
+      rows: score.rounds.map((r, i) => ({ n: `Board ${i + 1}`, text: roundText(r, a, b) })),
     };
   }
   return page;

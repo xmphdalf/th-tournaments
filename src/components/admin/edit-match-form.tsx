@@ -192,7 +192,7 @@ export function EditMatchForm(props: {
             <span className="text-[13px] font-semibold text-muted">{props.names.b}</span>
             {games.map((g, i) => (
               <div key={i} className="contents">
-                <span className="text-[13.5px] text-muted md:text-sm">Game {i + 1}</span>
+                <span className="text-[13.5px] text-muted md:text-sm">Round {i + 1}</span>
                 {(["a", "b"] as const).map((side) => (
                   <input
                     key={side}
@@ -200,7 +200,7 @@ export function EditMatchForm(props: {
                     min={0}
                     inputMode="numeric"
                     value={g[side]}
-                    aria-label={`Game ${i + 1} ${side === "a" ? props.names!.a : props.names!.b}`}
+                    aria-label={`Round ${i + 1} ${side === "a" ? props.names!.a : props.names!.b}`}
                     onChange={(e) => setGame(i, side, e.target.value)}
                     className={cn(
                       "h-11 min-w-0 rounded-[10px] bg-white px-2.5 text-base font-semibold text-ink md:px-3",
@@ -269,7 +269,7 @@ export function EditMatchForm(props: {
             <p role="status" className="m-0 rounded-xl bg-surface px-4 py-3 text-sm text-ink-2">
               <b className="text-ink">What changes:</b> a walkover to{" "}
               <b className="text-ink">{withdrew === "A" ? props.names.b : props.names.a}</b>, with
-              no games played. A walkover counts as a win (2 pts).
+              no rounds played. A walkover counts as a win (2 pts).
             </p>
           )}
         </section>

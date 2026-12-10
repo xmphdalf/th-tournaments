@@ -150,7 +150,7 @@ export function RulesEditor({
           ? undefined
           : Math.max(1, Math.min(target, x.queenLimit + target - x.target)),
     }));
-  const bestOfShown = (n: number) => (n === 1 ? "1 game" : `Best of ${n}`);
+  const bestOfShown = (n: number) => (n === 1 ? "1 round" : `Best of ${n}`);
 
   function save() {
     setError(null);
@@ -179,11 +179,11 @@ export function RulesEditor({
     <div className="flex flex-col gap-4">
       <div ref={first} className="rounded-[14px] border border-border px-4 py-1 md:px-[18px]">
         <Row
-          title={goals ? "Goals to win a game" : "Points to win a game"}
+          title={goals ? "Goals to win a round" : "Points to win a round"}
           hint={sport === "TABLE_TENNIS" || sport === "PICKLEBALL" ? "Always won by 2" : undefined}
         >
           <Stepper
-            label={goals ? "Goals to win a game" : "Points to win a game"}
+            label={goals ? "Goals to win a round" : "Points to win a round"}
             value={r.target}
             shown={String(r.target)}
             min={lo}
@@ -192,7 +192,7 @@ export function RulesEditor({
           />
         </Row>
         {r.deciderCap !== undefined && (
-          <Row title="Decider max" hint="The deciding game is won by 2, up to this score">
+          <Row title="Decider max" hint="The deciding round is won by 2, up to this score">
             <Stepper
               label="Decider max"
               value={r.deciderCap}

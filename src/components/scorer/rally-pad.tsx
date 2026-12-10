@@ -63,11 +63,11 @@ export function RallyPad({
   const playing = view.kind === "playing" && !asking;
 
   const prevLine = before.length
-    ? before.map((g, i) => `G${i + 1} ${g.a}–${g.b}`).join(" · ")
+    ? before.map((g, i) => `R${i + 1} ${g.a}–${g.b}`).join(" · ")
     : fb
       ? `first to ${target}`
-      : "first game";
-  const info1 = pb ? `Game ${gameNo} · to ${target}, win by 2` : null;
+      : "first round";
+  const info1 = pb ? `Round ${gameNo} · to ${target}, win by 2` : null;
 
   // Who serves, and the hint lines on the cards.
   const server = view.kind === "playing" ? score.serving : null;
@@ -161,10 +161,10 @@ export function RallyPad({
   } else if (view.kind === "game-over") {
     panel = (
       <OverPanel
-        label={`Game ${gameNo} over`}
-        headline={`${winnerName(view.winner)} ${agree(winnerName(view.winner), "takes", "take")} the game`}
+        label={`Round ${gameNo} over`}
+        headline={`${winnerName(view.winner)} ${agree(winnerName(view.winner), "takes", "take")} the round`}
         score={`${view.last.a} – ${view.last.b}`}
-        action={`Start game ${gameNo + 1}`}
+        action={`Start round ${gameNo + 1}`}
         onAction={() => guard("next", () => send({ type: "GAME_END" }))}
       />
     );
@@ -174,7 +174,7 @@ export function RallyPad({
         label={view.retired ? `${winnerName(view.retired)} retired` : "Match over"}
         headline={`${winnerName(view.winner)} ${agree(winnerName(view.winner), "wins", "win")} the match`}
         score={
-          view.retired || !view.last ? `${gA} – ${gB} in games` : `${view.last.a} – ${view.last.b}`
+          view.retired || !view.last ? `${gA} – ${gB} in rounds` : `${view.last.a} – ${view.last.b}`
         }
         action="Finish & publish result"
         onAction={() => guard("publish", () => send({ type: "PUBLISH" }))}
@@ -201,13 +201,13 @@ export function RallyPad({
         title={title}
         action={view.kind === "published" ? null : <CantContinueButton onClick={cantContinue} />}
       />
-      {/* Phone: game line and mode switch */}
+      {/* Phone: round line and mode switch */}
       <div className="flex h-[54px] shrink-0 items-center gap-2.5 px-4 pt-2.5 md:hidden">
         <span className="flex min-w-0 flex-1 items-baseline overflow-hidden whitespace-nowrap text-[13.5px] tabular-nums text-muted">
           {info1 ?? (
             <>
               <span className="shrink-0">
-                Game {gameNo} · games{" "}
+                Round {gameNo} · rounds{" "}
                 <b className="text-ink">
                   {gA}–{gB}
                 </b>
@@ -225,8 +225,8 @@ export function RallyPad({
           <MyMatchesLink />
           <span className="flex-1" />
           <span className="text-[14px] tabular-nums text-muted">
-            {title} · Game {gameNo} ·{" "}
-            {pb ? `to ${target}, win by 2` : `games ${gA}–${gB} · ${prevLine}`}
+            {title} · Round {gameNo} ·{" "}
+            {pb ? `to ${target}, win by 2` : `rounds ${gA}–${gB} · ${prevLine}`}
           </span>
           {modeSwitch(true)}
           {view.kind !== "published" && <CantContinueButton web onClick={cantContinue} />}

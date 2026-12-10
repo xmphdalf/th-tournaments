@@ -780,7 +780,7 @@ async function main() {
       "11:00",
       "Isha",
       "Kaushik",
-      "Board 2",
+      "Carrom 2",
       [
         [25, 14],
         [25, 20],
@@ -792,7 +792,7 @@ async function main() {
       "14:00",
       "Isha",
       "Vikram",
-      "Board 1",
+      "Carrom 1",
       [
         [25, 20],
         [22, 25],
@@ -805,7 +805,7 @@ async function main() {
       "15:00",
       "Isha",
       "Pooja",
-      "Board 1",
+      "Carrom 1",
       [
         [25, 10],
         [25, 18],
@@ -817,7 +817,7 @@ async function main() {
       "16:00",
       "Kaushik",
       "Rahul",
-      "Board 2",
+      "Carrom 2",
       [
         [25, 19],
         [25, 13],
@@ -829,7 +829,7 @@ async function main() {
       "11:00",
       "Vikram",
       "Kaushik",
-      "Board 1",
+      "Carrom 1",
       [
         [25, 21],
         [18, 25],
@@ -842,7 +842,7 @@ async function main() {
       "12:30",
       "Vikram",
       "Pooja",
-      "Board 1",
+      "Carrom 1",
       [
         [25, 12],
         [25, 16],
@@ -877,7 +877,7 @@ async function main() {
     a: "Rahul",
     b: "Vikram",
     when: at(0, "16:10"),
-    venue: "Board 1",
+    venue: "Carrom 1",
     scorer: "Meera",
     status: "LIVE",
     mode: "DETAILED",
@@ -915,7 +915,7 @@ async function main() {
     a: "Kaushik",
     b: "Pooja",
     when: at(0, "17:30"),
-    venue: "Board 2",
+    venue: "Carrom 2",
     scorer: "Neha",
     status: "UPCOMING",
   });
@@ -927,7 +927,7 @@ async function main() {
     a: "Pooja",
     b: "Rahul",
     when: at(1, "12:30"),
-    venue: "Board 1",
+    venue: "Carrom 1",
     scorer: "Neha",
     status: "UPCOMING",
   });
@@ -939,7 +939,7 @@ async function main() {
     a: "Isha",
     b: "Rahul",
     when: at(2, "12:30"),
-    venue: "Board 1",
+    venue: "Carrom 1",
     scorer: "Meera",
     status: "UPCOMING",
   });
@@ -954,7 +954,7 @@ async function main() {
     seedA: "1",
     seedB: "2",
     when: at(10, "15:00"),
-    venue: "Board 1",
+    venue: "Carrom 1",
     status: "WAITING",
   });
 

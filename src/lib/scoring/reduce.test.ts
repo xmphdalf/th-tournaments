@@ -132,7 +132,7 @@ describe("table tennis", () => {
     expect(s.p.score?.current).toBeNull();
     expect(s.p.score?.serving).toBeNull();
     expect(s.p.status).toBe("LIVE");
-    expect(() => s.points("A")).toThrow("Start the next game.");
+    expect(() => s.points("A")).toThrow("Start the next round.");
     s.add({ type: "GAME_END" });
     expect(s.p.score?.current).toEqual({ a: 0, b: 0 });
   });
@@ -172,7 +172,7 @@ describe("table tennis", () => {
     expect(s.p.status).toBe("LIVE");
     expect(s.p.winner).toBeNull();
     expect(matchOverWinner(s.p.score!, 3)).toBe("A");
-    expect(() => s.add({ type: "GAME_END" })).toThrow("no next game");
+    expect(() => s.add({ type: "GAME_END" })).toThrow("no next round");
     expect(() => s.points("A")).toThrow("Finish & publish");
     s.add({ type: "PUBLISH" });
     expect(s.p.status).toBe("DONE");
@@ -385,7 +385,7 @@ describe("carrom", () => {
 
   it("asks for the points in Simple and rejects taps", () => {
     expect(() => start("SIMPLE").add({ type: "ROUND", winner: "A" })).toThrow();
-    expect(() => start().points("A")).toThrow("rounds");
+    expect(() => start().points("A")).toThrow("boards");
     expect(() =>
       scorer("TABLE_TENNIS").add({ type: "START", mode: "SIMPLE" }).add(round("A", 3)),
     ).toThrow();
