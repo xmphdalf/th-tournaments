@@ -250,7 +250,10 @@ function Bracket({ g, round }: { g: GamePage; round?: string }) {
           ))}
         </nav>
         {picked.cards.map((c) => (
-          <BracketCard key={c.id} card={c} />
+          <div key={c.id} className="flex flex-col gap-1.5">
+            <BracketCard card={c} />
+            {c.next && <p className="m-0 px-1 text-[13px] text-muted">{c.next}</p>}
+          </div>
         ))}
         <p className="m-0 text-[13px] text-muted">
           Swipe or tap a round.

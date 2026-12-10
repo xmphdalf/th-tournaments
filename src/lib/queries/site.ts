@@ -148,6 +148,8 @@ const matchSelect = {
   entryB: entrySelect,
   feeders: { select: { label: true, nextSide: true, status: true, winnerEntryId: true } },
   rules: true,
+  nextMatchId: true,
+  nextSide: true,
 } as const;
 
 /** Carrom scored by picking each round's winner (10 Dec): no in-round score to show. */
@@ -157,6 +159,8 @@ function picks(sport: Sport, rules: unknown): boolean {
 
 type MatchBase = {
   rules?: unknown;
+  nextMatchId?: string | null;
+  nextSide?: "A" | "B" | null;
   id: string;
   stage: "GROUP" | "KNOCKOUT";
   round: number;
@@ -524,6 +528,13 @@ export type BracketCard = {
   rows: { name: string; score: string; tone: "win" | "lose" | "tbd" | "plain" }[];
   note: string;
   live: boolean;
+  /** Where it sits in the draw: round 1 is the first column, slots count from 1. */
+  round: number;
+  slot: number;
+  /** Finished, and someone goes on from it: the line to the next match is the winner's. */
+  won: boolean;
+  /** Phone, before it's decided: "Winner plays Rohan in SF 1" (10 Dec). */
+  next: string | null;
 };
 
 export type BracketColumn = {
@@ -606,7 +617,20 @@ function bracketCard(m: MatchBase, defaultBestOf: number, now: Date): BracketCar
     ],
     note: [m.label, what].filter(Boolean).join(" · ") + extra,
     live: m.status === "LIVE",
+    round: m.round,
+    slot: m.slot,
+    won: isFinished(m.status) && !!m.winnerEntryId,
+    next: null,
   };
+}
+
+/** "Winner plays Rohan in SF 1", "Winner goes to the final" (phone bracket, 10 Dec). */
+function nextWords(m: MatchBase, next: MatchBase | undefined): string | null {
+  if (!next || isFinished(m.status)) return null;
+  const where = roundKey(next.label) === "Final" ? "the final" : (next.label ?? "the next round");
+  const other = m.nextSide === "A" ? next.entryB : next.entryA;
+  const name = entryName(other);
+  return name ? `Winner plays ${name} in ${where}` : `Winner goes to ${where}`;
 }
 
 export async function getGamePage(gameId: string, now = new Date()): Promise<GamePage | null> {
@@ -685,7 +709,13 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
       title: COLUMN[key]?.title ?? `Round ${round}`,
       tab: COLUMN[key]?.tab ?? `Round ${round}`,
       round,
-      cards: ms.map((m) => bracketCard(m, defaultBestOf, now)),
+      cards: ms.map((m) => ({
+        ...bracketCard(m, defaultBestOf, now),
+        next: nextWords(
+          m,
+          knockout.find((n) => n.id === m.nextMatchId),
+        ),
+      })),
       startsAt: times.length ? new Date(Math.min(...times.map((d) => d.getTime()))) : null,
       done: ms.every((m) => m.status === "DONE" || m.status === "WALKOVER"),
     };

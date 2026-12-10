@@ -94,3 +94,38 @@ select:not([multiple]):disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
+
+/*
+ * Bracket lines (10 Dec): a live match's line flows slowly; a winner's line draws in once
+ * when the result arrives. Nothing moves for people who ask for reduced motion.
+ */
+@keyframes bracket-flow {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+@keyframes bracket-draw {
+  from {
+    stroke-dashoffset: var(--len);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.bracket-live {
+  stroke-dasharray: 4 4;
+  animation: bracket-flow 1.2s linear infinite;
+}
+.bracket-draw {
+  stroke-dasharray: var(--len);
+  animation: bracket-draw 0.7s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bracket-live,
+  .bracket-draw {
+    animation: none;
+  }
+  .bracket-draw {
+    stroke-dasharray: none;
+  }
+}
