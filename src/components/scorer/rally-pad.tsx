@@ -27,6 +27,7 @@ import { headerGames, padView, sideName } from "./view";
 /**
  * Tap-to-score pad for Table Tennis, Foosball and Pickleball (Scorer-TT, Scorer-Foosball,
  * Scorer-Pickleball and their W- versions). Tap the side that won the point or rally.
+ * Carrom scored by picking the winner (10 Dec) uses it too: one tap per round, no points.
  */
 export function RallyPad({
   matchId,
@@ -53,17 +54,27 @@ export function RallyPad({
   const sport = info.sport;
   const fb = sport === "FOOSBALL";
   const pb = sport === "PICKLEBALL";
+  const pick = sport === "CARROM";
   const score = projection.score as Score;
   const view = padView(projection, info.bestOf);
   // This match's own rules (requirements §7: editable per game).
   const rules = info.rules ?? matchRulesOf(info.sport, null);
   const target = rules.target;
   const { gameNo, gA, gB, before } = headerGames(score, view);
-  const detailed = !fb && score.mode === "DETAILED";
+  const detailed = !fb && !pick && score.mode === "DETAILED";
+  // Rounds won so far, counting a round just finished (pick-the-winner shows these big).
+  const wonA = score.games.filter((g) => g.a > g.b).length;
+  const wonB = score.games.filter((g) => g.b > g.a).length;
   const playing = view.kind === "playing" && !asking;
 
   const prevLine = before.length
-    ? before.map((g, i) => `R${i + 1} ${g.a}–${g.b}`).join(" · ")
+    ? before
+        .map((g, i) =>
+          pick
+            ? `R${i + 1} ${sideName(g.a > g.b ? "A" : "B", nameA, nameB)}`
+            : `R${i + 1} ${g.a}–${g.b}`,
+        )
+        .join(" · ")
     : fb
       ? `first to ${target}`
       : "first round";
@@ -98,7 +109,13 @@ export function RallyPad({
   };
   const ring = (s: Side) => playing && server === s && (detailed || false);
 
-  const undoLabel = fb ? "Undo last goal" : pb ? "Undo last rally" : "Undo last point";
+  const undoLabel = fb
+    ? "Undo last goal"
+    : pb
+      ? "Undo last rally"
+      : pick
+        ? "Undo last round"
+        : "Undo last point";
   const point = (s: Side) => guard(s, () => send({ type: "POINT", side: s }));
   const cantContinue = () => view.kind === "playing" && setAsking(true);
 
@@ -109,7 +126,9 @@ export function RallyPad({
       aria-label={
         pb
           ? `${(s === "A" ? membersA : membersB).join(" and ") || sideName(s, nameA, nameB)} won the rally`
-          : `${fb ? "Goal" : "Point"} to ${sideName(s, nameA, nameB)}`
+          : pick
+            ? `${sideName(s, nameA, nameB)} won round ${gameNo}`
+            : `${fb ? "Goal" : "Point"} to ${sideName(s, nameA, nameB)}`
       }
       className={cn(
         "flex min-h-0 flex-1 touch-manipulation select-none flex-col items-center justify-center gap-0.5 rounded-3xl border-[3px] bg-surface text-ink md:gap-2 md:rounded-[28px] md:border-4",
@@ -125,7 +144,7 @@ export function RallyPad({
           pb ? "text-[96px]" : "text-[104px]",
         )}
       >
-        {s === "A" ? cur.a : cur.b}
+        {pick ? (s === "A" ? wonA : wonB) : s === "A" ? cur.a : cur.b}
       </span>
       <span
         className={cn(
@@ -133,7 +152,7 @@ export function RallyPad({
           server === s ? "font-bold text-brand" : "font-semibold text-muted",
         )}
       >
-        {serveLine(s)}
+        {pick ? `rounds won · tap if they won round ${gameNo}` : serveLine(s)}
       </span>
     </button>
   );
@@ -163,7 +182,7 @@ export function RallyPad({
       <OverPanel
         label={`Round ${gameNo} over`}
         headline={`${winnerName(view.winner)} ${agree(winnerName(view.winner), "takes", "take")} the round`}
-        score={`${view.last.a} – ${view.last.b}`}
+        score={pick ? `${wonA} – ${wonB} in rounds` : `${view.last.a} – ${view.last.b}`}
         action={`Start round ${gameNo + 1}`}
         onAction={() => guard("next", () => send({ type: "GAME_END" }))}
       />
@@ -174,7 +193,11 @@ export function RallyPad({
         label={view.retired ? `${winnerName(view.retired)} retired` : "Match over"}
         headline={`${winnerName(view.winner)} ${agree(winnerName(view.winner), "wins", "win")} the match`}
         score={
-          view.retired || !view.last ? `${gA} – ${gB} in rounds` : `${view.last.a} – ${view.last.b}`
+          view.retired || !view.last
+            ? `${gA} – ${gB} in rounds`
+            : pick
+              ? `${wonA} – ${wonB} in rounds`
+              : `${view.last.a} – ${view.last.b}`
         }
         action="Finish & publish result"
         onAction={() => guard("publish", () => send({ type: "PUBLISH" }))}
@@ -184,7 +207,7 @@ export function RallyPad({
   }
 
   const modeSwitch = (web?: boolean) =>
-    !fb && view.kind !== "published" ? (
+    !fb && !pick && view.kind !== "published" ? (
       <ModeSwitch
         web={web}
         mode={score.mode}

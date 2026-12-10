@@ -147,9 +147,16 @@ const matchSelect = {
   entryA: entrySelect,
   entryB: entrySelect,
   feeders: { select: { label: true, nextSide: true, status: true, winnerEntryId: true } },
+  rules: true,
 } as const;
 
+/** Carrom scored by picking each round's winner (10 Dec): no in-round score to show. */
+function picks(sport: Sport, rules: unknown): boolean {
+  return sport === "CARROM" && Boolean(matchRulesOf("CARROM", rules).pickWinner);
+}
+
 type MatchBase = {
+  rules?: unknown;
   id: string;
   stage: "GROUP" | "KNOCKOUT";
   round: number;
@@ -436,14 +443,16 @@ export async function getHome(
       const { a, b } = sideNames(m);
       const cur = score.current ?? score.games.at(-1) ?? { a: 0, b: 0 };
       const gameNo = score.current ? score.games.length + 1 : score.games.length;
-      const round = g.sport === "CARROM" ? `Board ${(score.rounds?.length ?? 0) + 1} · ` : "";
+      const pick = picks(g.sport, m.rules);
+      const round =
+        g.sport === "CARROM" && !pick ? `Board ${(score.rounds?.length ?? 0) + 1} · ` : "";
       live.push({
         id: m.id,
         title: `${gameName(g.sport, g.entryType)} · ${m.stage === "KNOCKOUT" ? m.label : m.venue}`,
         a,
         b,
         // The score is the hero (design.md §1): the game in play big, the games count small.
-        games: `${cur.a} – ${cur.b}`,
+        games: pick ? `${ga} – ${gb}` : `${cur.a} – ${cur.b}`,
         now: `Round ${gameNo} · ${round}rounds ${ga}–${gb}`,
       });
     }
@@ -582,7 +591,10 @@ function bracketCard(m: MatchBase, defaultBestOf: number, now: Date): BracketCar
   else if (m.status === "WALKOVER") what = `Walkover · ${walkoverWords(m)}`;
   else if (m.status === "LIVE") {
     const cur = score.current ?? { a: 0, b: 0 };
-    what = `Live · round ${score.games.length + 1}, ${cur.a}–${cur.b}`;
+    // Only carrom rules carry pickWinner, so reading them as carrom is safe for any sport.
+    what = picks("CARROM", m.rules)
+      ? `Live · round ${score.games.length + 1}`
+      : `Live · round ${score.games.length + 1}, ${cur.a}–${cur.b}`;
   } else if (m.noShowAt) what = "Waiting for the organiser";
   else if (m.scheduledAt) what = formatWhen(m.scheduledAt, now);
   const extra = m.bestOf !== defaultBestOf && !isFinished(m.status) ? ` · best of ${m.bestOf}` : "";
@@ -701,7 +713,7 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
   return {
     id: g.id,
     sport: g.sport,
-    rulesLine: rulesText(g.sport, rulesOf(g.sport, g.rules)).long,
+    rulesLine: rulesText(g.sport, rulesOf(g.sport, g.rules), g.format).long,
     entryType: g.entryType,
     name: SPORT_NAME[g.sport],
     backLabel: shortName(g.tournament.name),
@@ -761,6 +773,8 @@ export type MatchPage = {
     status: string;
     tone: "ink" | "live" | "muted";
   }[];
+  /** Carrom scored by picking each round's winner: rounds have no score to show (10 Dec). */
+  pick: boolean;
   /** Carrom: rounds of the current (or last) game. */
   rounds: { title: string; rows: { n: string; text: string }[] } | null;
   foot: string;
@@ -850,9 +864,16 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     m.venue,
     m.bestOf === 1 ? "1 round" : `Best of ${m.bestOf}`,
   ];
-  const target = matchRulesOf(sport, m.rules).target;
-  const info = [...infoParts, carrom ? `rounds to ${target}` : null].filter(Boolean).join(" · ");
-  const infoShort = [...infoParts, carrom ? `to ${target}` : null].filter(Boolean).join(" · ");
+  const played = matchRulesOf(sport, m.rules);
+  const target = played.target;
+  // Carrom scored by picking each round's winner (10 Dec): rounds only, no points.
+  const pick = carrom && Boolean(played.pickWinner);
+  const info = [...infoParts, carrom && !pick ? `rounds to ${target}` : null]
+    .filter(Boolean)
+    .join(" · ");
+  const infoShort = [...infoParts, carrom && !pick ? `to ${target}` : null]
+    .filter(Boolean)
+    .join(" · ");
 
   const page: MatchPage = {
     id: m.id,
@@ -875,6 +896,7 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     bigLines: null,
     sub: "",
     games: [],
+    pick,
     rounds: null,
     foot: "",
     calendar: null,
@@ -891,8 +913,8 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
       const w = g.a > g.b ? "a" : g.b > g.a ? "b" : null;
       return {
         n: `Round ${i + 1}`,
-        a: g.a,
-        b: g.b,
+        a: pick ? null : g.a,
+        b: pick ? null : g.b,
         winner: w,
         status: w === "a" ? a : w === "b" ? b : "",
         tone: "ink",
@@ -902,8 +924,8 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
       if (score.current) {
         rows.push({
           n: `Round ${rows.length + 1}`,
-          a: score.current.a,
-          b: score.current.b,
+          a: pick ? null : score.current.a,
+          b: pick ? null : score.current.b,
           winner: null,
           status: "In play",
           tone: "live",
@@ -928,7 +950,7 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
   if (m.status === "LIVE") {
     const cur = score.current ?? score.games.at(-1) ?? { a: 0, b: 0 };
     const gameNo = score.current ? score.games.length + 1 : score.games.length;
-    page.scoreline = { a: cur.a, b: cur.b };
+    page.scoreline = pick ? { a: ga, b: gb } : { a: cur.a, b: cur.b };
     if (score.serving && !carrom && score.current) {
       if (score.serving === "A") page.noteA = "Serving";
       else page.noteB = "Serving";
@@ -939,9 +961,13 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
           ? ` · rounds ${ga}–${gb}`
           : ""
         : ` · ${ga > gb ? a : b} ${agree(ga > gb ? a : b, "leads", "lead")} ${Math.max(ga, gb)}–${Math.min(ga, gb)} in rounds`;
-    page.sub = carrom
-      ? `Round ${gameNo} · Board ${(score.rounds?.length ?? 0) + 1} in play · rounds ${ga}–${gb}`
-      : `Round ${gameNo}${tally}`;
+    page.sub = pick
+      ? score.current
+        ? `Round ${gameNo} in play · rounds won`
+        : `Round ${gameNo} over · rounds won`
+      : carrom
+        ? `Round ${gameNo} · Board ${(score.rounds?.length ?? 0) + 1} in play · rounds ${ga}–${gb}`
+        : `Round ${gameNo}${tally}`;
     page.games = gameRows(true);
     page.foot = [
       scorer ? `Scored live by ${scorer}` : null,
@@ -953,7 +979,9 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     const aWon = m.winnerEntryId === m.entryAId;
     // A one-game match shows that game's score, not "1:0" in games (#26).
     const only =
-      m.bestOf === 1 && score.games.length === 1 && !score.retired ? score.games[0]! : null;
+      m.bestOf === 1 && score.games.length === 1 && !score.retired && !pick
+        ? score.games[0]!
+        : null;
     page.scoreline = only ? { a: only.a, b: only.b } : { a: ga, b: gb };
     page.boldA = aWon;
     page.boldB = !aWon;

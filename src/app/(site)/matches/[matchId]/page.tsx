@@ -214,26 +214,30 @@ function CarromGames({ m }: { m: MatchPage }) {
           className="flex justify-between border-t border-divider py-3.5 text-[15px] md:py-4 md:text-[16px]"
         >
           <span className="text-muted md:text-[14px]">{g.n}</span>
-          <span className="font-semibold md:hidden">
-            {dash(g.a)} – {dash(g.b)}
-          </span>
-          <span className="hidden md:inline">
-            {g.winner === "a" ? (
-              <b>
-                {m.a} {dash(g.a)}
-              </b>
-            ) : (
-              `${m.a} ${dash(g.a)}`
-            )}{" "}
-            –{" "}
-            {g.winner === "b" ? (
-              <b>
-                {dash(g.b)} {m.b}
-              </b>
-            ) : (
-              `${dash(g.b)} ${m.b}`
-            )}
-          </span>
+          {m.pick ? null : (
+            <>
+              <span className="font-semibold md:hidden">
+                {dash(g.a)} – {dash(g.b)}
+              </span>
+              <span className="hidden md:inline">
+                {g.winner === "a" ? (
+                  <b>
+                    {m.a} {dash(g.a)}
+                  </b>
+                ) : (
+                  `${m.a} ${dash(g.a)}`
+                )}{" "}
+                –{" "}
+                {g.winner === "b" ? (
+                  <b>
+                    {dash(g.b)} {m.b}
+                  </b>
+                ) : (
+                  `${dash(g.b)} ${m.b}`
+                )}
+              </span>
+            </>
+          )}
           <span className={cn("font-semibold md:text-[14px]", TONE[g.tone])}>{g.status}</span>
         </div>
       ))}

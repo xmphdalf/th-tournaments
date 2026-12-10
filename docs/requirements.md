@@ -115,9 +115,10 @@ For a sport with two kinds (Table Tennis, Carrom), **Set up** first asks which g
    - **Groups** only.
 
    Show the consequence, e.g. "5 pairs · 10 league matches + 1 final · each pair plays 4 · about 4½ hours of board time".
-3. **When and where.** Set start and end dates, the number of tables or boards (venues), the time of the first match each day (inside the tournament's hours, from their start by default), the **match length** (15, 30, 45 or 60 minutes; 30 by default) and whether weekends are included (off by default).
-4. **Rules.** Use the sport defaults from §7. "Edit" opens the rules editor: points (goals) to win a game, best of for group, knockout and final matches, the foosball decider cap and the carrom queen limit. Also set the **default scoring mode**, Simple or Detailed; scorers can switch.
-5. **Generate N fixtures.** This creates the matches:
+3. **When and where.** Set start and end dates, the number of tables or boards (venues), the time of the first match each day (inside the tournament's hours, from their start by default), the **match length** (any number of minutes from 5 to 180; 30 by default) and whether weekends are included (off by default).
+4. **Scorers.** Optionally pick several default scorers from People's scorers. Generating shares the matches out between them (fewest in this game first), never to someone who plays in that match or plays or scores at the same time. Any match can still be changed in Edit match.
+5. **Rules.** Use the sport defaults from §7. "Edit" opens the rules editor: points (goals) to win a game, best of for group, knockout and final matches, the foosball decider cap and the carrom queen limit. Also set the **default scoring mode**, Simple or Detailed; scorers can switch.
+6. **Generate N fixtures.** This creates the matches:
    - Later knockout rounds start as **Waiting**, with sources like "Winner of QF 2".
    - Times and venues are spread across the date range so that nobody plays two matches at once. Matches start one match length apart from the first-match time and finish by the tournament's end time, on weekdays only unless weekends are included, and never on the tournament's days off. An admin can still move any match to any day and time in Edit match.
 
@@ -154,7 +155,8 @@ These are pure functions in `src/lib/scoring/`, with tests. The defaults are bel
 - **Decider:** must be won by 2, capped at **8**, so 8–7 wins.
 
 **Carrom**
-- Games go to **25**, best of 3. **There is no round limit.**
+- **Scoring (decided 10 Dec):** a new carrom game defaults to **Pick the winner**: the scorer only taps who won each game (round), with no boards, points, queen or fouls; it's recorded 1–0. Knockout matches are 1 round, the **semi-finals and final best of 3**. "Count points" in the rules editor switches back to the full rules below. Games set up before 10 Dec keep the full rules. An edited pick-the-winner result must be 1–0 per round.
+- Full rules: games go to **25**, best of 3. **There is no round limit.**
 - **Round points** = the opponent's coins left on the board, **+3 for the queen** if the round winner covered it, but only while the winner's game score is **below 22**.
 - **Foul = −1** to the player who fouled. The score can't go below 0.
 - Doubles score per pair.
@@ -318,6 +320,10 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
     - **Days off:** tap dates inside the tournament to keep them free (e.g. 29 Dec between 28 and 30 Dec). No game puts a match on them. Edit tournament refuses a day off that still has matches to play; move them first (Edit match, or Redo the draw if nothing is played).
     - **Match length** per game in set-up: 15, 30, 45 or 60 minutes. Each match gets one slot that long; clashes across games use each game's length, and calendar entries last that long.
     - These apply when fixtures are generated. Games already set up keep their times until Redo the draw; Edit match can still put a match at any day and time.
+  - **Second round of organiser feedback (10 Dec):**
+    - **Match length** is any number of minutes (5 to 180), not a fixed list.
+    - **Carrom, Pick the winner:** the simplest scoring, where the scorer only picks who won each round (§7). New carrom games use it; knockout 1 round, semi-finals and final best of 3. The rules editor has a **Semi-finals** best-of row for every sport (it starts equal to the knockout matches, so nothing changes elsewhere).
+    - **Default scorers** in game set-up (§6 step 4): pick several; generating shares the matches out. Kept for Redo the draw.
   - **Shared first names (10 Dec):** lists show first names, but when two people share one, every screen adds the surname's initial ("Raj N." and "Raj L."), or the whole surname if the initials match too. Found with the real Khel Mahakumbh list (two Rajs, two Priyanks, two Rutviks).
   - **Import wording (9 Dec):** a named partner who filled in the form but didn't tick that game is flagged "[Name] didn't sign up for [game]", not "isn't on the form".
 

@@ -12,6 +12,7 @@ import { LIMITS, type GameRules, type RuleSport, type Stage } from "@/lib/scorin
 const STAGE: Record<Stage, string> = {
   group: "Group and league matches",
   knockout: "Knockout matches",
+  semi: "Semi-finals",
   final: "Final",
 };
 
@@ -70,15 +71,27 @@ function Stepper({
 function Row({
   title,
   hint,
+  stack = false,
+  labelId,
   children,
 }: {
   title: string;
   hint?: string;
+  /** Phone: the control goes under the title (wide controls). */
+  stack?: boolean;
+  /** The control labels itself with `${labelId}-t` (a radiogroup), so the row adds no group. */
+  labelId?: string;
   children: React.ReactNode;
 }) {
-  const id = useId();
+  const auto = useId();
+  const id = labelId ?? auto;
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-divider py-3 first:border-t-0 md:gap-4 md:py-3.5">
+    <div
+      className={cn(
+        "flex justify-between gap-3 border-t border-divider py-3 first:border-t-0 md:items-center md:gap-4 md:py-3.5",
+        stack ? "flex-col items-stretch md:flex-row" : "items-center",
+      )}
+    >
       <span className="min-w-0 flex-1">
         <span id={`${id}-t`} className="block text-[14.5px] font-semibold md:text-[15px]">
           {title}
@@ -89,9 +102,17 @@ function Row({
           </span>
         )}
       </span>
-      <div role="group" aria-labelledby={`${id}-t`} aria-describedby={hint ? `${id}-h` : undefined}>
-        {children}
-      </div>
+      {labelId ? (
+        children
+      ) : (
+        <div
+          role="group"
+          aria-labelledby={`${id}-t`}
+          aria-describedby={hint ? `${id}-h` : undefined}
+        >
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -178,19 +199,65 @@ export function RulesEditor({
   return (
     <div className="flex flex-col gap-4">
       <div ref={first} className="rounded-[14px] border border-border px-4 py-1 md:px-[18px]">
-        <Row
-          title={goals ? "Goals to win a round" : "Points to win a round"}
-          hint={sport === "TABLE_TENNIS" || sport === "PICKLEBALL" ? "Always won by 2" : undefined}
-        >
-          <Stepper
-            label={goals ? "Goals to win a round" : "Points to win a round"}
-            value={r.target}
-            shown={String(r.target)}
-            min={lo}
-            max={hi}
-            onChange={setTarget}
-          />
-        </Row>
+        {sport === "CARROM" && (
+          <Row
+            title="Scoring"
+            stack
+            labelId="carrom-scoring"
+            hint={
+              r.pickWinner
+                ? "The scorer picks who won each round"
+                : "Boards, coins, queen and fouls count to a total"
+            }
+          >
+            <div
+              role="radiogroup"
+              aria-labelledby="carrom-scoring-t"
+              aria-describedby="carrom-scoring-h"
+              className="grid grid-cols-2 gap-1 rounded-xl bg-chip p-1 md:flex"
+            >
+              {(
+                [
+                  [true, "Pick the winner"],
+                  [false, "Count points"],
+                ] as const
+              ).map(([v, text]) => (
+                <button
+                  key={text}
+                  type="button"
+                  role="radio"
+                  aria-checked={Boolean(r.pickWinner) === v}
+                  onClick={() => setR((x) => ({ ...x, pickWinner: v }))}
+                  className={cn(
+                    "h-11 touch-manipulation rounded-[9px] px-3 text-sm font-semibold",
+                    Boolean(r.pickWinner) === v
+                      ? "bg-white text-brand shadow-[0_1px_2px_rgba(31,34,51,0.1)]"
+                      : "text-muted-2",
+                  )}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+          </Row>
+        )}
+        {!r.pickWinner && (
+          <Row
+            title={goals ? "Goals to win a round" : "Points to win a round"}
+            hint={
+              sport === "TABLE_TENNIS" || sport === "PICKLEBALL" ? "Always won by 2" : undefined
+            }
+          >
+            <Stepper
+              label={goals ? "Goals to win a round" : "Points to win a round"}
+              value={r.target}
+              shown={String(r.target)}
+              min={lo}
+              max={hi}
+              onChange={setTarget}
+            />
+          </Row>
+        )}
         {r.deciderCap !== undefined && (
           <Row title="Decider max" hint="The deciding round is won by 2, up to this score">
             <Stepper
@@ -203,7 +270,7 @@ export function RulesEditor({
             />
           </Row>
         )}
-        {r.queenLimit !== undefined && (
+        {r.queenLimit !== undefined && !r.pickWinner && (
           <Row title="Queen counts below" hint={`No queen points at ${r.queenLimit} or more`}>
             <Stepper
               label="Queen counts below"

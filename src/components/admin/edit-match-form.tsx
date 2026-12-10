@@ -18,6 +18,8 @@ export function EditMatchForm(props: {
   closeHref: string;
   names: { a: string; b: string } | null;
   bestOf: number;
+  /** Carrom scored by picking the winner: each round is 1–0. */
+  pickWinner?: boolean;
   games: { a: number; b: number }[];
   when: string;
   /** The match's time as an ISO instant, for the calendar. */
@@ -186,6 +188,11 @@ export function EditMatchForm(props: {
           <h3 id="res" className="m-0 text-base font-bold">
             Result
           </h3>
+          {props.pickWinner && (
+            <p id="pick-hint" className="m-0 -mt-1 text-[13px] text-muted">
+              The scorer picks each round&apos;s winner, so a round is 1–0.
+            </p>
+          )}
           <div className="tabular grid grid-cols-[64px_1fr_1fr] items-center gap-x-2.5 gap-y-2 md:grid-cols-[70px_1fr_1fr] md:gap-x-3">
             <span />
             <span className="text-[13px] font-semibold text-muted">{props.names.a}</span>
@@ -198,6 +205,8 @@ export function EditMatchForm(props: {
                     key={side}
                     type="number"
                     min={0}
+                    max={props.pickWinner ? 1 : undefined}
+                    aria-describedby={props.pickWinner ? "pick-hint" : undefined}
                     inputMode="numeric"
                     value={g[side]}
                     aria-label={`Round ${i + 1} ${side === "a" ? props.names!.a : props.names!.b}`}

@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { pairUp, registrationsFor } from "@/components/admin/data";
-import { tournamentShort } from "@/components/admin/names";
+import { shortNames, tournamentShort } from "@/components/admin/names";
 import { SetupForm } from "@/components/admin/setup-form";
 import { suggestFormat, venueLabel } from "@/components/admin/setup-rules";
 import { AppHeader } from "@/components/shell/app-header";
 import { db } from "@/lib/db";
-import { firstMatchTimes, MATCH_LENGTHS } from "@/lib/fixtures";
+import { firstMatchTimes } from "@/lib/fixtures";
 import { gameName } from "@/lib/games";
-import { rulesOf, rulesText } from "@/lib/scoring/rules";
+import { rulesText, setupRulesOf } from "@/lib/scoring/rules";
 
 // Mock: design/mock/Admin-NewGame.dc.html and M-Admin-NewGame.dc.html.
 export default async function GameSetupPage({ params }: { params: Promise<{ gameId: string }> }) {
@@ -28,15 +28,25 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
       };
   const back = tournamentShort(game.tournament.name);
   const name = gameName(game.sport, game.entryType);
-  const rules = rulesOf(game.sport, game.rules);
+  // Never set up: the new-game defaults (carrom: pick the winner, 10 Dec).
+  const rules = setupRulesOf(game.sport, game);
   // Inside the tournament's hours (10 Dec): a first set-up starts with the tournament's start,
   // a Redo keeps the game's own time while it still fits.
   const t = game.tournament;
   const fits = (m: number) => firstMatchTimes(t.dayStart, t.dayEnd, m).length > 0;
   const matchMinutes = fits(game.matchMinutes)
     ? game.matchMinutes
-    : ([...MATCH_LENGTHS].reverse().find(fits) ?? 15);
+    : Math.max(5, Math.min(30, t.dayEnd - t.dayStart));
   const times = firstMatchTimes(t.dayStart, t.dayEnd, matchMinutes);
+  // Default scorers (10 Dec): anyone added as a scorer; players can score others' matches.
+  const pool = await db.person.findMany({
+    where: { isScorer: true },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
+  const short = shortNames(pool.map((p) => p.name));
+  const playing = new Set(regs.map((r) => r.personId));
+  const scorerPool = pool.map((p) => ({ id: p.id, name: short(p.name), plays: playing.has(p.id) }));
   const firstMatch =
     game.startsOn && times.includes(game.firstMatch) ? game.firstMatch : (times[0] ?? t.dayStart);
 
@@ -75,6 +85,8 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
           venueCount={game.venueCount}
           firstMatch={firstMatch}
           matchMinutes={matchMinutes}
+          scorerPool={scorerPool}
+          scorerIds={game.scorerIds.filter((id) => scorerPool.some((p) => p.id === id))}
           dayStart={t.dayStart}
           dayEnd={t.dayEnd}
           daysOff={t.daysOff.map((d) => d.toISOString().slice(0, 10))}

@@ -5,7 +5,7 @@
  * the API always agree. Decisions default to a preview: the whole change runs in a transaction
  * that is rolled back, so the preview shows exactly what saving would do.
  */
-import { matchRulesOf, type RuleSport } from "@/lib/scoring/rules";
+import { pickRoundsOk, matchRulesOf, type RuleSport } from "@/lib/scoring/rules";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -100,13 +100,13 @@ export async function decide(id: string, actor: string, raw: unknown) {
     let resets: Reset[] = [];
 
     if (d.type === "EDIT") {
+      const rules = matchRulesOf(m.game.sport as RuleSport, m.rules);
+      if (rules.pickWinner && !pickRoundsOk(d.games))
+        throw new ApiError(400, "Invalid finished rounds.");
+      // Carrom "pick the winner" rounds are recorded 1–0 (10 Dec).
+      const played = rules.pickWinner ? { ...rules, target: 1 } : rules;
       for (const [i, g] of d.games.entries()) {
-        const won = finishedWinner(
-          m.game.sport,
-          g,
-          i === m.bestOf - 1,
-          matchRulesOf(m.game.sport as RuleSport, m.rules),
-        );
+        const won = finishedWinner(m.game.sport, g, i === m.bestOf - 1, played);
         if (!won || matchWinner(d.games.slice(0, i), { bestOf: m.bestOf }))
           throw new ApiError(400, "Invalid finished rounds.");
       }

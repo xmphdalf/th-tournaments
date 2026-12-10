@@ -157,7 +157,13 @@ export async function getScorerHome(personId: string, now = new Date()): Promise
   for (const m of rows) {
     const score = m.score as Score | null;
     if (m.status === "LIVE") {
-      home.live.push({ ...base(m), games: gamesWon(score), current: score?.current ?? null });
+      // Carrom scored by picking the winner has no in-round score (10 Dec).
+      const pick = m.game.sport === "CARROM" && Boolean(matchRulesOf("CARROM", m.rules).pickWinner);
+      home.live.push({
+        ...base(m),
+        games: gamesWon(score),
+        current: pick ? null : (score?.current ?? null),
+      });
     } else if (m.status === "UPCOMING" || m.status === "WAITING") {
       const isToday = !!m.scheduledAt && istDayKey(m.scheduledAt) === today;
       const reported = !!m.noShowAt;

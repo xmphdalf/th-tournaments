@@ -20,7 +20,16 @@ const RULES_TEXT = {
   },
 };
 import { reduce, type MatchInfo } from "./reduce";
-import { defaultRules, matchRulesOf, rulesOf, rulesSchema, rulesText } from "./rules";
+import {
+  defaultRules,
+  matchRulesOf,
+  newGameRules,
+  pickRoundsOk,
+  rulesOf,
+  rulesSchema,
+  rulesText,
+  setupRulesOf,
+} from "./rules";
 
 const SPORTS = ["TABLE_TENNIS", "PICKLEBALL", "FOOSBALL", "CARROM"] as const;
 
@@ -37,7 +46,7 @@ describe("rules", () => {
     );
     expect(rulesOf("TABLE_TENNIS", { target: 21, bestOf: { final: 7 } })).toEqual({
       target: 21,
-      bestOf: { group: 1, knockout: 3, final: 7 },
+      bestOf: { group: 1, knockout: 3, semi: 3, final: 7 },
     });
     // Out of range: defaults, never a broken match.
     expect(rulesOf("TABLE_TENNIS", { target: 200 })).toEqual(defaultRules("TABLE_TENNIS"));
@@ -61,17 +70,24 @@ describe("rules", () => {
       c.parse({ target: 21, bestOf: { group: 1, knockout: 3, final: 5 }, queenLimit: 18 }),
     ).toEqual({
       target: 21,
-      bestOf: { group: 1, knockout: 3, final: 5 },
+      bestOf: { group: 1, knockout: 3, semi: 3, final: 5 },
       queenLimit: 18,
+      pickWinner: false,
     });
   });
 
   it("names changed rules in the line", () => {
-    const r = { ...defaultRules("CARROM"), target: 21, queenLimit: 18 };
+    const r = {
+      ...defaultRules("CARROM"),
+      bestOf: { group: 3, knockout: 3, semi: 3, final: 3 },
+      pickWinner: false,
+      target: 21,
+      queenLimit: 18,
+    };
     expect(rulesText("CARROM", r).long).toBe(
       "Rounds to 21 · best of 3 · a foul costs 1 point · queen counts below 18",
     );
-    const tt = { target: 21, bestOf: { group: 3, knockout: 3, final: 3 } };
+    const tt = { target: 21, bestOf: { group: 3, knockout: 3, semi: 3, final: 3 } };
     expect(rulesText("TABLE_TENNIS", tt).short).toBe("To 21 · win by 2 · best of 3");
   });
 });
@@ -141,7 +157,7 @@ describe("custom rules, more sports", () => {
     // The API path's own best-of keys.
     expect(
       rulesOf("TABLE_TENNIS", { knockoutBestOf: 5, finalBestOf: 3, groupBestOf: 3 }).bestOf,
-    ).toEqual({ group: 3, knockout: 5, final: 3 });
+    ).toEqual({ group: 3, knockout: 5, semi: 5, final: 3 });
   });
 
   it("pickleball to 15: 15–14 plays on, 16–14 wins", () => {
@@ -195,5 +211,97 @@ describe("custom rules, more sports", () => {
     const to21 = matchRulesOf("TABLE_TENNIS", { target: 21 });
     expect(finishedWinner("TABLE_TENNIS", { a: 21, b: 19 }, false, to21)).toBe("A");
     expect(finishedWinner("TABLE_TENNIS", { a: 11, b: 5 }, false, to21)).toBeNull();
+  });
+});
+
+describe("carrom: pick the winner and semi-finals (10 Dec)", () => {
+  const ev = (seq: number, e: object) => ({ seq, at: new Date(seq * 1000), ...e }) as never;
+  const pick: MatchInfo = {
+    sport: "CARROM",
+    bestOf: 3,
+    bothSidesKnown: true,
+    rules: matchRulesOf("CARROM", { ...newGameRules("CARROM") }),
+  };
+
+  it("rules stored before it keep points scoring; a match with none stored too", () => {
+    expect(
+      rulesOf("CARROM", { target: 25, bestOf: { group: 3, knockout: 3, final: 3 } }),
+    ).toMatchObject({ pickWinner: false, bestOf: { semi: 3 } });
+    expect(matchRulesOf("CARROM", null).pickWinner).toBe(false);
+    // Nothing stored, or unreadable: points scoring, so a board-scored match still replays.
+    expect(rulesOf("CARROM", null).pickWinner).toBe(false);
+    expect(matchRulesOf("CARROM", { target: 200, queenLimit: 22 }).pickWinner).toBe(false);
+  });
+
+  it("only a game never set up starts with pick the winner", () => {
+    expect(setupRulesOf("CARROM", { rules: null, startsOn: null }).pickWinner).toBe(true);
+    const old = setupRulesOf("CARROM", { rules: null, startsOn: new Date() });
+    expect(old.pickWinner).toBe(false);
+    expect(old.bestOf.knockout).toBe(3);
+    expect(setupRulesOf("TABLE_TENNIS", { rules: null, startsOn: null })).toEqual(
+      defaultRules("TABLE_TENNIS"),
+    );
+  });
+
+  it("the rules line leaves groups out for a knockout-only game", () => {
+    expect(rulesText("CARROM", newGameRules("CARROM"), "KNOCKOUT")).toEqual({
+      long: "Pick the winner · 1 round, semis and final best of 3",
+      short: "Pick the winner · 1 round, semis and final best of 3",
+    });
+  });
+
+  it("an edited result is 1–0 per round", () => {
+    expect(pickRoundsOk([{ a: 1, b: 0 }, { a: 0, b: 1 }])).toBe(true);
+    expect(pickRoundsOk([{ a: 7, b: 0 }])).toBe(false);
+    expect(pickRoundsOk([{ a: 1, b: 1 }])).toBe(false);
+  });
+
+  it("undo steps back across rounds", () => {
+    const evs = [
+      ev(1, { type: "START", mode: "SIMPLE" }),
+      ev(2, { type: "POINT", side: "A" }),
+      ev(3, { type: "GAME_END" }),
+      ev(4, { type: "POINT", side: "B" }),
+      ev(5, { type: "UNDO", undoesSeq: 4 }),
+      ev(6, { type: "UNDO", undoesSeq: 3 }),
+    ];
+    const back = reduce(pick, evs);
+    expect(back.score!.games).toEqual([{ a: 1, b: 0 }]);
+    expect(back.score!.current).toBeNull();
+  });
+
+  it("one tap wins a round; best of 3 needs two", () => {
+    const start = ev(1, { type: "START", mode: "SIMPLE" });
+    const r1 = reduce(pick, [start, ev(2, { type: "POINT", side: "A" })]);
+    expect(r1.score!.games).toEqual([{ a: 1, b: 0 }]);
+    expect(r1.winner).toBeNull();
+    const done = reduce(pick, [
+      start,
+      ev(2, { type: "POINT", side: "A" }),
+      ev(3, { type: "GAME_END" }),
+      ev(4, { type: "POINT", side: "B" }),
+      ev(5, { type: "GAME_END" }),
+      ev(6, { type: "POINT", side: "A" }),
+      ev(7, { type: "PUBLISH" }),
+    ]);
+    expect(done.status).toBe("DONE");
+    expect(done.winner).toBe("A");
+  });
+
+  it("no break-first choice, and no boards", () => {
+    expect(() => reduce(pick, [ev(1, { type: "START", mode: "SIMPLE" })])).not.toThrow();
+    expect(() =>
+      reduce(pick, [
+        ev(1, { type: "START", mode: "SIMPLE" }),
+        ev(2, { type: "ROUND", winner: "A", points: 5 }),
+      ]),
+    ).toThrow();
+    const points: MatchInfo = { ...pick, rules: matchRulesOf("CARROM", null) };
+    expect(() =>
+      reduce(points, [
+        ev(1, { type: "START", mode: "SIMPLE", first: "A" }),
+        ev(2, { type: "POINT", side: "A" }),
+      ]),
+    ).toThrow();
   });
 });

@@ -2,14 +2,19 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
-import { STAGES, type GameRules } from "@/lib/scoring/rules";
+import { rulesText, STAGES, type GameRules } from "@/lib/scoring/rules";
 import { RulesEditor } from "./rules-editor";
 import type { EntryType, ScoringMode, Sport } from "@/generated/prisma/enums";
 import { generateGameFixtures } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
 import { shortNames } from "@/components/admin/names";
 import { DatePicker, dayLabel, shortDayLabel } from "@/components/ui/date-picker";
-import { firstMatchTimes, MATCH_LENGTHS, summarizeFixtures } from "@/lib/fixtures";
+import {
+  firstMatchTimes,
+  isMatchLength,
+  MATCH_MINUTES_RANGE,
+  summarizeFixtures,
+} from "@/lib/fixtures";
 import { timeLabel } from "@/components/ui/when-picker";
 import { FORMAT_CARD, listLabels } from "./names";
 import type { FormatChoice } from "./setup-rules";
@@ -50,8 +55,11 @@ export function SetupForm(props: {
   venueCount: number;
   /** First match of the day, minutes after midnight IST. */
   firstMatch: number;
-  /** One match's slot: 15, 30, 45 or 60 minutes. */
+  /** One match's slot in minutes. */
   matchMinutes: number;
+  /** People who can score (People › Add a scorer), and the game's default scorers (10 Dec). */
+  scorerPool: { id: string; name: string; plays: boolean }[];
+  scorerIds: string[];
   /** The tournament's daily hours and days off (10 Dec). */
   dayStart: number;
   dayEnd: number;
@@ -77,11 +85,13 @@ export function SetupForm(props: {
   const [firstMatch, setFirstMatch] = useState(props.firstMatch);
   const [matchMinutes, setMatchMinutes] = useState(props.matchMinutes);
   const [weekends, setWeekends] = useState(props.weekends);
+  const [scorerIds, setScorerIds] = useState<string[]>(props.scorerIds);
   const startTimes = firstMatchTimes(props.dayStart, props.dayEnd, matchMinutes);
-  // Only lengths that fit at least one match in the tournament's hours.
-  const lengths = MATCH_LENGTHS.filter(
-    (m) => firstMatchTimes(props.dayStart, props.dayEnd, m).length > 0,
-  );
+  // Any length (10 Dec) that leaves room for one match inside the tournament's hours.
+  const longest = Math.min(MATCH_MINUTES_RANGE[1], props.dayEnd - props.dayStart);
+  const [lengthText, setLengthText] = useState(String(props.matchMinutes));
+  const typed = Number(lengthText);
+  const lengthBad = !isMatchLength(typed) || typed > longest;
   const [mode, setMode] = useState<ScoringMode>(props.mode);
   const [format, setFormat] = useState<FormatChoice>(props.format);
   const [choosing, setChoosing] = useState(false);
@@ -101,6 +111,11 @@ export function SetupForm(props: {
     () => (doubles ? pairs.map((p) => [p.a.id, p.b.id]) : single.map((p) => [p.id])),
     [doubles, pairs, single],
   );
+  // The rules line follows the format picked: a knockout-only game doesn't mention groups.
+  const rulesLine =
+    props.sport === "CRICKET"
+      ? props.rules
+      : rulesText(props.sport, props.gameRules, format.format);
   const summary = useMemo(() => {
     try {
       return summarizeFixtures({
@@ -165,6 +180,7 @@ export function SetupForm(props: {
         venueCount: Number(venues),
         firstMatch,
         matchMinutes,
+        scorerIds,
         weekends,
         mode,
       });
@@ -400,22 +416,34 @@ export function SetupForm(props: {
           </label>
           <label className={LABEL}>
             Match length
-            <select
-              value={matchMinutes}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                setMatchMinutes(v);
-                const fits = firstMatchTimes(props.dayStart, props.dayEnd, v);
-                if (!fits.includes(firstMatch)) setFirstMatch(fits.at(-1) ?? props.dayStart);
-              }}
-              className={INPUT}
-            >
-              {lengths.map((m) => (
-                <option key={m} value={m}>
-                  {m === 60 ? "1 hour" : `${m} min`}
-                </option>
-              ))}
-            </select>
+            <span className="relative">
+              <input
+                type="number"
+                inputMode="numeric"
+                min={MATCH_MINUTES_RANGE[0]}
+                max={longest}
+                step={1}
+                value={lengthText}
+                onChange={(e) => {
+                  setLengthText(e.target.value);
+                  const v = Number(e.target.value);
+                  if (!isMatchLength(v) || v > longest) return;
+                  setMatchMinutes(v);
+                  const fits = firstMatchTimes(props.dayStart, props.dayEnd, v);
+                  if (!fits.includes(firstMatch)) setFirstMatch(fits.at(-1) ?? props.dayStart);
+                }}
+                onBlur={() => setLengthText(String(matchMinutes))}
+                aria-invalid={lengthBad}
+                aria-describedby="length-hint"
+                className={cn(INPUT, "w-full pr-12")}
+              />
+              <span
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-[15px] font-normal text-muted"
+              >
+                min
+              </span>
+            </span>
           </label>
           <label className="col-span-2 flex min-h-12 items-center gap-3 rounded-xl border border-border px-3.5 py-2.5 text-[15px] font-semibold md:col-span-1 md:self-end">
             <input
@@ -432,11 +460,77 @@ export function SetupForm(props: {
             </span>
           </label>
         </div>
+        <p
+          id="length-hint"
+          className={cn(
+            "m-0 text-[13px] md:text-[13.5px]",
+            lengthBad ? "font-semibold text-live-dark" : "text-muted",
+          )}
+        >
+          Match length: {MATCH_MINUTES_RANGE[0]} to {longest} minutes
+          {lengthBad ? `. Still using ${matchMinutes} min.` : "."}
+        </p>
         <p className="m-0 text-[13px] text-muted md:text-[13.5px]">
           Tournament hours {timeLabel(props.dayStart)} – {timeLabel(props.dayEnd)}
           {props.daysOff.length ? ` · days off ${props.daysOff.map(shortDayLabel).join(", ")}` : ""}
           . Change them on Edit tournament.
         </p>
+      </section>
+
+      <section aria-labelledby="s6" className="flex flex-col gap-2.5 md:gap-3">
+        <h2 id="s6" className="m-0 text-base font-bold md:text-[17px]">
+          Scorers
+        </h2>
+        {props.scorerPool.length ? (
+          <>
+            <p id="s6-hint" className="m-0 -mt-1 text-[13px] text-muted md:text-[13.5px]">
+              Pick one or more. The matches are shared out between them, and nobody scores a match
+              they play in or two at once. You can change any match later.
+            </p>
+            <div
+              role="group"
+              aria-labelledby="s6"
+              aria-describedby="s6-hint"
+              className="flex flex-wrap gap-2"
+            >
+              {props.scorerPool.map((p) => {
+                const on = scorerIds.includes(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      setScorerIds(on ? scorerIds.filter((x) => x !== p.id) : [...scorerIds, p.id])
+                    }
+                    className={cn(
+                      "h-11 touch-manipulation rounded-full px-4 text-[14px] text-ink",
+                      on
+                        ? "border-2 border-brand bg-select-bg font-bold"
+                        : "border border-border-strong bg-white font-semibold",
+                    )}
+                  >
+                    {p.name}
+                    {p.plays && <span className="font-normal text-muted"> · plays</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <p aria-live="polite" className="m-0 text-[13px] text-muted md:text-[13.5px]">
+              {scorerIds.length
+                ? `${scorerIds.length} ${scorerIds.length === 1 ? "scorer" : "scorers"} picked`
+                : "None picked: assign scorers per match after generating."}
+            </p>
+          </>
+        ) : (
+          <p className="m-0 text-[13px] text-muted md:text-[13.5px]">
+            No scorers yet. Add them in{" "}
+            <Link href="/admin/people" className="font-semibold text-brand">
+              People
+            </Link>
+            , or assign scorers per match after generating.
+          </p>
+        )}
       </section>
 
       <section aria-labelledby="s5" className="flex flex-col gap-2.5 md:gap-3">
@@ -455,8 +549,8 @@ export function SetupForm(props: {
         ) : (
           <div className="flex items-center justify-between gap-2.5 rounded-[14px] border border-border px-4 py-3.5 md:gap-3 md:px-[18px] md:py-4">
             <span className="text-[13.5px] text-muted-2 md:text-[14.5px]">
-              <span className="md:hidden">{props.rules.short}</span>
-              <span className="hidden md:inline">{props.rules.long}</span>
+              <span className="md:hidden">{rulesLine.short}</span>
+              <span className="hidden md:inline">{rulesLine.long}</span>
             </span>
             <button
               type="button"
@@ -470,7 +564,7 @@ export function SetupForm(props: {
           </div>
         )}
         {/* Foosball scores the same in both modes (requirements §8), so there's nothing to pick. */}
-        {props.sport !== "FOOSBALL" && (
+        {props.sport !== "FOOSBALL" && !props.gameRules.pickWinner && (
           <div className="flex flex-col gap-2 rounded-[14px] border border-border px-4 py-3.5 md:flex-row md:items-center md:justify-between md:gap-4 md:px-[18px] md:py-4">
             <span className="text-[14.5px] font-semibold md:hidden">Default scoring mode</span>
             <span className="hidden md:block">
@@ -492,7 +586,7 @@ export function SetupForm(props: {
                   aria-checked={mode === m}
                   onClick={() => setMode(m)}
                   className={cn(
-                    "h-11 rounded-[9px] text-sm font-semibold md:h-10 md:px-4",
+                    "h-11 rounded-[9px] text-sm font-semibold md:px-4",
                     mode === m
                       ? "bg-white text-brand shadow-[0_1px_2px_rgba(31,34,51,0.1)]"
                       : "text-muted-2",

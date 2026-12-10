@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { entryName, firstName, resetPlayers } from "@/components/admin/names";
 import { parseDay, parseWhen } from "@/components/admin/when";
-import { FIRST_MATCH_TIMES, MATCH_LENGTHS } from "@/lib/fixtures";
+import { FIRST_MATCH_TIMES, isMatchLength } from "@/lib/fixtures";
 import { gameName } from "@/lib/games";
 import {
   AdminError,
@@ -76,7 +76,8 @@ const GenerateBody = z.object({
   matchMinutes: z
     .number()
     .int()
-    .refine((m) => (MATCH_LENGTHS as readonly number[]).includes(m), "Pick a match length."),
+    .refine(isMatchLength, "Match length is 5 to 180 minutes."),
+  scorerIds: z.array(z.string().min(1)).max(50),
   weekends: z.boolean(),
   mode: z.enum(["SIMPLE", "DETAILED"]),
 });
@@ -104,6 +105,7 @@ export async function generateGameFixtures(
         venueCount: input.venueCount,
         firstMatch: input.firstMatch,
         matchMinutes: input.matchMinutes,
+        scorerIds: input.scorerIds,
         weekends: input.weekends,
         mode: input.mode,
       }),
@@ -309,7 +311,12 @@ export async function saveGameRules(gameId: string, body: unknown): Promise<Acti
       await tx.game.update({ where: { id: game.id }, data: { rules: { ...other, ...rules } } });
       const open = await tx.match.findMany({
         where: { gameId: game.id, status: { in: [...NOT_STARTED] } },
-        select: { id: true, stage: true, nextMatchId: true },
+        select: {
+          id: true,
+          stage: true,
+          nextMatchId: true,
+          nextMatch: { select: { nextMatchId: true } },
+        },
       });
       for (const m of open) {
         const n =
@@ -317,7 +324,9 @@ export async function saveGameRules(gameId: string, body: unknown): Promise<Acti
             ? bestOf.group
             : m.nextMatchId === null
               ? bestOf.final
-              : bestOf.knockout;
+              : m.nextMatch?.nextMatchId === null
+                ? bestOf.semi
+                : bestOf.knockout;
         // Checked again under the row lock: a match that started meanwhile keeps its rules.
         await tx.match.updateMany({
           where: { id: m.id, status: { in: [...NOT_STARTED] } },

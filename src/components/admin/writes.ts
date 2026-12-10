@@ -7,11 +7,17 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { ScoringMode } from "@/generated/prisma/enums";
 import { entryName } from "./names";
 import { formatWhen } from "@/lib/format";
-import { firstMatchTimes, generateFixtures, resetsForEdit, timeLabel } from "@/lib/fixtures";
+import {
+  firstMatchTimes,
+  generateFixtures,
+  resetsForEdit,
+  shareScorers,
+  timeLabel,
+} from "@/lib/fixtures";
 import { appendMatchEvent } from "@/lib/match-events";
 import { parseWhen } from "./when";
 import { registrationsFor } from "./data";
-import { rulesOf } from "@/lib/scoring/rules";
+import { matchRulesOf, pickRoundsOk, setupRulesOf } from "@/lib/scoring/rules";
 import type { FormatChoice } from "./setup-rules";
 
 export class AdminError extends Error {}
@@ -25,8 +31,10 @@ export type GenerateInput = FormatChoice & {
   venueCount: number;
   /** First match of the day, minutes after midnight IST. */
   firstMatch: number;
-  /** One match's slot in minutes (15, 30, 45 or 60). */
+  /** One match's slot in minutes (5 to 180). */
   matchMinutes: number;
+  /** Default scorers (10 Dec): the matches are shared out between them. */
+  scorerIds: string[];
   /** Generated times may use Saturdays and Sundays. */
   weekends: boolean;
   mode: ScoringMode;
@@ -43,6 +51,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       status: true,
       tournamentId: true,
       rules: true,
+      startsOn: true,
       tournament: { select: { dayStart: true, dayEnd: true, daysOff: true } },
       _count: { select: { matches: true, entries: true } },
     },
@@ -62,7 +71,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
   }
   if (game.sport === "CRICKET") throw new AdminError("Cricket isn't set up here.");
   // The game's rules (set in set-up, or the sport defaults); each match keeps its own copy.
-  const rules = rulesOf(game.sport, game.rules);
+  const rules = setupRulesOf(game.sport, game);
   const { bestOf: _bestOf, ...perMatch } = rules;
   void _bestOf;
   const size = game.entryType === "DOUBLES" ? 2 : 1;
@@ -92,6 +101,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
     select: {
       scheduledAt: true,
       venue: true,
+      scorerId: true,
       game: { select: { sport: true, matchMinutes: true } },
       entryA: members,
       entryB: members,
@@ -102,8 +112,15 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
     sport: m.game.sport,
     venue: m.venue,
     minutes: m.game.matchMinutes,
+    scorerId: m.scorerId,
     people: [...(m.entryA?.members ?? []), ...(m.entryB?.members ?? [])].map((x) => x.personId),
   }));
+  // Default scorers must be scorers (People › Add a scorer).
+  const scorerIds = [...new Set(input.scorerIds)];
+  if (scorerIds.length) {
+    const ok = await tx.person.count({ where: { id: { in: scorerIds }, isScorer: true } });
+    if (ok !== scorerIds.length) throw new AdminError("Pick scorers from the list.");
+  }
   const entryPeople = Object.fromEntries(entryIds.map((id, i) => [id, input.entries[i]!]));
   let fixtures;
   try {
@@ -130,6 +147,19 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
   } catch (error) {
     throw new AdminError(error instanceof Error ? error.message : "These fixtures can't be made.");
   }
+  const scorerFor = shareScorers(
+    fixtures.matches.map((m) => ({
+      key: m.key,
+      at: m.scheduledAt,
+      people: [
+        ...(m.entryAId ? entryPeople[m.entryAId]! : []),
+        ...(m.entryBId ? entryPeople[m.entryBId]! : []),
+      ],
+    })),
+    scorerIds,
+    input.matchMinutes,
+    busy,
+  );
   const group = new Map(fixtures.groups.map((g) => [g.entryId, g.group]));
   for (const [i, id] of entryIds.entries()) {
     await tx.entry.create({
@@ -162,6 +192,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       status: m.status,
       scheduledAt: m.scheduledAt,
       venue: m.venue,
+      scorerId: scorerFor.get(m.key) ?? null,
     })),
   });
   for (const m of fixtures.matches) {
@@ -181,6 +212,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       venueCount: input.venueCount,
       firstMatch: input.firstMatch,
       matchMinutes: input.matchMinutes,
+      scorerIds,
       weekends: input.weekends,
       defaultScoringMode: input.mode,
     },
@@ -290,6 +322,8 @@ export async function writeMatchEdit(
       scorerId: true,
       bestOf: true,
       score: true,
+      rules: true,
+      game: { select: { sport: true } },
       entryA: { select: { members: { select: { personId: true } } } },
       entryB: { select: { members: { select: { personId: true } } } },
     },
@@ -353,6 +387,13 @@ export async function writeMatchEdit(
     await appendMatchEvent(tx, match.id, byId, { type: "WALKOVER", withdrew: input.withdrew });
   } else if (input.games) {
     const games = input.games;
+    if (
+      match.game.sport === "CARROM" &&
+      matchRulesOf("CARROM", match.rules).pickWinner &&
+      !pickRoundsOk(games)
+    ) {
+      throw new AdminError("The scorer picks each round's winner here, so each round is 1–0.");
+    }
     const r = await computeResets(tx, match.id, games);
     if (!r.side) throw new AdminError("Enter rounds that give the match a winner.");
     await appendMatchEvent(tx, match.id, byId, {

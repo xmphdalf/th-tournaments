@@ -13,7 +13,8 @@ import { matchRulesOf, type MatchRules, type RuleSport } from "@/lib/scoring/rul
 /** The Start screen's rules line, from this match's own rules (requirements §7). */
 function rulesLine(sport: RuleSport, r: MatchRules): string {
   if (sport === "FOOSBALL") return `rounds to ${r.target} · decider win by 2, max ${r.deciderCap}`;
-  if (sport === "CARROM") return `rounds to ${r.target} · fouls cost 1 point`;
+  if (sport === "CARROM")
+    return r.pickWinner ? "Pick the winner" : `rounds to ${r.target} · fouls cost 1 point`;
   return `rounds to ${r.target}, win by 2`;
 }
 
@@ -65,6 +66,7 @@ export default async function ScorerMatchPage({
             nameA={m.nameA}
             nameB={m.nameB}
             bestOf={m.info.bestOf}
+            pickWinner={m.sport === "CARROM" && Boolean(m.info.rules?.pickWinner)}
           />
         </main>
       </div>
@@ -80,12 +82,16 @@ export default async function ScorerMatchPage({
   return (
     <>
       {web}
-      {m.sport === "CARROM" ? (
+      {m.sport === "CARROM" && !m.info.rules?.pickWinner ? (
         <CarromPad {...common} title={`${m.game}${venue}`} />
       ) : (
         <RallyPad
           {...common}
-          title={m.sport === "PICKLEBALL" ? `${m.game}${venue}` : `${m.game}${label}`}
+          title={
+            m.sport === "PICKLEBALL" || m.sport === "CARROM"
+              ? `${m.game}${venue}`
+              : `${m.game}${label}`
+          }
           membersA={m.membersA}
           membersB={m.membersB}
         />

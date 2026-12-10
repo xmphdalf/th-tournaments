@@ -176,7 +176,8 @@ function gameWon(match: MatchInfo, s: State, score: GameScore): Side | null {
     case "PICKLEBALL":
       return s.pb ? pickleball.isGameWon(s.pb, match.rules?.target) : null;
     case "CARROM":
-      return carrom.isGameWon(score, match.rules?.target);
+      // Pick the winner (10 Dec): one tap wins the round, recorded 1–0.
+      return carrom.isGameWon(score, match.rules?.pickWinner ? 1 : match.rules?.target);
   }
 }
 
@@ -219,7 +220,7 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
       // "Pick who serves or breaks first. Skip this for TT Simple and for foosball."
       const needsFirst =
         match.sport === "PICKLEBALL" ||
-        match.sport === "CARROM" ||
+        (match.sport === "CARROM" && !match.rules?.pickWinner) ||
         (match.sport === "TABLE_TENNIS" && e.mode === "DETAILED");
       if (needsFirst && !e.first) throw new ScoringError("Pick who starts first.");
       const first = match.sport === "FOOSBALL" ? null : (e.first ?? null);
@@ -237,7 +238,8 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
       requireLive(s);
       return { ...s, mode: e.mode };
     case "POINT": {
-      if (match.sport === "CARROM") throw new ScoringError("Carrom is scored by boards.");
+      if (match.sport === "CARROM" && !match.rules?.pickWinner)
+        throw new ScoringError("Carrom is scored by boards.");
       requireInPlay(match, s);
       const cur = s.current as GameScore;
       if (match.sport === "PICKLEBALL" && s.pb) {
@@ -248,6 +250,8 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
     }
     case "ROUND": {
       if (match.sport !== "CARROM") throw new ScoringError("Only carrom is scored by boards.");
+      if (match.rules?.pickWinner)
+        throw new ScoringError("This match is scored by picking who won each round.");
       requireInPlay(match, s);
       const cur = s.current as GameScore;
       let delta: GameScore;

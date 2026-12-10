@@ -50,7 +50,7 @@ export default async function GameRulesPage({ params }: { params: Promise<{ game
           gameId={game.id}
           sport={game.sport}
           initial={rulesOf(game.sport, game.rules)}
-          stages={game.format ? STAGES[game.format] : ["group", "knockout", "final"]}
+          stages={game.format ? STAGES[game.format] : ["group", "knockout", "semi", "final"]}
           notStarted={game.status === "NOT_SET_UP" ? null : notStarted}
           started={all - notStarted}
           doneHref={back}

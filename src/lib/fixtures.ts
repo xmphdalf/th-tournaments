@@ -26,7 +26,11 @@ export const FIRST_MATCH_TIMES = Array.from({ length: 30 }, (_, i) => 7 * 60 + i
 export const DAY_END_TIMES = Array.from({ length: 31 }, (_, i) => 8 * 60 + i * 30);
 export const DEFAULT_DAY_END = 22 * 60;
 /** Match lengths set-up offers (10 Dec). Each match gets one slot this long. */
-export const MATCH_LENGTHS = [15, 30, 45, 60] as const;
+/** Any whole number of minutes in this range (10 Dec: "custom time"). */
+export const MATCH_MINUTES_RANGE = [5, 180] as const;
+export function isMatchLength(m: number): boolean {
+  return Number.isInteger(m) && m >= MATCH_MINUTES_RANGE[0] && m <= MATCH_MINUTES_RANGE[1];
+}
 export const DEFAULT_MATCH_MINUTES = 30;
 /** The tournament's daily window by default: 6:00 pm to 10:00 pm. */
 export const DEFAULT_DAY_START = 18 * 60;
@@ -73,7 +77,7 @@ export interface FixtureInput {
   /** Groups, then knockout: the top N of each group go through. */
   advancePerGroup?: number;
   /** Games per match, from the game's rules. */
-  bestOf: { group: number; knockout: number; final: number };
+  bestOf: { group: number; knockout: number; semi?: number; final: number };
   /** Calendar dates (`Game.startsOn` / `endsOn`, read as UTC y-m-d). Times are IST. */
   startsOn: Date;
   endsOn: Date;
@@ -228,7 +232,11 @@ function buildBracket(seeds: Participant[], bestOf: FixtureInput["bestOf"]): Uns
         round,
         slot,
         label: bracketLabel(inRound, number),
-        bestOf: isFinal ? bestOf.final : bestOf.knockout,
+        bestOf: isFinal
+          ? bestOf.final
+          : round === rounds - 1
+            ? (bestOf.semi ?? bestOf.knockout)
+            : bestOf.knockout,
         ...sides(who?.a ?? null, who?.b ?? null),
         nextKey: isFinal ? null : key(round + 1, Math.ceil(slot / 2)),
         nextSide: isFinal ? null : slot % 2 === 1 ? "A" : "B",
@@ -433,7 +441,7 @@ function playDays(input: FixtureInput): number[] {
 /** Minutes after midnight IST of each half-hour start in a day. */
 function matchLength(input: FixtureInput): number {
   const m = input.matchMinutes ?? DEFAULT_MATCH_MINUTES;
-  if (!(MATCH_LENGTHS as readonly number[]).includes(m)) throw new Error("Pick a match length.");
+  if (!isMatchLength(m)) throw new Error("Pick a match length.");
   return m;
 }
 
@@ -600,7 +608,8 @@ export function summarizeFixtures(
     : { min: 0, max: 0 };
   const total = matches.length;
   // About a match length each, less a little changeover time.
-  const each = (input.matchMinutes ?? DEFAULT_MATCH_MINUTES) - 5;
+  const length = input.matchMinutes ?? DEFAULT_MATCH_MINUTES;
+  const each = length >= 15 ? length - 5 : length;
   const boardHours = Math.round(((total * each) / 60) * 2) / 2;
 
   const noun = ENTRY_NOUN[input.entryType];
@@ -909,4 +918,65 @@ export function resetsForEdit(
     });
   }
   return resetsForResultEdit(matches, matchId, newWinnerEntryId);
+}
+
+// ───────────────────────── Default scorers (10 Dec) ─────────────────────────
+
+/**
+ * Share a game's matches out between its default scorers. In time order, each match goes to
+ * the scorer with the fewest matches in this game (then the fewest in the tournament), skipping
+ * anyone who plays in it, or plays or scores in a match whose slot overlaps it.
+ * A match nobody can take is left without a scorer (the admin page flags it).
+ */
+export function shareScorers(
+  matches: { key: string; at: Date | null; people: string[] }[],
+  scorerIds: string[],
+  matchMinutes: number,
+  busy: { at: Date; minutes?: number; people: string[]; scorerId?: string | null }[],
+): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!scorerIds.length) return out;
+  const taken = new Map<string, [number, number][]>();
+  const hold = (p: string, start: number, end: number) => {
+    const list = taken.get(p) ?? [];
+    list.push([start, end]);
+    taken.set(p, list);
+  };
+  const load = new Map(scorerIds.map((s) => [s, 0]));
+  const elsewhere = new Map(scorerIds.map((s) => [s, 0]));
+  for (const b of busy) {
+    const start = b.at.getTime();
+    const end = start + (b.minutes ?? DEFAULT_MATCH_MINUTES) * 60_000;
+    for (const p of b.people) hold(p, start, end);
+    if (b.scorerId) {
+      hold(b.scorerId, start, end);
+      if (elsewhere.has(b.scorerId)) elsewhere.set(b.scorerId, elsewhere.get(b.scorerId)! + 1);
+    }
+  }
+  const length = matchMinutes * 60_000;
+  for (const m of matches) {
+    if (!m.at) continue;
+    for (const p of m.people) hold(p, m.at.getTime(), m.at.getTime() + length);
+  }
+  const ordered = [...matches].sort(
+    (x, y) => (x.at?.getTime() ?? Infinity) - (y.at?.getTime() ?? Infinity),
+  );
+  for (const m of ordered) {
+    const start = m.at?.getTime();
+    const end = start === undefined ? undefined : start + length;
+    const free = scorerIds.filter(
+      (s) =>
+        !m.people.includes(s) &&
+        (start === undefined || !(taken.get(s) ?? []).some(([a, b]) => a < end! && start < b)),
+    );
+    if (!free.length) continue;
+    const fewer = (s: string, best: string) =>
+      load.get(s)! < load.get(best)! ||
+      (load.get(s) === load.get(best) && elsewhere.get(s)! < elsewhere.get(best)!);
+    const pick = free.reduce((best, s) => (fewer(s, best) ? s : best));
+    out.set(m.key, pick);
+    load.set(pick, load.get(pick)! + 1);
+    if (start !== undefined) hold(pick, start, end!);
+  }
+  return out;
 }

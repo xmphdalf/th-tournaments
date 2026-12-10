@@ -12,6 +12,7 @@ import {
   tournamentShort,
 } from "@/components/admin/names";
 import { venueNoun } from "@/components/admin/setup-rules";
+import { matchRulesOf } from "@/lib/scoring/rules";
 import { AppHeader } from "@/components/shell/app-header";
 import { db } from "@/lib/db";
 import { whyNotDelete } from "@/lib/draw-edits";
@@ -29,7 +30,10 @@ export default async function EditMatchPage({
 }) {
   const viewer = await requireAdminSession();
   const { matchId } = await params;
-  const row = await db.match.findUnique({ where: { id: matchId }, select: { gameId: true } });
+  const row = await db.match.findUnique({
+    where: { id: matchId },
+    select: { gameId: true, rules: true },
+  });
   if (!row) notFound();
   const game = await gameDetail(row.gameId);
   const match = game?.matches.find((m) => m.id === matchId);
@@ -78,6 +82,9 @@ export default async function EditMatchPage({
           closeHref={closeHref}
           names={both ? { a: entryName(match.entryA), b: entryName(match.entryB) } : null}
           bestOf={match.bestOf}
+          pickWinner={
+            game.sport === "CARROM" && Boolean(matchRulesOf("CARROM", row.rules).pickWinner)
+          }
           games={score?.games ?? []}
           when={match.scheduledAt ? formatWhen(match.scheduledAt) : ""}
           at={match.scheduledAt?.toISOString() ?? null}

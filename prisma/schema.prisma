@@ -237,6 +237,8 @@ model Game {
   weekends           Boolean     @default(false)
   /// One match's slot in minutes: 15, 30, 45 or 60 (10 Dec).
   matchMinutes       Int         @default(30)
+  /// Default scorers picked in set-up (10 Dec): generated matches are shared out between them.
+  scorerIds          String[]    @default([])
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
 

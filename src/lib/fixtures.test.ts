@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  shareScorers,
   generateFixtures,
   resetsForEdit,
   resetsForGroupResultEdit,
@@ -1152,5 +1153,65 @@ describe("days off, daily window and match length (10 Dec)", () => {
         input({ entryIds: ids(2), firstMatch: 21 * 60, dayEnd: 21 * 60 + 30, matchMinutes: 45 }),
       ),
     ).toThrow(/too late/);
+  });
+});
+
+describe("default scorers (10 Dec)", () => {
+  const at = (h: number, m = 0) => new Date(Date.UTC(2026, 11, 28, h, m));
+  it("shares matches out evenly, never to a player of the match", () => {
+    const matches = [
+      { key: "1", at: at(10), people: ["p1", "p2"] },
+      { key: "2", at: at(11), people: ["s1", "p3"] },
+      { key: "3", at: at(12), people: ["p4", "p5"] },
+      { key: "4", at: at(13), people: ["p6", "p7"] },
+    ];
+    const got = shareScorers(matches, ["s1", "s2"], 30, []);
+    expect(got.get("2")).toBe("s2");
+    const counts = [...got.values()].reduce<Record<string, number>>(
+      (c, s) => ({ ...c, [s]: (c[s] ?? 0) + 1 }),
+      {},
+    );
+    expect(counts).toEqual({ s1: 2, s2: 2 });
+  });
+
+  it("skips a scorer who plays or scores at the same time elsewhere", () => {
+    const matches = [{ key: "1", at: at(10), people: ["p1", "p2"] }];
+    const busy = [
+      { at: at(9, 45), minutes: 30, people: ["s1", "x"] },
+      { at: at(10, 15), minutes: 15, people: ["y", "z"], scorerId: "s2" },
+    ];
+    expect(shareScorers(matches, ["s1", "s2", "s3"], 30, busy).get("1")).toBe("s3");
+    expect(shareScorers(matches, ["s1", "s2"], 30, busy).has("1")).toBe(false);
+  });
+
+  it("two matches at once need two scorers; a waiting match goes by load", () => {
+    const matches = [
+      { key: "1", at: at(10), people: ["p1", "p2"] },
+      { key: "2", at: at(10), people: ["p3", "p4"] },
+      { key: "3", at: null, people: [] },
+    ];
+    const got = shareScorers(matches, ["s1", "s2"], 30, []);
+    expect(new Set([got.get("1"), got.get("2")])).toEqual(new Set(["s1", "s2"]));
+    expect(got.get("3")).toBe("s1");
+  });
+});
+
+describe("semi-finals best of (10 Dec)", () => {
+  it("knockout 1, semis and final 3", () => {
+    const ids = Array.from({ length: 8 }, (_, i) => `e${i + 1}`);
+    const { matches } = generateFixtures({
+      sport: "CARROM",
+      entryType: "SINGLES",
+      format: "KNOCKOUT",
+      entryIds: ids,
+      bestOf: { group: 3, knockout: 1, semi: 3, final: 3 },
+      startsOn: new Date(Date.UTC(2027, 0, 4)),
+      endsOn: new Date(Date.UTC(2027, 0, 8)),
+      venueCount: 2,
+    });
+    const by = (p: string) => matches.filter((m) => m.label?.startsWith(p)).map((m) => m.bestOf);
+    expect(by("QF")).toEqual([1, 1, 1, 1]);
+    expect(by("SF")).toEqual([3, 3]);
+    expect(by("Final")).toEqual([3]);
   });
 });

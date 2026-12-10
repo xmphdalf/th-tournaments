@@ -30,6 +30,7 @@ export function StartForm({
   nameA,
   nameB,
   bestOf = 3,
+  pickWinner = false,
 }: {
   matchId: string;
   sport: Sport;
@@ -38,14 +39,17 @@ export function StartForm({
   nameB: string;
   /** One-game matches don't say that the first server swaps each game (#25). */
   bestOf?: number;
+  /** Carrom scored by picking each round's winner (10 Dec): nothing to choose before Start. */
+  pickWinner?: boolean;
 }) {
   const router = useRouter();
   const [first, setFirst] = useState<Side>("A");
-  const [mode, setMode] = useState<Mode>(sport === "FOOSBALL" ? "SIMPLE" : defaultMode);
+  const fixedMode = sport === "FOOSBALL" || pickWinner;
+  const [mode, setMode] = useState<Mode>(fixedMode ? "SIMPLE" : defaultMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const askFirst =
-    sport === "CARROM" ||
+    (sport === "CARROM" && !pickWinner) ||
     sport === "PICKLEBALL" ||
     (sport === "TABLE_TENNIS" && mode === "DETAILED");
 
@@ -106,7 +110,12 @@ export function StartForm({
           )}
         </section>
       )}
-      {sport !== "FOOSBALL" && (
+      {pickWinner && (
+        <p className="m-0 text-[14px] text-muted md:text-[15px]">
+          After each round, tap who won it.
+        </p>
+      )}
+      {sport !== "FOOSBALL" && !pickWinner && (
         <section aria-labelledby="mode" className="flex flex-col gap-2.5">
           <h2 id="mode" className="m-0 text-[16px] font-bold md:text-[18px]">
             How do you want to score?
