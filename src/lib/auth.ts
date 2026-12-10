@@ -26,7 +26,7 @@ export function googleEnabled(): boolean {
  */
 export const auth = betterAuth({
   database: prismaAdapter(db, { provider: "postgresql" }),
-  emailAndPassword: { enabled: true, minPasswordLength: 12 },
+  emailAndPassword: { enabled: true, minPasswordLength: 8 },
   socialProviders: googleEnabled()
     ? {
         google: {

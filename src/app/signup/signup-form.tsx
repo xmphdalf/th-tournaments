@@ -40,11 +40,11 @@ export function SignUpForm() {
           name="password"
           type="password"
           required
-          minLength={12}
+          minLength={8}
           autoComplete="new-password"
           className={INPUT}
         />
-        <span className="text-[12.5px] font-normal text-muted">At least 12 characters</span>
+        <span className="text-[12.5px] font-normal text-muted">At least 8 characters</span>
       </label>
       <label className={LABEL}>
         Password again
@@ -52,7 +52,7 @@ export function SignUpForm() {
           name="confirm"
           type="password"
           required
-          minLength={12}
+          minLength={8}
           autoComplete="new-password"
           className={INPUT}
         />

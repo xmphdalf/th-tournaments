@@ -46,7 +46,7 @@ const SignUpInput = z
   .object({
     name: z.string().trim().min(1, "Write your name.").max(200),
     email: z.email("Write your work email.").transform((e) => e.trim().toLowerCase()),
-    password: z.string().min(12, "Use at least 12 characters.").max(128),
+    password: z.string().min(8, "Use at least 8 characters.").max(128),
     confirm: z.string(),
   })
   .refine((v) => v.password === v.confirm, { message: "The passwords don't match." });

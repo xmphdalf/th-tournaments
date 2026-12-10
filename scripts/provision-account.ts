@@ -13,7 +13,7 @@ async function main() {
     );
   const password = z
     .string()
-    .min(12)
+    .min(8)
     .max(128)
     .parse(bootstrap ? process.env.PILOT_ADMIN_PASSWORD : process.env.ACCOUNT_PASSWORD);
   const role = bootstrap
