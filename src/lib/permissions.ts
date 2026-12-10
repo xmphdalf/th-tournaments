@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { refreshNameContext } from "@/lib/name-context";
 
 /** Who is looking, and what they may do (requirements §3). Always checked on the server. */
 export type Viewer = {
@@ -16,6 +17,8 @@ export type Viewer = {
 export async function getViewer(requestHeaders?: Headers): Promise<Viewer | null> {
   const session = await auth.api.getSession({ headers: requestHeaders ?? (await headers()) });
   if (!session) return null;
+  // Every signed-in page and action passes here: keep "Raj N." / "Raj L." current.
+  await refreshNameContext();
   const email = session.user.email.toLowerCase();
   const today = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }));
   const person = await db.person.findUnique({

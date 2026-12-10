@@ -313,6 +313,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
     - **Delete tournament** removes it for good with its games, matches, results and registrations; people and logins stay. The dialog shows what goes and asks the admin to type the phrase it shows, "delete [tournament name]" (capitals and the "·" don't matter). Allowed even when matches have results; the dialog counts them.
     - To rehearse a real tournament, create it, simulate it, then Delete it (or Redo the draw per game) and start clean. Only one tournament runs at a time (§2); two at once was considered and not chosen.
   - **Admins (10 Dec):** an admin can make someone an admin, or remove another admin's access, with the Admin tick in People › Edit. Rules: nobody removes their own admin access ("Ask another admin"); only someone who already has an account can be made admin (sign-up refuses admin emails, so marking first would lock them out); there is always at least one admin. The change applies on their next page load.
+  - **Shared first names (10 Dec):** lists show first names, but when two people share one, every screen adds the surname's initial ("Raj N." and "Raj L."), or the whole surname if the initials match too. Found with the real Khel Mahakumbh list (two Rajs, two Priyanks, two Rutviks).
   - **Import wording (9 Dec):** a named partner who filled in the form but didn't tick that game is flagged "[Name] didn't sign up for [game]", not "isn't on the form".
 
 **Open (ask before building)**

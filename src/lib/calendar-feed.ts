@@ -5,6 +5,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { entryName, sourceText } from "@/components/admin/names";
+import { refreshNameContext } from "@/lib/name-context";
 import { db } from "@/lib/db";
 import { gameName } from "@/lib/games";
 import { matchDetails, type CalendarEvent } from "./calendar";
@@ -37,6 +38,7 @@ const named = {
 /** The feed behind a key, or null for a key that doesn't exist (any more). */
 export async function feedFor(key: string, origin: string, now = new Date()) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(key)) return null;
+  await refreshNameContext(); // calendar apps call without signing in: "Raj N." here too
   const person = await db.person.findUnique({
     where: { calendarToken: key },
     select: { id: true, name: true },

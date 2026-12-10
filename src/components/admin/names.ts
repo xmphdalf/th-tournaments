@@ -6,8 +6,57 @@ import type { EntryType, GameFormat, MatchStatus, Stage } from "@/generated/pris
 
 export type NamedEntry = { id: string; members: { person: { name: string } }[] };
 
+function plainFirst(name: string): string {
+  return name.trim().split(/\s+/)[0] ?? name;
+}
+
+/**
+ * First names shared by two or more people, each mapped to how to tell them apart:
+ * "raj" → { "raj navadiya": "Raj N.", "raj lakhani": "Raj L." }. Filled from all People by
+ * src/lib/name-context.ts on each signed-in request; empty (plain first names) until then.
+ */
+let shared = new Map<string, Map<string, string>>();
+
+/** Works out the shared first names from everyone's full names. Pure apart from the cache. */
+export function setNameContext(names: Iterable<string>): void {
+  const byFirst = new Map<string, Set<string>>();
+  for (const n of names) {
+    const full = n.trim().replace(/\s+/g, " ");
+    if (!full) continue;
+    const f = plainFirst(full).toLowerCase();
+    byFirst.set(f, (byFirst.get(f) ?? new Set()).add(full));
+  }
+  const next = new Map<string, Map<string, string>>();
+  for (const [f, fulls] of byFirst) {
+    if (fulls.size < 2) continue;
+    const list = [...fulls];
+    const initial = (n: string) => n.split(" ").at(-1)![0]!.toUpperCase();
+    const initials = new Map<string, number>();
+    for (const n of list) initials.set(initial(n), (initials.get(initial(n)) ?? 0) + 1);
+    const out = new Map<string, string>();
+    for (const n of list) {
+      const words = n.split(" ");
+      const last = words.length > 1 ? words.at(-1)! : "";
+      // "Raj N."; if two also share that initial, the whole surname ("Raj Navadiya").
+      out.set(
+        n.toLowerCase(),
+        !last
+          ? words[0]!
+          : (initials.get(initial(n)) ?? 0) > 1
+            ? `${words[0]} ${last}`
+            : `${words[0]} ${initial(n)}.`,
+      );
+    }
+    next.set(f, out);
+  }
+  shared = next;
+}
+
+/** "Kaushik"; "Raj N." when another person is also called Raj. */
 export function firstName(name: string): string {
-  return name.split(/\s+/)[0] ?? name;
+  const f = plainFirst(name);
+  const same = shared.get(f.toLowerCase());
+  return same?.get(name.trim().replace(/\s+/g, " ").toLowerCase()) ?? f;
 }
 
 /** "Ananya", "Rahul & Vikram". */
@@ -262,9 +311,9 @@ export function listLabels(labels: string[]): string {
  */
 export function shortNames(names: string[]): (name: string) => string {
   const count = new Map<string, number>();
-  for (const n of new Set(names)) count.set(firstName(n), (count.get(firstName(n)) ?? 0) + 1);
+  for (const n of new Set(names)) count.set(plainFirst(n), (count.get(plainFirst(n)) ?? 0) + 1);
   return (name) => {
-    const f = firstName(name);
+    const f = plainFirst(name);
     if ((count.get(f) ?? 0) < 2) return f;
     const last = name.trim().split(/\s+/).at(-1);
     return last && last !== f ? `${f} ${last[0]}.` : f;
