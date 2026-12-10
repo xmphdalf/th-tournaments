@@ -74,6 +74,7 @@ Use this copy exactly.
   - "Save and reset [match]"
   - "Games already set up keep their fixtures."
 - **Set-up times:** "First match" (a half-hour list, 6:00 pm by default) · "Include weekends" with "Off: matches go Monday to Friday. You can still move one to a weekend."
+- **People › Edit:** "Admin · can manage tournaments, people and results" · locked notes "You can't remove your own admin access. Ask another admin." and "They need to sign in once before they can be an admin."
 - **Header links:** Manage · Score matches (on phone: Score) · View site.
 - **Dates:** "Thu 3 Dec, 1:00 pm" · "Today, 5:30 pm" · ranges "30 Nov – 18 Dec".
 

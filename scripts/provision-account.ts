@@ -24,7 +24,9 @@ async function main() {
     await tx.$executeRaw`LOCK TABLE "user" IN SHARE ROW EXCLUSIVE MODE`;
     const existing = await tx.user.findUnique({ where: { email } });
     if (existing) {
-      if (bootstrap && (await tx.person.findFirst({ where: { email, isAdmin: true } }))) return;
+      // Every deploy runs the bootstrap. Once the account exists, leave it as it is: an admin may
+      // have removed its admin access on People, and that must not fail the deploy.
+      if (bootstrap) return;
       throw new Error("Account already exists.");
     }
     const userId = randomUUID();

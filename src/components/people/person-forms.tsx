@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { Field, TextInput } from "@/components/ui/field";
+import { cn } from "@/lib/cn";
 import { addScorerAction, updatePersonAction, type PeopleFormState } from "@/lib/people-actions";
 
 const PRIMARY =
@@ -53,17 +54,27 @@ export function AddScorerForm({ q, closeHref }: { q: string; closeHref: string }
   );
 }
 
-/** People › Edit: name, work email, phone, and whether they're a scorer. */
+/** People › Edit: name, work email, phone, and whether they're a scorer and an admin. */
 export function EditPersonForm({
   q,
   closeHref,
   person,
+  adminLock,
   workEmail,
   games,
 }: {
   q: string;
   closeHref: string;
-  person: { id: string; name: string; email: string; phone: string | null; isScorer: boolean };
+  person: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    isScorer: boolean;
+    isAdmin: boolean;
+  };
+  /** Why the Admin tick can't change: it's you, or they have no account yet. */
+  adminLock?: "self" | "no-account" | null;
   workEmail: boolean;
   /** The games they play in (§9.4: withdraw from one game). */
   games?: { key: string; name: string; note: string; href: string | null }[];
@@ -114,6 +125,37 @@ export function EditPersonForm({
         Scorer
         <span className="text-sm font-normal text-muted">· can be assigned matches to score</span>
       </label>
+      <div className="-mt-2 flex flex-col">
+        <input type="hidden" name="adminShown" value="1" />
+        {/* A disabled box isn't sent, so a locked "on" is sent here instead. */}
+        {adminLock && person.isAdmin && <input type="hidden" name="admin" value="on" />}
+        <label
+          className={cn(
+            "flex min-h-11 items-center gap-3 text-[15px] font-semibold",
+            adminLock && "text-muted",
+          )}
+        >
+          <input
+            type="checkbox"
+            name="admin"
+            disabled={!!adminLock}
+            aria-describedby={adminLock ? "admin-lock" : undefined}
+            defaultChecked={state && !adminLock ? state.values.admin === "on" : person.isAdmin}
+            className="size-5 accent-brand"
+          />
+          Admin
+          <span className="text-sm font-normal text-muted">
+            · can manage tournaments, people and results
+          </span>
+        </label>
+        {adminLock && (
+          <p id="admin-lock" className="m-0 pl-8 text-[13px] text-muted">
+            {adminLock === "self"
+              ? "You can't remove your own admin access. Ask another admin."
+              : "They need to sign in once before they can be an admin."}
+          </p>
+        )}
+      </div>
       {games && games.length > 0 && (
         <div className="flex flex-col">
           <span id="playing-in" className="mb-1 text-[13px] font-semibold">

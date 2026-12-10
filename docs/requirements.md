@@ -48,7 +48,7 @@ Everyone signs in with Google. Only `@techholding.co` accounts are allowed (`ALL
 | **Viewer** | Any signed-in employee | Running tournament, games, brackets/tables, live scores, results, past tournaments | Nothing else |
 | **Player** | Registered in the running tournament (matched by work email) | Everything a Viewer sees, plus "Your matches" / next-match card on Home | **Never enters scores** |
 | **Scorer** | Assigned by an admin to one or more matches | Viewer view, plus "Score matches" (their assigned matches) | Start a match, score it live, undo, switch Simple/Detailed, report a no-show, report "Can't continue", finish & publish |
-| **Admin** | `Person.isAdmin` | Everything, plus "Manage" | Create/edit tournament, import CSV, set up games and generate fixtures, edit pairs, edit matches (time, place, scorer, result, walkover), assign scorers, decide no-shows, add scorers, manage people |
+| **Admin** | `Person.isAdmin` | Everything, plus "Manage" | Create/edit tournament, import CSV, set up games and generate fixtures, edit pairs, edit matches (time, place, scorer, result, walkover), assign scorers, decide no-shows, add scorers, manage people, make or remove other admins |
 
 Rules:
 - Roles combine. Kaushik is Admin + Player. Neha is Scorer + Player. Ritu is Scorer only.
@@ -306,6 +306,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - **Tie-breaks (9 Dec):** ITTF countback for every sport (§6), then a play-off. Chosen over USA Pickleball's order (head-to-head, then overall point differential) because it ranks three-way ties fairly and uses one rule for every sport.
 
   - **Scheduling (#12, 9 Dec):** generated matches go on weekdays only, from 6:00 pm (after work). Set-up has "First match" (any half hour, 7:00 am to 9:30 pm) and "Include weekends" per game; both are kept for Redo the draw. Edit match can still put any match on a weekend.
+  - **Admins (10 Dec):** an admin can make someone an admin, or remove another admin's access, with the Admin tick in People › Edit. Rules: nobody removes their own admin access ("Ask another admin"); only someone who already has an account can be made admin (sign-up refuses admin emails, so marking first would lock them out); there is always at least one admin. The change applies on their next page load.
   - **Import wording (9 Dec):** a named partner who filled in the form but didn't tick that game is flagged "[Name] didn't sign up for [game]", not "isn't on the form".
 
 **Open (ask before building)**

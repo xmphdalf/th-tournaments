@@ -38,6 +38,8 @@ export const EditPersonInput = z.object({
     .max(30)
     .transform((p) => p || null),
   scorer: z.boolean(),
+  /** Admin on or off. Left out: unchanged. */
+  admin: z.boolean().optional(),
 });
 
 /** Adds a scorer, or makes an existing person a scorer (same email). Returns their id. */
@@ -60,15 +62,46 @@ export function aliasesAfter(aliases: string[], oldEmail: string, newEmail: stri
   return [...new Set(all)].filter((e) => e !== newEmail);
 }
 
+/**
+ * Saves People › Edit. `actorId` is the admin saving it (their Person id), for the admin rules
+ * (decided 10 Dec, requirements §13):
+ * - nobody removes their own admin access;
+ * - only someone who already has an account can be made admin (sign-up refuses admin emails,
+ *   src/lib/auth.ts, so marking someone first would lock them out);
+ * - there is always at least one admin, even when two admins save at the same moment.
+ */
 export async function updatePerson(
   tx: Prisma.TransactionClient,
   input: z.infer<typeof EditPersonInput>,
+  actorId?: string | null,
 ): Promise<void> {
   const person = await tx.person.findUnique({
     where: { id: input.id },
-    select: { id: true, email: true, emailAliases: true },
+    select: { id: true, email: true, emailAliases: true, isAdmin: true },
   });
   if (!person) throw new PeopleError("This person doesn't exist.");
+  const admin = input.admin ?? person.isAdmin;
+  if (admin !== person.isAdmin) {
+    if (!admin) {
+      if (person.id === actorId) {
+        throw new PeopleError("You can't remove your own admin access. Ask another admin.");
+      }
+      // Serialise admin changes so two admins can't remove each other at once.
+      await tx.$executeRaw`LOCK TABLE "Person" IN SHARE ROW EXCLUSIVE MODE`;
+      const others = await tx.person.count({ where: { isAdmin: true, id: { not: person.id } } });
+      if (others === 0) throw new PeopleError("There has to be at least one admin.");
+    } else {
+      const account = await tx.user.findUnique({
+        where: { email: input.email },
+        select: { id: true },
+      });
+      if (!account) {
+        throw new PeopleError(
+          "They need to sign in once (create their account) before they can be an admin.",
+        );
+      }
+    }
+  }
   const clash = await tx.person.findFirst({
     where: { email: input.email, id: { not: input.id } },
     select: { name: true },
@@ -81,6 +114,7 @@ export async function updatePerson(
       email: input.email,
       phone: input.phone,
       isScorer: input.scorer,
+      isAdmin: admin,
       // Keep the old address so a re-uploaded form still finds this person (req §5.1).
       emailAliases: aliasesAfter(person.emailAliases, person.email, input.email),
     },

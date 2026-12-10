@@ -25,10 +25,14 @@ function values(formData: FormData) {
   );
 }
 
-async function run(formData: FormData, work: () => Promise<void>): Promise<PeopleFormState> {
+async function run(
+  formData: FormData,
+  work: (actorId: string | null) => Promise<void>,
+): Promise<PeopleFormState> {
   try {
-    requireAdmin(await getViewer());
-    await work();
+    const viewer = await getViewer();
+    requireAdmin(viewer);
+    await work(viewer.personId);
   } catch (error) {
     if (error instanceof z.ZodError)
       return { error: error.issues[0]?.message ?? "Check the form.", values: values(formData) };
@@ -72,15 +76,17 @@ export async function updatePersonAction(
   _prev: PeopleFormState,
   formData: FormData,
 ): Promise<PeopleFormState> {
-  const failed = await run(formData, async () => {
+  const failed = await run(formData, async (actorId) => {
     const input = EditPersonInput.parse({
       id: formData.get("id"),
       name: formData.get("name"),
       email: formData.get("email"),
       phone: formData.get("phone") ?? "",
       scorer: formData.get("scorer") === "on",
+      // The form always sends "adminShown"; without it (older form) admin stays as it is.
+      admin: formData.has("adminShown") ? formData.get("admin") === "on" : undefined,
     });
-    await db.$transaction((tx) => updatePerson(tx, input));
+    await db.$transaction((tx) => updatePerson(tx, input, actorId));
   });
   if (failed) return failed;
   revalidatePath("/admin", "layout");

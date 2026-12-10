@@ -33,7 +33,7 @@ export default async function AdminPeoplePage({
     withdraw?: string;
   }>;
 }) {
-  await requireAdminSession();
+  const viewer = await requireAdminSession();
   const { q, add, edit, game, already, withdraw } = await searchParams;
   const madeScorer = already
     ? await db.person.findUnique({ where: { id: already }, select: { name: true } })
@@ -50,9 +50,18 @@ export default async function AdminPeoplePage({
   const editing = edit
     ? await db.person.findUnique({
         where: { id: edit },
-        select: { id: true, name: true, email: true, phone: true, isScorer: true },
+        select: { id: true, name: true, email: true, phone: true, isScorer: true, isAdmin: true },
       })
     : null;
+  // Admin can be turned on only for someone with an account, and never off for yourself (§13).
+  const adminLock = !editing
+    ? null
+    : editing.id === viewer.personId
+      ? "self"
+      : !editing.isAdmin &&
+          !(await db.user.findUnique({ where: { email: editing.email }, select: { id: true } }))
+        ? "no-account"
+        : null;
   // The games they play in this tournament, each with Withdraw (§9.4).
   const tournament = editing ? await currentTournament() : null;
   const entries =
@@ -282,6 +291,7 @@ export default async function AdminPeoplePage({
             q={q ?? ""}
             closeHref={closeHref}
             person={editing}
+            adminLock={adminLock}
             workEmail={isWorkAddress(editing.email)}
             games={playing}
           />

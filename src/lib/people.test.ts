@@ -15,16 +15,25 @@ type Row = {
   email: string;
   phone: string | null;
   isScorer: boolean;
+  isAdmin?: boolean;
   emailAliases?: string[];
 };
 
-function fakeTx(rows: Row[]) {
+function fakeTx(rows: Row[], accounts: string[] = []) {
   const tx = {
+    $executeRaw: async () => 0,
+    user: {
+      findUnique: async ({ where }: { where: { email: string } }) =>
+        accounts.includes(where.email) ? { id: `u-${where.email}` } : null,
+    },
     person: {
+      count: async ({ where }: { where: { isAdmin: boolean; id: { not: string } } }) =>
+        rows.filter((r) => !!r.isAdmin === where.isAdmin && r.id !== where.id.not).length,
       findUnique: async ({ where }: { where: { id?: string; email?: string } }) =>
         rows
           .filter((r) => (where.id ? r.id === where.id : r.email === where.email))
-          .map((r) => ({ ...r, emailAliases: r.emailAliases ?? [] }))[0] ?? null,
+          .map((r) => ({ ...r, isAdmin: !!r.isAdmin, emailAliases: r.emailAliases ?? [] }))[0] ??
+        null,
       findFirst: async ({ where }: { where: { email: string; id: { not: string } } }) =>
         rows.find((r) => r.email === where.email && r.id !== where.id.not) ?? null,
       update: async ({ where, data }: { where: { id: string }; data: Partial<Row> }) =>
@@ -106,6 +115,7 @@ describe("Edit a person", () => {
       email: "harsh.patel@techholding.co",
       phone: null,
       isScorer: true,
+      isAdmin: false,
       emailAliases: ["harsh.p@gmail.com"],
     });
   });
@@ -123,5 +133,85 @@ describe("Edit a person", () => {
     ];
     await expect(updatePerson(fakeTx(rows), input({}))).rejects.toThrow(PeopleError);
     expect(rows[1]!.email).toBe("harsh.p@gmail.com");
+  });
+});
+
+describe("People › Edit: admin on and off (10 Dec)", () => {
+  const people = (): Row[] => [
+    {
+      id: "me",
+      name: "Mihir",
+      email: "mihir@techholding.co",
+      phone: null,
+      isScorer: false,
+      isAdmin: true,
+    },
+    {
+      id: "k",
+      name: "Kaushik",
+      email: "kaushik@techholding.co",
+      phone: null,
+      isScorer: false,
+      isAdmin: true,
+    },
+    {
+      id: "n",
+      name: "Neha",
+      email: "neha@techholding.co",
+      phone: null,
+      isScorer: true,
+      isAdmin: false,
+    },
+  ];
+  const edit = (row: Row, admin?: boolean) =>
+    EditPersonInput.parse({
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      phone: "",
+      scorer: row.isScorer,
+      admin,
+    });
+
+  it("makes someone with an account an admin", async () => {
+    const rows = people();
+    await updatePerson(fakeTx(rows, ["neha@techholding.co"]), edit(rows[2]!, true), "me");
+    expect(rows[2]!.isAdmin).toBe(true);
+  });
+
+  it("refuses to make someone without an account an admin", async () => {
+    const rows = people();
+    await expect(updatePerson(fakeTx(rows), edit(rows[2]!, true), "me")).rejects.toThrow(
+      /sign in once/,
+    );
+    expect(rows[2]!.isAdmin).toBe(false);
+  });
+
+  it("removes another admin's access", async () => {
+    const rows = people();
+    await updatePerson(fakeTx(rows), edit(rows[1]!, false), "me");
+    expect(rows[1]!.isAdmin).toBe(false);
+  });
+
+  it("never lets you remove your own admin access", async () => {
+    const rows = people();
+    await expect(updatePerson(fakeTx(rows), edit(rows[0]!, false), "me")).rejects.toThrow(
+      /your own admin/,
+    );
+    expect(rows[0]!.isAdmin).toBe(true);
+  });
+
+  it("always keeps one admin", async () => {
+    const rows = people();
+    rows[0]!.isAdmin = false; // only Kaushik is an admin; the API caller isn't him
+    await expect(updatePerson(fakeTx(rows), edit(rows[1]!, false), "someone")).rejects.toThrow(
+      /at least one admin/,
+    );
+  });
+
+  it("leaves admin alone when the form doesn't send it", async () => {
+    const rows = people();
+    await updatePerson(fakeTx(rows), edit(rows[1]!), "me");
+    expect(rows[1]!.isAdmin).toBe(true);
   });
 });
