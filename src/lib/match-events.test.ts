@@ -39,7 +39,7 @@ function fakeTx(matches: M[], sport = "TABLE_TENNIS", entries: EntryRow[] = []) 
       findUniqueOrThrow: async ({ where }: { where: { id: string } }) => {
         const m = byId(where.id);
         if (!m) throw new Error("not found");
-        return { ...m, game: { sport } };
+        return { ...m, game: { sport, tournament: { endedAt: null } } };
       },
       findUnique: async ({ where }: { where: { id: string } }) => {
         const m = byId(where.id);

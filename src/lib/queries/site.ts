@@ -608,7 +608,7 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
       format: true,
       startsOn: true,
       rules: true,
-      tournament: { select: { id: true, name: true, startsOn: true, endsOn: true } },
+      tournament: { select: { id: true, name: true, startsOn: true, endsOn: true, endedAt: true } },
       entries: {
         select: { group: true, withdrawnAt: true, replacesId: true, ...entrySelect.select },
       },

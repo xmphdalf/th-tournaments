@@ -1,21 +1,28 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Sheet } from "@/components/ui/sheet";
 import { db } from "@/lib/db";
-import { formatDate } from "@/lib/format";
+import { formatCalendarDate, formatDate, tournamentStatus } from "@/lib/format";
 import { PLAYABLE_SPORTS } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
 import { EVENT_GAMES, EVENT_KEYS } from "@/lib/import/plan";
+import { deleteSummary, whyNoReopen } from "@/lib/tournament-lifecycle";
 import { TournamentPageShell } from "../../page-shell";
+import { DeleteForm, EndForm, ReopenForm } from "./lifecycle-forms";
 import { TournamentForm } from "../../tournament-form";
 
 // Mocks: design/mock/Admin-EditTournament.dc.html (= Admin-NewTournament in edit mode),
 // M-Admin-EditTournament.dc.html.
 export default async function AdminTournamentEditPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tournamentId: string }>;
+  searchParams: Promise<{ end?: string; delete?: string }>;
 }) {
   await requireAdminSession();
   const { tournamentId } = await params;
+  const { end, delete: del } = await searchParams;
   const t = await db.tournament.findUnique({
     where: { id: tournamentId },
     select: {
@@ -23,6 +30,7 @@ export default async function AdminTournamentEditPage({
       name: true,
       startsOn: true,
       endsOn: true,
+      endedAt: true,
       sports: true,
       games: { select: { id: true, sport: true, entryType: true, status: true } },
       imports: {
@@ -66,6 +74,11 @@ export default async function AdminTournamentEditPage({
     ),
   );
   const day = (d: Date) => d.toISOString().slice(0, 10);
+  // End, Reopen and Delete (10 Dec, requirements §13).
+  const here = `/admin/tournaments/${t.id}/edit`;
+  const ended = tournamentStatus(t) === "ENDED";
+  const reopenBlock = t.endedAt ? await whyNoReopen(db, t.id) : null;
+  const removing = del ? await deleteSummary(db, t.id) : null;
 
   return (
     <TournamentPageShell
@@ -91,6 +104,100 @@ export default async function AdminTournamentEditPage({
             : null,
         }}
       />
+      <section
+        aria-labelledby="end-delete"
+        className="flex flex-col gap-4 border-t border-divider pt-6 md:pt-8"
+      >
+        <h2 id="end-delete" className="m-0 text-[17px] font-bold md:text-[18px]">
+          End or delete
+        </h2>
+        {!ended && (
+          <Row
+            title="End tournament"
+            text="It moves to past tournaments today, its matches can't be scored or changed, and you can start the next one. You can reopen it."
+          >
+            <Link href={`${here}?end=1`} className={OUTLINE}>
+              End tournament
+            </Link>
+          </Row>
+        )}
+        {t.endedAt && (
+          <Row
+            title="Ended"
+            text={`Ended by an admin on ${formatDate(t.endedAt)}. Its dates were ${formatCalendarDate(t.startsOn)} – ${formatCalendarDate(t.endsOn)}.`}
+          >
+            {reopenBlock ? (
+              <p className="m-0 text-[13px] text-muted">{reopenBlock}</p>
+            ) : (
+              <ReopenForm id={t.id} />
+            )}
+          </Row>
+        )}
+        {ended && !t.endedAt && (
+          <p className="m-0 text-[14px] text-muted">
+            It ended on its end date, {formatCalendarDate(t.endsOn)}.
+          </p>
+        )}
+        <Row
+          title="Delete tournament"
+          text="Removes it for good with its games, matches, results and registrations. People and logins stay."
+        >
+          <Link href={`${here}?delete=1`} className={OUTLINE}>
+            Delete tournament
+          </Link>
+        </Row>
+      </section>
+      {end && !ended && (
+        <Sheet eyebrow="Tournament" title={`End ${t.name}?`} closeHref={here}>
+          <p className="m-0 text-[15px] leading-normal text-ink-2">
+            <b className="text-ink">What changes:</b> it shows as Ended under past tournaments from
+            today. Results stay, nobody can score or change its matches, and New tournament unlocks.
+            Matches not played stay as they are. You can reopen it while no other tournament is
+            running.
+          </p>
+          <EndForm id={t.id} name={t.name} closeHref={here} />
+        </Sheet>
+      )}
+      {removing && (
+        <Sheet eyebrow="Tournament" title={`Delete ${t.name}?`} closeHref={here}>
+          <p className="m-0 text-[15px] leading-normal text-ink-2">
+            <b className="text-ink">What changes:</b> {deleteWords(removing)} are removed for good.
+            People and their logins stay. This can&apos;t be undone.
+          </p>
+          <DeleteForm id={t.id} name={t.name} closeHref={here} />
+        </Sheet>
+      )}
     </TournamentPageShell>
   );
+}
+
+const OUTLINE =
+  "inline-flex h-12 flex-none items-center justify-center rounded-[10px] border border-border-strong px-4 text-[14px] font-semibold text-ink no-underline hover:text-ink md:h-11";
+
+function Row({
+  title,
+  text,
+  children,
+}: {
+  title: string;
+  text: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-6">
+      <div className="min-w-0 flex-1">
+        <div className="text-[15px] font-semibold">{title}</div>
+        <p className="mt-0.5 mb-0 text-[13.5px] leading-normal text-muted">{text}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** "3 games, 131 matches (12 with results) and 59 registrations". */
+function deleteWords(r: { games: number; matches: number; played: number; registrations: number }) {
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const matches =
+    n(r.matches, "match", "matches") + (r.played ? ` (${r.played} with results)` : "");
+  return `${n(r.games, "game", "games")}, ${matches} and ${n(r.registrations, "registration", "registrations")}`;
 }

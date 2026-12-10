@@ -94,9 +94,11 @@ export function formatCalendarDate(d: Date): string {
 
 /** Tournament status is derived from its dates in IST (requirements §2), never stored. */
 export function tournamentStatus(
-  t: { startsOn: Date; endsOn: Date },
+  t: { startsOn: Date; endsOn: Date; endedAt?: Date | null },
   now: Date = new Date(),
 ): "UPCOMING" | "RUNNING" | "ENDED" {
+  // Ended early by an admin (End tournament, 10 Dec): ended whatever its dates say.
+  if (t.endedAt) return "ENDED";
   const today = istDayKey(now);
   const start = t.startsOn.toISOString().slice(0, 10);
   const end = t.endsOn.toISOString().slice(0, 10);

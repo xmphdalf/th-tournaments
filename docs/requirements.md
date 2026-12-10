@@ -307,6 +307,11 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
 
   - **Scheduling (#12, 9 Dec):** generated matches go on weekdays only, from 6:00 pm (after work). Set-up has "First match" (any half hour, 7:00 am to 9:30 pm) and "Include weekends" per game; both are kept for Redo the draw. Edit match can still put any match on a weekend.
   - **Rounds, not games (10 Dec):** on every screen the games inside a match are called **rounds** (Round 1, best of 3 rounds, Rounds +/−). This document still says "game" for them (§6–§9). Carrom's scoring turns inside a round are **boards**, and carrom venues are named "Carrom 1", "Carrom 2" so they don't clash with boards. "Game" keeps meaning an event, such as Table Tennis singles.
+  - **End, Reopen and Delete a tournament (10 Dec):** at the bottom of Edit tournament & registrations.
+    - **End tournament** (with a "What changes" confirm): it shows as Ended under past tournaments from today, its matches can't be scored or changed, and New tournament unlocks. Its dates stay as they were.
+    - **Reopen tournament** undoes End, while no other tournament is open and its end date hasn't passed.
+    - **Delete tournament** removes it for good with its games, matches, results and registrations; people and logins stay. The dialog shows what goes and asks the admin to type the phrase it shows, "delete [tournament name]" (capitals and the "·" don't matter). Allowed even when matches have results; the dialog counts them.
+    - To rehearse a real tournament, create it, simulate it, then Delete it (or Redo the draw per game) and start clean. Only one tournament runs at a time (§2); two at once was considered and not chosen.
   - **Admins (10 Dec):** an admin can make someone an admin, or remove another admin's access, with the Admin tick in People › Edit. Rules: nobody removes their own admin access ("Ask another admin"); only someone who already has an account can be made admin (sign-up refuses admin emails, so marking first would lock them out); there is always at least one admin. The change applies on their next page load.
   - **Import wording (9 Dec):** a named partner who filled in the form but didn't tick that game is flagged "[Name] didn't sign up for [game]", not "isn't on the form".
 

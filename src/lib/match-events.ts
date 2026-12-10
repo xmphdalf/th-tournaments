@@ -150,11 +150,15 @@ export async function appendMatchEvent(
       nextSide: true,
       winnerEntryId: true,
       score: true,
-      game: { select: { sport: true } },
+      game: { select: { sport: true, tournament: { select: { endedAt: true } } } },
       events: { orderBy: { seq: "asc" } },
     },
   });
   if (match.game.sport === "CRICKET") throw new ScoringError("Cricket isn't scored here.");
+  // An ended tournament is read-only (requirements §2); Reopen it to change a match.
+  if (match.game.tournament.endedAt) {
+    throw new ScoringError("This tournament has ended. Reopen it to change its matches.");
+  }
   const info: MatchInfo = {
     sport: match.game.sport as Sport,
     bestOf: match.bestOf,

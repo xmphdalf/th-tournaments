@@ -19,7 +19,11 @@ export function istToday(now = new Date()): Date {
  */
 export function openTournament(client: Reader = db, now = new Date(), excludeId?: string) {
   return client.tournament.findFirst({
-    where: { endsOn: { gte: istToday(now) }, ...(excludeId ? { id: { not: excludeId } } : {}) },
+    where: {
+      endsOn: { gte: istToday(now) },
+      endedAt: null,
+      ...(excludeId ? { id: { not: excludeId } } : {}),
+    },
     orderBy: { startsOn: "asc" },
   });
 }
@@ -35,6 +39,11 @@ export async function whyNoNewTournament(client: Reader = db, now = new Date()) 
 /** Another tournament whose dates overlap these, for edits. */
 export function overlapping(client: Reader, startsOn: Date, endsOn: Date, excludeId: string) {
   return client.tournament.findFirst({
-    where: { id: { not: excludeId }, startsOn: { lte: endsOn }, endsOn: { gte: startsOn } },
+    where: {
+      id: { not: excludeId },
+      endedAt: null,
+      startsOn: { lte: endsOn },
+      endsOn: { gte: startsOn },
+    },
   });
 }

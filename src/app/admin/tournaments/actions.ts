@@ -1,11 +1,19 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { PLAYABLE_SPORTS, SPORT_ENTRY_TYPES, SPORT_NAME } from "@/lib/games";
 import { applyImport, fillAddedGames } from "@/lib/import/apply";
 import { planImport } from "@/lib/import/plan";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
+import {
+  deleteTournament,
+  endTournament,
+  LifecycleError,
+  reopenTournament,
+} from "@/lib/tournament-lifecycle";
 import { overlapping, whyNoNewTournament } from "@/lib/tournament-rules";
 
 /** A refusal the admin can act on, shown as the form error. */
@@ -231,4 +239,50 @@ export async function addSportGames(formData: FormData): Promise<AddResult> {
     }
     throw error;
   }
+}
+
+export type LifecycleState = { error: string; typed?: string } | undefined;
+
+const lifecycleInput = z.object({ tournamentId: z.string().min(1) });
+
+/** End, Reopen or Delete (10 Dec): the admin is checked here, the rules in tournament-lifecycle. */
+async function lifecycle(
+  formData: FormData,
+  work: (tournamentId: string) => Promise<string | void>,
+): Promise<LifecycleState | { done: string | void }> {
+  try {
+    requireAdmin(await getViewer());
+    const { tournamentId } = lifecycleInput.parse({ tournamentId: formData.get("tournamentId") });
+    return { done: await work(tournamentId) };
+  } catch (error) {
+    if (error instanceof Forbidden || error instanceof LifecycleError) {
+      return { error: error.message, typed: String(formData.get("confirm") ?? "") };
+    }
+    if (error instanceof z.ZodError) return { error: "That didn't work." };
+    throw error;
+  }
+}
+
+export async function endTournamentAction(_prev: LifecycleState, formData: FormData) {
+  const r = await lifecycle(formData, (id) => db.$transaction((tx) => endTournament(tx, id)));
+  if (r && "error" in r) return r;
+  revalidatePath("/", "layout");
+  redirect("/admin");
+}
+
+export async function reopenTournamentAction(_prev: LifecycleState, formData: FormData) {
+  const r = await lifecycle(formData, (id) => db.$transaction((tx) => reopenTournament(tx, id)));
+  if (r && "error" in r) return r;
+  revalidatePath("/", "layout");
+  redirect("/admin");
+}
+
+export async function deleteTournamentAction(_prev: LifecycleState, formData: FormData) {
+  const typed = String(formData.get("confirm") ?? "");
+  const r = await lifecycle(formData, (id) =>
+    db.$transaction((tx) => deleteTournament(tx, id, typed), { timeout: 30_000 }),
+  );
+  if (r && "error" in r) return r;
+  revalidatePath("/", "layout");
+  redirect("/admin");
 }

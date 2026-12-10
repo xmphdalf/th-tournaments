@@ -118,6 +118,8 @@ model Tournament {
   endsOn    DateTime @db.Date
   /// Sports it runs. Singles/doubles are picked in each sport's set-up (Game rows).
   sports    Sport[]  @default([])
+  /// Ended early by an admin (End tournament). Null: it runs to its end date. Reopen clears it.
+  endedAt   DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

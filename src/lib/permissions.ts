@@ -29,7 +29,9 @@ export async function getViewer(requestHeaders?: Headers): Promise<Viewer | null
         select: {
           scoring: true,
           registrations: {
-            where: { tournament: { startsOn: { lte: today }, endsOn: { gte: today } } },
+            where: {
+              tournament: { startsOn: { lte: today }, endsOn: { gte: today }, endedAt: null },
+            },
           },
         },
       },
