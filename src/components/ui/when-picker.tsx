@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/cn";
-import { FIRST_MATCH_TIMES } from "@/lib/fixtures";
+import { FIRST_MATCH_TIMES, timeLabel } from "@/lib/fixtures";
 import { DatePicker, shortDayLabel } from "./date-picker";
 
 /**
@@ -28,12 +28,7 @@ function istParts(iso: string): { day: string; minutes: number } {
   return { day, minutes: h! * 60 + m! };
 }
 
-export function timeLabel(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
-}
+export { timeLabel };
 
 /** "Tue 8 Dec, 2:30 pm" (the year only when it isn't this year), or "" without a day. */
 export function whenText(day: string, minutes: number): string {

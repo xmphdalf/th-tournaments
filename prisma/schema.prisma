@@ -120,6 +120,11 @@ model Tournament {
   sports    Sport[]  @default([])
   /// Ended early by an admin (End tournament). Null: it runs to its end date. Reopen clears it.
   endedAt   DateTime?
+  /// Daily window for matches, minutes after midnight IST (10 Dec): first start, last finish.
+  dayStart  Int        @default(1080)
+  dayEnd    Int        @default(1320)
+  /// Days off inside the dates: no match is generated on them.
+  daysOff   DateTime[] @default([]) @db.Date
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -230,6 +235,8 @@ model Game {
   /// Generated times use Saturdays and Sundays too. Off: weekdays only (an admin can still
   /// move a match to a weekend by hand).
   weekends           Boolean     @default(false)
+  /// One match's slot in minutes: 15, 30, 45 or 60 (10 Dec).
+  matchMinutes       Int         @default(30)
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
 

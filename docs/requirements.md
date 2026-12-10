@@ -115,11 +115,11 @@ For a sport with two kinds (Table Tennis, Carrom), **Set up** first asks which g
    - **Groups** only.
 
    Show the consequence, e.g. "5 pairs · 10 league matches + 1 final · each pair plays 4 · about 4½ hours of board time".
-3. **When and where.** Set start and end dates, the number of tables or boards (venues), the time of the first match each day (6:00 pm, after work, by default) and whether weekends are included (off by default).
+3. **When and where.** Set start and end dates, the number of tables or boards (venues), the time of the first match each day (inside the tournament's hours, from their start by default), the **match length** (15, 30, 45 or 60 minutes; 30 by default) and whether weekends are included (off by default).
 4. **Rules.** Use the sport defaults from §7. "Edit" opens the rules editor: points (goals) to win a game, best of for group, knockout and final matches, the foosball decider cap and the carrom queen limit. Also set the **default scoring mode**, Simple or Detailed; scorers can switch.
 5. **Generate N fixtures.** This creates the matches:
    - Later knockout rounds start as **Waiting**, with sources like "Winner of QF 2".
-   - Times and venues are spread across the date range so that nobody plays two matches at once. Matches start on the half hour from the first-match time, for up to 7 hours and never after 9:30 pm, on weekdays only unless weekends are included. An admin can still move any match to any day and time in Edit match.
+   - Times and venues are spread across the date range so that nobody plays two matches at once. Matches start one match length apart from the first-match time and finish by the tournament's end time, on weekdays only unless weekends are included, and never on the tournament's days off. An admin can still move any match to any day and time in Edit match.
 
 **Standings** (groups and round robin):
 - A win is 2 points and a loss is 0.
@@ -313,6 +313,11 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
     - **Delete tournament** removes it for good with its games, matches, results and registrations; people and logins stay. The dialog shows what goes and asks the admin to type the phrase it shows, "delete [tournament name]" (capitals and the "·" don't matter). Allowed even when matches have results; the dialog counts them.
     - To rehearse a real tournament, create it, simulate it, then Delete it (or Redo the draw per game) and start clean. Only one tournament runs at a time (§2); two at once was considered and not chosen.
   - **Admins (10 Dec):** an admin can make someone an admin, or remove another admin's access, with the Admin tick in People › Edit. Rules: nobody removes their own admin access ("Ask another admin"); only someone who already has an account can be made admin (sign-up refuses admin emails, so marking first would lock them out); there is always at least one admin. The change applies on their next page load.
+  - **Tournament hours, days off and match length (10 Dec):**
+    - New/Edit tournament sets **Matches from** and **Matches end by** (6:00–10:00 pm by default). Every game's matches go inside these hours; a game can still start later ("First match").
+    - **Days off:** tap dates inside the tournament to keep them free (e.g. 29 Dec between 28 and 30 Dec). No game puts a match on them. Edit tournament refuses a day off that still has matches to play; move them first (Edit match, or Redo the draw if nothing is played).
+    - **Match length** per game in set-up: 15, 30, 45 or 60 minutes. Each match gets one slot that long; clashes across games use each game's length, and calendar entries last that long.
+    - These apply when fixtures are generated. Games already set up keep their times until Redo the draw; Edit match can still put a match at any day and time.
   - **Shared first names (10 Dec):** lists show first names, but when two people share one, every screen adds the surname's initial ("Raj N." and "Raj L."), or the whole surname if the initials match too. Found with the real Khel Mahakumbh list (two Rajs, two Priyanks, two Rutviks).
   - **Import wording (9 Dec):** a named partner who filled in the form but didn't tick that game is flagged "[Name] didn't sign up for [game]", not "isn't on the form".
 

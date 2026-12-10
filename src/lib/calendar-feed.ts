@@ -70,7 +70,7 @@ export async function feedFor(key: string, origin: string, now = new Date()) {
       entryA: named,
       entryB: named,
       feeders: { select: { label: true, nextSide: true, status: true, winnerEntryId: true } },
-      game: { select: { sport: true, entryType: true } },
+      game: { select: { sport: true, entryType: true, matchMinutes: true } },
     },
     orderBy: { scheduledAt: "asc" },
   });
@@ -98,7 +98,7 @@ export async function feedFor(key: string, origin: string, now = new Date()) {
         .filter(Boolean)
         .join(" · "),
       start: m.scheduledAt!,
-      minutes: 30,
+      minutes: m.game.matchMinutes,
       location: m.venue,
       details: matchDetails(`${origin}/matches/${m.id}`),
     };

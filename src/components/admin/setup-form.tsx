@@ -8,8 +8,8 @@ import type { EntryType, ScoringMode, Sport } from "@/generated/prisma/enums";
 import { generateGameFixtures } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
 import { shortNames } from "@/components/admin/names";
-import { DatePicker, dayLabel } from "@/components/ui/date-picker";
-import { FIRST_MATCH_TIMES, summarizeFixtures } from "@/lib/fixtures";
+import { DatePicker, dayLabel, shortDayLabel } from "@/components/ui/date-picker";
+import { firstMatchTimes, MATCH_LENGTHS, summarizeFixtures } from "@/lib/fixtures";
 import { timeLabel } from "@/components/ui/when-picker";
 import { FORMAT_CARD, listLabels } from "./names";
 import type { FormatChoice } from "./setup-rules";
@@ -50,6 +50,12 @@ export function SetupForm(props: {
   venueCount: number;
   /** First match of the day, minutes after midnight IST. */
   firstMatch: number;
+  /** One match's slot: 15, 30, 45 or 60 minutes. */
+  matchMinutes: number;
+  /** The tournament's daily hours and days off (10 Dec). */
+  dayStart: number;
+  dayEnd: number;
+  daysOff: string[];
   weekends: boolean;
   venueLabel: string;
   rules: { long: string; short: string };
@@ -69,7 +75,13 @@ export function SetupForm(props: {
   const [ends, setEnds] = useState(props.ends);
   const [venues, setVenues] = useState(String(props.venueCount));
   const [firstMatch, setFirstMatch] = useState(props.firstMatch);
+  const [matchMinutes, setMatchMinutes] = useState(props.matchMinutes);
   const [weekends, setWeekends] = useState(props.weekends);
+  const startTimes = firstMatchTimes(props.dayStart, props.dayEnd, matchMinutes);
+  // Only lengths that fit at least one match in the tournament's hours.
+  const lengths = MATCH_LENGTHS.filter(
+    (m) => firstMatchTimes(props.dayStart, props.dayEnd, m).length > 0,
+  );
   const [mode, setMode] = useState<ScoringMode>(props.mode);
   const [format, setFormat] = useState<FormatChoice>(props.format);
   const [choosing, setChoosing] = useState(false);
@@ -96,11 +108,12 @@ export function SetupForm(props: {
         entryType: props.entryType,
         ...format,
         entryIds: entries.map((e) => e.join("+")),
+        matchMinutes,
       });
     } catch (e) {
       return { error: e instanceof Error ? e.message : "These fixtures can't be made." };
     }
-  }, [entries, props.sport, props.entryType, format]);
+  }, [entries, props.sport, props.entryType, format, matchMinutes]);
 
   const parts = "text" in summary ? summary.text.split(" · ") : [];
   const phoneLine = parts.length
@@ -151,6 +164,7 @@ export function SetupForm(props: {
         ends: dayLabel(ends),
         venueCount: Number(venues),
         firstMatch,
+        matchMinutes,
         weekends,
         mode,
       });
@@ -377,14 +391,33 @@ export function SetupForm(props: {
               onChange={(e) => setFirstMatch(Number(e.target.value))}
               className={INPUT}
             >
-              {FIRST_MATCH_TIMES.map((m) => (
+              {startTimes.map((m) => (
                 <option key={m} value={m}>
                   {timeLabel(m)}
                 </option>
               ))}
             </select>
           </label>
-          <label className="col-span-2 flex min-h-12 items-center gap-3 rounded-xl border border-border px-3.5 py-2.5 text-[15px] font-semibold md:self-end">
+          <label className={LABEL}>
+            Match length
+            <select
+              value={matchMinutes}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setMatchMinutes(v);
+                const fits = firstMatchTimes(props.dayStart, props.dayEnd, v);
+                if (!fits.includes(firstMatch)) setFirstMatch(fits.at(-1) ?? props.dayStart);
+              }}
+              className={INPUT}
+            >
+              {lengths.map((m) => (
+                <option key={m} value={m}>
+                  {m === 60 ? "1 hour" : `${m} min`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="col-span-2 flex min-h-12 items-center gap-3 rounded-xl border border-border px-3.5 py-2.5 text-[15px] font-semibold md:col-span-1 md:self-end">
             <input
               type="checkbox"
               checked={weekends}
@@ -399,6 +432,11 @@ export function SetupForm(props: {
             </span>
           </label>
         </div>
+        <p className="m-0 text-[13px] text-muted md:text-[13.5px]">
+          Tournament hours {timeLabel(props.dayStart)} – {timeLabel(props.dayEnd)}
+          {props.daysOff.length ? ` · days off ${props.daysOff.map(shortDayLabel).join(", ")}` : ""}
+          . Change them on Edit tournament.
+        </p>
       </section>
 
       <section aria-labelledby="s5" className="flex flex-col gap-2.5 md:gap-3">

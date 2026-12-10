@@ -1049,3 +1049,108 @@ describe("crossGroupSeeds", () => {
     for (const m of ko) expect(m.seedA!.replace(/\d+$/, "")).not.toBe(m.seedB!.replace(/\d+$/, ""));
   });
 });
+
+describe("days off, daily window and match length (10 Dec)", () => {
+  const istDay = (d: Date) => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+  const istMin = (d: Date) => {
+    const x = new Date(d.getTime() + 330 * 60_000);
+    return x.getUTCHours() * 60 + x.getUTCMinutes();
+  };
+
+  it("never schedules on a day off", () => {
+    // Mon 28 – Thu 31 Dec 2026, Tue 29 off.
+    const { matches } = generateFixtures(
+      input({
+        format: "ROUND_ROBIN",
+        entryIds: ids(6),
+        venueCount: 1,
+        startsOn: new Date("2026-12-28"),
+        endsOn: new Date("2026-12-31"),
+        daysOff: [new Date("2026-12-29")],
+      }),
+    );
+    const days = new Set(matches.map((m) => istDay(m.scheduledAt)));
+    expect(days.has("2026-12-29")).toBe(false);
+    expect(days.has("2026-12-28") && days.has("2026-12-30")).toBe(true);
+  });
+
+  it("explains when every day is off", () => {
+    expect(() =>
+      generateFixtures(
+        input({
+          entryIds: ids(2),
+          startsOn: new Date("2026-12-28"),
+          endsOn: new Date("2026-12-28"),
+          daysOff: [new Date("2026-12-28")],
+        }),
+      ),
+    ).toThrow(/day off/);
+  });
+
+  it("puts 15-minute matches a quarter hour apart and keeps them inside the window", () => {
+    const { matches } = generateFixtures(
+      input({
+        format: "ROUND_ROBIN",
+        entryIds: ids(6),
+        venueCount: 1,
+        startsOn: new Date("2026-12-07"),
+        endsOn: new Date("2026-12-07"),
+        firstMatch: 16 * 60,
+        dayEnd: 21 * 60,
+        matchMinutes: 15,
+      }),
+    );
+    const mins = matches.map((m) => istMin(m.scheduledAt)).sort((a, b) => a - b);
+    expect(mins[0]).toBe(16 * 60);
+    expect(mins[1]).toBe(16 * 60 + 15);
+    expect(Math.max(...mins) + 15).toBeLessThanOrEqual(21 * 60);
+  });
+
+  it("ends 60-minute matches by the day's end time", () => {
+    const { matches } = generateFixtures(
+      input({
+        format: "ROUND_ROBIN",
+        entryIds: ids(4),
+        venueCount: 1,
+        startsOn: new Date("2026-12-07"),
+        endsOn: new Date("2026-12-09"),
+        firstMatch: 18 * 60,
+        dayEnd: 21 * 60,
+        matchMinutes: 60,
+      }),
+    );
+    for (const m of matches) expect(istMin(m.scheduledAt) + 60).toBeLessThanOrEqual(21 * 60);
+  });
+
+  it("sees a longer match in another game as overlapping, not just the same start", () => {
+    // Player p1 has a 30-minute match at 4:00 pm; this game's matches are 15 minutes.
+    const busy = [
+      {
+        at: new Date("2026-12-07T10:30:00Z"),
+        sport: "CARROM" as const,
+        venue: null,
+        people: ["p1"],
+        minutes: 30,
+      },
+    ];
+    const m = generateFixtures(
+      input({
+        entryIds: ["p1", "p2"],
+        startsOn: new Date("2026-12-07"),
+        endsOn: new Date("2026-12-07"),
+        firstMatch: 16 * 60,
+        matchMinutes: 15,
+        busy,
+      }),
+    ).matches[0]!;
+    expect(istMin(m.scheduledAt)).toBe(16 * 60 + 30);
+  });
+
+  it("refuses a first match too late for the day's end", () => {
+    expect(() =>
+      generateFixtures(
+        input({ entryIds: ids(2), firstMatch: 21 * 60, dayEnd: 21 * 60 + 30, matchMinutes: 45 }),
+      ),
+    ).toThrow(/too late/);
+  });
+});

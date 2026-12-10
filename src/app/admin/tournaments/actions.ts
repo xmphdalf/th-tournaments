@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { DAY_END_TIMES, FIRST_MATCH_TIMES } from "@/lib/fixtures";
+import { formatDate } from "@/lib/format";
 import { PLAYABLE_SPORTS, SPORT_ENTRY_TYPES, SPORT_NAME } from "@/lib/games";
 import { applyImport, fillAddedGames } from "@/lib/import/apply";
 import { planImport } from "@/lib/import/plan";
@@ -31,12 +33,27 @@ const schema = z
     startsOn: day,
     endsOn: day,
     sports: z.array(z.enum(PLAYABLE_SPORTS)).min(1, "Tick at least one sport."),
+    dayStart: z.coerce
+      .number()
+      .int()
+      .refine((m) => FIRST_MATCH_TIMES.includes(m), "Pick when matches start each day."),
+    dayEnd: z.coerce
+      .number()
+      .int()
+      .refine((m) => DAY_END_TIMES.includes(m), "Pick when matches end each day."),
+    daysOff: z.array(day).max(62),
     file: z
       .instanceof(File)
       .refine((f) => f.size <= MAX_FILE_BYTES, "That file is too big.")
       .optional(),
   })
-  .refine((v) => v.endsOn >= v.startsOn, { message: "The tournament ends before it starts." });
+  .refine((v) => v.endsOn >= v.startsOn, { message: "The tournament ends before it starts." })
+  .refine((v) => v.dayEnd >= v.dayStart + 30, {
+    message: "Matches end before they start. Pick a later end time.",
+  })
+  .refine((v) => v.daysOff.every((d) => d >= v.startsOn && d <= v.endsOn), {
+    message: "Days off must be inside the dates.",
+  });
 
 export type SaveResult = { ok: true; tournamentId: string } | { ok: false; error: string };
 
@@ -61,6 +78,9 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
       startsOn: formData.get("startsOn"),
       endsOn: formData.get("endsOn"),
       sports: formData.getAll("sports"),
+      dayStart: formData.get("dayStart"),
+      dayEnd: formData.get("dayEnd"),
+      daysOff: formData.getAll("daysOff"),
       file: raw instanceof File && raw.size > 0 ? raw : undefined,
     });
     const plan = v.file ? planImport(await v.file.text(), allowedDomain) : null;
@@ -73,6 +93,9 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
           startsOn: new Date(v.startsOn),
           endsOn: new Date(v.endsOn),
           sports: v.sports,
+          dayStart: v.dayStart,
+          dayEnd: v.dayEnd,
+          daysOff: [...new Set(v.daysOff)].sort().map((d) => new Date(d)),
         };
         // One tournament at a time (requirements §2), checked under a lock so two saves can't race.
         await tx.$executeRaw`LOCK TABLE "Tournament" IN SHARE ROW EXCLUSIVE MODE`;
@@ -99,6 +122,29 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
             throw new Refused(
               `${outside} ${outside === 1 ? "match still to play falls" : "matches still to play fall"} outside these dates. Move ${outside === 1 ? "it" : "them"} first, or pick dates that cover ${outside === 1 ? "it" : "them"}.`,
             );
+          }
+          // A day off means no match that day (10 Dec): matches still to play on it move first.
+          if (data.daysOff.length) {
+            const onOff = await tx.match.findMany({
+              where: {
+                game: { tournamentId: v.tournamentId },
+                status: { notIn: ["DONE", "WALKOVER"] },
+                OR: data.daysOff.map((d) => ({
+                  scheduledAt: {
+                    gte: new Date(d.getTime() - 330 * 60_000),
+                    lt: new Date(d.getTime() + (24 * 60 - 330) * 60_000),
+                  },
+                })),
+              },
+              select: { scheduledAt: true },
+            });
+            if (onOff.length) {
+              const days = [...new Set(onOff.map((m) => formatDate(m.scheduledAt!)))].join(", ");
+              const n = onOff.length;
+              throw new Refused(
+                `${n} ${n === 1 ? "match still to play is" : "matches still to play are"} on ${days}. Move ${n === 1 ? "it" : "them"} first (Edit match, or Redo the draw if nothing is played), or don't make it a day off.`,
+              );
+            }
           }
         }
         const t = v.tournamentId

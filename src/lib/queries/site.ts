@@ -462,7 +462,7 @@ export async function getHome(
       },
       select: {
         ...matchSelect,
-        game: { select: { sport: true, entryType: true } },
+        game: { select: { sport: true, entryType: true, matchMinutes: true } },
         entryA: {
           select: {
             ...entrySelect.select,
@@ -786,6 +786,7 @@ function calendarFor(
     scheduledAt: Date | null;
     noShowAt: Date | null;
     venue: string | null;
+    game: { matchMinutes: number };
   },
   game: string,
   a: string,
@@ -798,8 +799,8 @@ function calendarFor(
       .filter(Boolean)
       .join(" · "),
     start: m.scheduledAt,
-    // One fixture slot (src/lib/fixtures.ts).
-    minutes: 30,
+    // One fixture slot: the game's match length (src/lib/fixtures.ts).
+    minutes: m.game.matchMinutes,
     location: m.venue,
   };
 }
@@ -810,7 +811,7 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
     select: {
       ...matchSelect,
       rules: true,
-      game: { select: { id: true, sport: true, entryType: true } },
+      game: { select: { id: true, sport: true, entryType: true, matchMinutes: true } },
       scorer: { select: { name: true } },
       nextMatch: {
         select: {

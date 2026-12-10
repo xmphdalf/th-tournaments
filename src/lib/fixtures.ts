@@ -15,17 +15,35 @@ type MatchStatus = "WAITING" | "UPCOMING" | "LIVE" | "DONE" | "WALKOVER";
 // ───────────────────────── Constants ─────────────────────────
 
 /**
- * Matches start on the half hour from the game's first-match time (IST, set in set-up; after
- * work by default) for up to 7 hours, and never after 9:30 pm, so no day runs late.
+ * Matches start back to back, one match length apart, from the game's first-match time (IST,
+ * after work by default) until the tournament's daily end time (10 Dec). Without one, a day
+ * runs for up to 7 hours and ends by 10:00 pm.
  */
 export const DEFAULT_FIRST_MATCH = 18 * 60;
 /** The first-match times set-up offers: 7:00 am to 9:30 pm. */
 export const FIRST_MATCH_TIMES = Array.from({ length: 30 }, (_, i) => 7 * 60 + i * 30);
-const LAST_START = 21 * 60 + 30;
+/** The tournament's "matches end by" times: 8:00 am to 11:00 pm. */
+export const DAY_END_TIMES = Array.from({ length: 31 }, (_, i) => 8 * 60 + i * 30);
+export const DEFAULT_DAY_END = 22 * 60;
+/** Match lengths set-up offers (10 Dec). Each match gets one slot this long. */
+export const MATCH_LENGTHS = [15, 30, 45, 60] as const;
+export const DEFAULT_MATCH_MINUTES = 30;
+/** The tournament's daily window by default: 6:00 pm to 10:00 pm. */
+export const DEFAULT_DAY_START = 18 * 60;
+
+/** "4:00 pm" for minutes after midnight. */
+export function timeLabel(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+}
+
+/** First-match times inside the tournament's window: from its start, early enough for a match. */
+export function firstMatchTimes(dayStart: number, dayEnd: number, matchMinutes = 15): number[] {
+  return FIRST_MATCH_TIMES.filter((m) => m >= dayStart && m + matchMinutes <= dayEnd);
+}
 const DAY_LENGTH = 7 * 60;
-const SLOT_MINUTES = 30;
-/** Board time per match for the "about 4½ hours of board time" line. */
-const MATCH_MINUTES = 25;
 const IST_OFFSET_MINUTES = 330;
 
 const VENUE_NAME: Record<Sport, string> = {
@@ -69,11 +87,17 @@ export interface FixtureInput {
    * The tournament's other matches that already have a time: their people can't play then, and
    * their venue (in the same sport, which shares tables, boards or courts) is taken.
    */
-  busy?: { at: Date; sport: Sport; venue: string | null; people: string[] }[];
+  busy?: { at: Date; sport: Sport; venue: string | null; people: string[]; minutes?: number }[];
   /** No match before this moment (now, when generating), so none lands in the past. */
   notBefore?: Date;
   /** First match of the day, in minutes after midnight IST. Default: 6:00 pm, after work. */
   firstMatch?: number;
+  /** The tournament's daily end: the last match finishes by this time (minutes, IST). */
+  dayEnd?: number;
+  /** Days off: no match on these dates (`@db.Date`, the tournament's picked rest days). */
+  daysOff?: Date[];
+  /** How long one match takes, in minutes: its slot. Default 30. */
+  matchMinutes?: number;
   /** Also use Saturdays and Sundays. Off by default: matches go on weekdays only. */
   weekends?: boolean;
 }
@@ -388,10 +412,15 @@ function playDays(input: FixtureInput): number[] {
   const first = dayNumber(input.startsOn);
   const last = dayNumber(input.endsOn);
   if (last < first) throw new Error("The end date can't be before the start date.");
+  const off = new Set((input.daysOff ?? []).map(dayNumber));
   const out: number[] = [];
   for (let d = first; d <= last; d++) {
     const weekday = new Date(d * 86_400_000).getUTCDay(); // 0 Sunday … 6 Saturday
+    if (off.has(d)) continue;
     if (input.weekends || (weekday !== 0 && weekday !== 6)) out.push(d);
+  }
+  if (out.length === 0 && off.size > 0) {
+    throw new Error("Every day is a day off or a weekend. Change the days off or the dates.");
   }
   if (out.length === 0) {
     throw new Error(
@@ -402,11 +431,22 @@ function playDays(input: FixtureInput): number[] {
 }
 
 /** Minutes after midnight IST of each half-hour start in a day. */
+function matchLength(input: FixtureInput): number {
+  const m = input.matchMinutes ?? DEFAULT_MATCH_MINUTES;
+  if (!(MATCH_LENGTHS as readonly number[]).includes(m)) throw new Error("Pick a match length.");
+  return m;
+}
+
 function dayStarts(input: FixtureInput): number[] {
   const first = input.firstMatch ?? DEFAULT_FIRST_MATCH;
   if (!FIRST_MATCH_TIMES.includes(first)) throw new Error("Pick a first-match time.");
+  const length = matchLength(input);
+  const end = input.dayEnd ?? Math.min(first + DAY_LENGTH, DEFAULT_DAY_END);
   const out: number[] = [];
-  for (let t = first; t <= LAST_START && t < first + DAY_LENGTH; t += SLOT_MINUTES) out.push(t);
+  for (let t = first; t + length <= end; t += length) out.push(t);
+  if (!out.length) {
+    throw new Error("The first match starts too late to finish before the day's end time.");
+  }
   return out;
 }
 
@@ -471,17 +511,19 @@ function placeOnCalendar(
       if (at >= earliest) times.push(at);
     }
   }
-  // What's taken at each time: people and venue names.
-  const people = new Map<number, Set<string>>();
-  const venues = new Map<number, Set<string>>();
-  const take = (at: number, who: string[], venue: string | null) => {
-    const p = people.get(at) ?? new Set<string>();
-    who.forEach((x) => p.add(x));
-    people.set(at, p);
-    if (venue) venues.set(at, (venues.get(at) ?? new Set<string>()).add(venue));
-  };
+  // What's taken, as time ranges: other games' matches can be longer or shorter (10 Dec).
+  const length = matchLength(input) * 60_000;
+  const taken: { from: number; to: number; who: Set<string>; venue: string | null }[] = [];
+  const take = (at: number, ms: number, who: string[], venue: string | null) =>
+    taken.push({ from: at, to: at + ms, who: new Set(who), venue });
+  const overlapping = (at: number) => taken.filter((t) => t.from < at + length && at < t.to);
   for (const b of input.busy ?? []) {
-    take(b.at.getTime(), b.people, b.sport === input.sport ? b.venue : null);
+    take(
+      b.at.getTime(),
+      (b.minutes ?? DEFAULT_MATCH_MINUTES) * 60_000,
+      b.people,
+      b.sport === input.sport ? b.venue : null,
+    );
   }
   const who = (entry: string | null) =>
     entry === null ? [] : (input.entryPeople?.[entry] ?? [entry]);
@@ -499,9 +541,10 @@ function placeOnCalendar(
     let venue = "";
     for (let i = from; i < times.length && found < 0; i++) {
       const at = times[i]!;
-      if (players.some((x) => people.get(at)?.has(x))) continue;
+      const near = overlapping(at);
+      if (players.some((x) => near.some((t) => t.who.has(x)))) continue;
       for (let n = 1; n <= input.venueCount; n++) {
-        if (!venues.get(at)?.has(`${noun} ${n}`)) {
+        if (!near.some((t) => t.venue === `${noun} ${n}`)) {
           found = i;
           venue = `${noun} ${n}`;
           break;
@@ -510,7 +553,7 @@ function placeOnCalendar(
     }
     if (found < 0) return null;
     const at = times[found]!;
-    take(at, players, venue);
+    take(at, length, players, venue);
     index.set(m.key, found);
     if (m.stage === "GROUP") leagueEnd = Math.max(leagueEnd, found);
     const both = m.entryAId !== null && m.entryBId !== null;
@@ -539,7 +582,7 @@ function plural(n: number, word: string): string {
 /** The "Format" card line on the set-up screen. Needs no dates or venues. */
 export function summarizeFixtures(
   input: Pick<FixtureInput, "sport" | "entryType" | "format" | "entryIds"> &
-    Partial<Pick<FixtureInput, "groupCount" | "advancePerGroup">>,
+    Partial<Pick<FixtureInput, "groupCount" | "advancePerGroup" | "matchMinutes">>,
 ): FixtureSummary {
   const { matches, groups } = buildStructure({
     ...input,
@@ -556,7 +599,9 @@ export function summarizeFixtures(
     ? { min: Math.min(...sizes) - 1, max: Math.max(...sizes) - 1 }
     : { min: 0, max: 0 };
   const total = matches.length;
-  const boardHours = Math.round(((total * MATCH_MINUTES) / 60) * 2) / 2;
+  // About a match length each, less a little changeover time.
+  const each = (input.matchMinutes ?? DEFAULT_MATCH_MINUTES) - 5;
+  const boardHours = Math.round(((total * each) / 60) * 2) / 2;
 
   const noun = ENTRY_NOUN[input.entryType];
   const knockoutWord = input.format === "ROUND_ROBIN_THEN_FINAL" ? "final" : "knockout match";

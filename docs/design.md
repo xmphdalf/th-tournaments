@@ -74,7 +74,8 @@ Use this copy exactly.
   - "Result edited by [admin]"
   - "Save and reset [match]"
   - "Games already set up keep their fixtures."
-- **Set-up times:** "First match" (a half-hour list, 6:00 pm by default) · "Include weekends" with "Off: matches go Monday to Friday. You can still move one to a weekend."
+- **Set-up times:** "First match" (a half-hour list inside the tournament's hours) · "Match length" (15 min · 30 min · 45 min · 1 hour) · "Include weekends" with "Off: matches go Monday to Friday. You can still move one to a weekend." · note "Tournament hours 4:00 pm – 10:00 pm · days off Tue 29 Dec. Change them on Edit tournament."
+- **Tournament hours (10 Dec):** "Matches from" · "Matches end by" · "Every game plays inside these hours. A game can still start later." · "Days off" with "Tap a day to keep it free. No game puts a match on it." (chip "Tue 29 Dec · off"), or "Pick the dates first." before the dates are set.
 - **People › Edit:** "Admin · can manage tournaments, people and results" · locked notes "You can't remove your own admin access. Ask another admin." and "They need to sign in once before they can be an admin."
 - **End or delete (Edit tournament, 10 Dec):** section "End or delete" · "End tournament" (sheet "End [name]?", button "End [name]") · "Reopen tournament" · "Delete tournament" (sheet "Delete [name]?", "To confirm, type delete [name]", hint "Capitals and the "·" don't matter.", button "Delete for good").
 - **Header links:** Manage · Score matches (on phone: Score) · View site.

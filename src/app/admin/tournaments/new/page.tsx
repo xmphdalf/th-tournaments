@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { DEFAULT_DAY_END, DEFAULT_DAY_START } from "@/lib/fixtures";
 import { PLAYABLE_SPORTS } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
 import { whyNoNewTournament } from "@/lib/tournament-rules";
@@ -21,6 +22,9 @@ export default async function AdminTournamentsNewPage() {
           name: "",
           startsOn: "",
           endsOn: "",
+          dayStart: DEFAULT_DAY_START,
+          dayEnd: DEFAULT_DAY_END,
+          daysOff: [],
           sports: [...PLAYABLE_SPORTS],
           lastImport: null,
         }}

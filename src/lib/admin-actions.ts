@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { entryName, firstName, resetPlayers } from "@/components/admin/names";
 import { parseDay, parseWhen } from "@/components/admin/when";
-import { FIRST_MATCH_TIMES } from "@/lib/fixtures";
+import { FIRST_MATCH_TIMES, MATCH_LENGTHS } from "@/lib/fixtures";
 import { gameName } from "@/lib/games";
 import {
   AdminError,
@@ -73,6 +73,10 @@ const GenerateBody = z.object({
     .number()
     .int()
     .refine((m) => FIRST_MATCH_TIMES.includes(m), "Pick a first-match time."),
+  matchMinutes: z
+    .number()
+    .int()
+    .refine((m) => (MATCH_LENGTHS as readonly number[]).includes(m), "Pick a match length."),
   weekends: z.boolean(),
   mode: z.enum(["SIMPLE", "DETAILED"]),
 });
@@ -99,6 +103,7 @@ export async function generateGameFixtures(
         endsOn,
         venueCount: input.venueCount,
         firstMatch: input.firstMatch,
+        matchMinutes: input.matchMinutes,
         weekends: input.weekends,
         mode: input.mode,
       }),
@@ -159,28 +164,35 @@ export async function checkClash(
   const match = await db.match.findUnique({
     where: { id: z.string().min(1).parse(matchId) },
     select: {
-      game: { select: { sport: true, tournamentId: true } },
+      game: { select: { sport: true, tournamentId: true, matchMinutes: true } },
       entryA: members,
       entryB: members,
     },
   });
   if (!match) return null;
-  const others = await db.match.findMany({
+  // Matches overlap when their slots do: each game has its own match length (10 Dec).
+  const mine = match.game.matchMinutes * 60_000;
+  const longest = 60 * 60_000;
+  const candidates = await db.match.findMany({
     where: {
       id: { not: matchId },
-      scheduledAt: at,
+      scheduledAt: { gt: new Date(at.getTime() - longest), lt: new Date(at.getTime() + mine) },
       status: { notIn: ["DONE", "WALKOVER"] },
       game: { tournamentId: match.game.tournamentId },
     },
     select: {
       label: true,
       venue: true,
-      game: { select: { sport: true, entryType: true } },
+      scheduledAt: true,
+      game: { select: { sport: true, entryType: true, matchMinutes: true } },
       entryA: members,
       entryB: members,
     },
   });
-  const mine = new Map(
+  const others = candidates.filter(
+    (o) => o.scheduledAt!.getTime() + o.game.matchMinutes * 60_000 > at.getTime(),
+  );
+  const players = new Map(
     [...(match.entryA?.members ?? []), ...(match.entryB?.members ?? [])].map((m) => [
       m.personId,
       m.person.name,
@@ -192,7 +204,7 @@ export async function checkClash(
     if (o.game.sport === match.game.sport && o.venue === venue)
       notes.push(`${venue} is taken then by ${what}.`);
     const both = [...(o.entryA?.members ?? []), ...(o.entryB?.members ?? [])]
-      .filter((m) => mine.has(m.personId))
+      .filter((m) => players.has(m.personId))
       .map((m) => firstName(m.person.name));
     if (both.length)
       notes.push(`${both.join(" and ")} ${both.length === 1 ? "plays" : "play"} then in ${what}.`);

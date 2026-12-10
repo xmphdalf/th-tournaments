@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
-import { DatePicker } from "@/components/ui/date-picker";
+import { DatePicker, parseIso, shortDayLabel, toIso } from "@/components/ui/date-picker";
+import { timeLabel } from "@/components/ui/when-picker";
+import { DAY_END_TIMES, FIRST_MATCH_TIMES } from "@/lib/fixtures";
 import { gameName, PLAYABLE_SPORTS, SPORT_NAME, type PlayableSport } from "@/lib/games";
 import { previewRegistrations, type ImportPreview } from "@/lib/import-actions";
 import { EVENT_GAMES } from "@/lib/import/plan";
@@ -20,6 +22,11 @@ export type TournamentFormValues = {
   /** YYYY-MM-DD */
   startsOn: string;
   endsOn: string;
+  /** Daily window for matches, minutes after midnight IST (10 Dec). */
+  dayStart: number;
+  dayEnd: number;
+  /** YYYY-MM-DD dates with no matches. */
+  daysOff: string[];
   sports: PlayableSport[];
   /** Edit mode: sports with a game already set up, which can't be unticked, and their status. */
   lockedSports?: Partial<Record<PlayableSport, "Running" | "Ended">>;
@@ -81,6 +88,20 @@ function eventName(e: EventKey) {
   return gameName(g.sport as Sport, g.entryType as EntryType);
 }
 
+/** Every date from start to end, as YYYY-MM-DD; none when the dates aren't picked yet. */
+function datesBetween(start: string, end: string): string[] {
+  const a = parseIso(start);
+  const b = parseIso(end);
+  if (!a || !b) return [];
+  const out: string[] = [];
+  const last = Date.UTC(b.y, b.m, b.d);
+  for (let t = Date.UTC(a.y, a.m, a.d); t <= last && out.length < 62; t += 86_400_000) {
+    const d = new Date(t);
+    out.push(toIso({ y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate() }));
+  }
+  return out;
+}
+
 function count(n: number, one: string, many = `${one}s`) {
   return `${n} ${n === 1 ? one : many}`;
 }
@@ -123,6 +144,11 @@ export function TournamentForm({
   const games = TICKABLE.filter((k) => sports.some((sp) => sp === EVENT_GAMES[k].sport));
   const [startsOn, setStartsOn] = useState(initial.startsOn);
   const [endsOn, setEndsOn] = useState(initial.endsOn);
+  const [dayStart, setDayStart] = useState(initial.dayStart);
+  const [dayEnd, setDayEnd] = useState(initial.dayEnd);
+  const [daysOff, setDaysOff] = useState<string[]>(initial.daysOff);
+  const dates = datesBetween(startsOn, endsOn);
+  const offInRange = daysOff.filter((d) => dates.includes(d));
   const [file, setFile] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -236,6 +262,91 @@ export function TournamentForm({
               ariaLabel="Ends"
             />
           </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-[2fr_1fr_1fr] md:gap-3">
+          <label className={label}>
+            Matches from
+            <select
+              name="dayStart"
+              value={dayStart}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setDayStart(v);
+                if (dayEnd < v + 30) setDayEnd(Math.min(v + 4 * 60, DAY_END_TIMES.at(-1)!));
+              }}
+              className={cn(input, "bg-white")}
+            >
+              {FIRST_MATCH_TIMES.map((m) => (
+                <option key={m} value={m}>
+                  {timeLabel(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={label}>
+            Matches end by
+            <select
+              name="dayEnd"
+              value={dayEnd}
+              onChange={(e) => setDayEnd(Number(e.target.value))}
+              className={cn(input, "bg-white")}
+            >
+              {DAY_END_TIMES.filter((m) => m >= dayStart + 30).map((m) => (
+                <option key={m} value={m}>
+                  {timeLabel(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="col-span-2 m-0 text-[13px] text-muted md:order-first md:col-span-1 md:self-end md:pb-3.5 md:text-[13.5px]">
+            Every game plays inside these hours. A game can still start later.
+          </p>
+        </div>
+        <div
+          role="group"
+          aria-labelledby="days-off"
+          aria-describedby="days-off-hint"
+          className="flex flex-col gap-2"
+        >
+          <div>
+            <span id="days-off" className="text-[13px] font-semibold md:text-[13.5px]">
+              Days off
+            </span>
+            <span id="days-off-hint" className="block text-[13px] text-muted md:text-[13.5px]">
+              {dates.length
+                ? "Tap a day to keep it free. No game puts a match on it."
+                : "Pick the dates first."}
+            </span>
+          </div>
+          {dates.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {dates.map((d) => {
+                const on = offInRange.includes(d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      setDaysOff(on ? daysOff.filter((x) => x !== d) : [...daysOff, d])
+                    }
+                    className={cn(
+                      "h-11 touch-manipulation rounded-full px-4 text-[14px] text-ink tabular",
+                      on
+                        ? "border-2 border-brand bg-select-bg font-bold"
+                        : "border border-border-strong bg-white font-semibold",
+                    )}
+                  >
+                    {shortDayLabel(d)}
+                    {on && <span className="font-semibold text-muted-2"> · off</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {offInRange.map((d) => (
+            <input key={d} type="hidden" name="daysOff" value={d} />
+          ))}
         </div>
       </section>
 

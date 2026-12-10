@@ -7,7 +7,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { ScoringMode } from "@/generated/prisma/enums";
 import { entryName } from "./names";
 import { formatWhen } from "@/lib/format";
-import { generateFixtures, resetsForEdit } from "@/lib/fixtures";
+import { firstMatchTimes, generateFixtures, resetsForEdit, timeLabel } from "@/lib/fixtures";
 import { appendMatchEvent } from "@/lib/match-events";
 import { parseWhen } from "./when";
 import { registrationsFor } from "./data";
@@ -25,6 +25,8 @@ export type GenerateInput = FormatChoice & {
   venueCount: number;
   /** First match of the day, minutes after midnight IST. */
   firstMatch: number;
+  /** One match's slot in minutes (15, 30, 45 or 60). */
+  matchMinutes: number;
   /** Generated times may use Saturdays and Sundays. */
   weekends: boolean;
   mode: ScoringMode;
@@ -41,10 +43,20 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       status: true,
       tournamentId: true,
       rules: true,
+      tournament: { select: { dayStart: true, dayEnd: true, daysOff: true } },
       _count: { select: { matches: true, entries: true } },
     },
   });
   if (!game) throw new AdminError("This game doesn't exist.");
+  // Every game plays inside the tournament's hours (10 Dec); a game can start later.
+  const hours = game.tournament;
+  if (
+    !firstMatchTimes(hours.dayStart, hours.dayEnd, input.matchMinutes).includes(input.firstMatch)
+  ) {
+    throw new AdminError(
+      `The first match has to fit inside the tournament's hours, ${timeLabel(hours.dayStart)} to ${timeLabel(hours.dayEnd)}.`,
+    );
+  }
   if (game.status !== "NOT_SET_UP" || game._count.matches > 0 || game._count.entries > 0) {
     throw new AdminError("This game is already set up.");
   }
@@ -80,7 +92,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
     select: {
       scheduledAt: true,
       venue: true,
-      game: { select: { sport: true } },
+      game: { select: { sport: true, matchMinutes: true } },
       entryA: members,
       entryB: members,
     },
@@ -89,6 +101,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
     at: m.scheduledAt!,
     sport: m.game.sport,
     venue: m.venue,
+    minutes: m.game.matchMinutes,
     people: [...(m.entryA?.members ?? []), ...(m.entryB?.members ?? [])].map((x) => x.personId),
   }));
   const entryPeople = Object.fromEntries(entryIds.map((id, i) => [id, input.entries[i]!]));
@@ -109,6 +122,9 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       endsOn: input.endsOn,
       venueCount: input.venueCount,
       firstMatch: input.firstMatch,
+      dayEnd: hours.dayEnd,
+      daysOff: hours.daysOff,
+      matchMinutes: input.matchMinutes,
       weekends: input.weekends,
     });
   } catch (error) {
@@ -164,6 +180,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       endsOn: input.endsOn,
       venueCount: input.venueCount,
       firstMatch: input.firstMatch,
+      matchMinutes: input.matchMinutes,
       weekends: input.weekends,
       defaultScoringMode: input.mode,
     },

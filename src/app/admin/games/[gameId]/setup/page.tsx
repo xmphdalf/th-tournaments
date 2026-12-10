@@ -6,6 +6,7 @@ import { SetupForm } from "@/components/admin/setup-form";
 import { suggestFormat, venueLabel } from "@/components/admin/setup-rules";
 import { AppHeader } from "@/components/shell/app-header";
 import { db } from "@/lib/db";
+import { firstMatchTimes, MATCH_LENGTHS } from "@/lib/fixtures";
 import { gameName } from "@/lib/games";
 import { rulesOf, rulesText } from "@/lib/scoring/rules";
 
@@ -28,6 +29,16 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
   const back = tournamentShort(game.tournament.name);
   const name = gameName(game.sport, game.entryType);
   const rules = rulesOf(game.sport, game.rules);
+  // Inside the tournament's hours (10 Dec): a first set-up starts with the tournament's start,
+  // a Redo keeps the game's own time while it still fits.
+  const t = game.tournament;
+  const fits = (m: number) => firstMatchTimes(t.dayStart, t.dayEnd, m).length > 0;
+  const matchMinutes = fits(game.matchMinutes)
+    ? game.matchMinutes
+    : ([...MATCH_LENGTHS].reverse().find(fits) ?? 15);
+  const times = firstMatchTimes(t.dayStart, t.dayEnd, matchMinutes);
+  const firstMatch =
+    game.startsOn && times.includes(game.firstMatch) ? game.firstMatch : (times[0] ?? t.dayStart);
 
   return (
     <>
@@ -62,7 +73,11 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
           starts={(game.startsOn ?? game.tournament.startsOn).toISOString().slice(0, 10)}
           ends={(game.endsOn ?? game.tournament.endsOn).toISOString().slice(0, 10)}
           venueCount={game.venueCount}
-          firstMatch={game.firstMatch}
+          firstMatch={firstMatch}
+          matchMinutes={matchMinutes}
+          dayStart={t.dayStart}
+          dayEnd={t.dayEnd}
+          daysOff={t.daysOff.map((d) => d.toISOString().slice(0, 10))}
           weekends={game.weekends}
           venueLabel={venueLabel(game.sport)}
           rules={rulesText(game.sport, rules)}
