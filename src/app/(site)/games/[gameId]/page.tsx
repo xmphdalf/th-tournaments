@@ -5,6 +5,7 @@ import { BracketCard, BracketColumns } from "@/components/site/bracket";
 import { MatchList } from "@/components/site/match-list";
 import { AppHeader } from "@/components/shell/app-header";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ScrollRow } from "@/components/ui/scroll-row";
 import { SportTile } from "@/components/ui/sport";
 import { cn } from "@/lib/cn";
 import { formatCalendarDate, formatDate, agree } from "@/lib/format";
@@ -168,7 +169,7 @@ function Header({ g, view }: { g: GamePage; view: View }) {
           )}
         </div>
       </div>
-      {g.events.length > 1 && pills("-mt-2 flex gap-2 md:hidden")}
+      {g.events.length > 1 && pills("-mt-2 flex flex-wrap gap-2 md:hidden")}
       {views.length > 0 && (
         <nav
           aria-label="View"
@@ -231,7 +232,7 @@ function Bracket({ g, round }: { g: GamePage; round?: string }) {
     <>
       <BracketColumns columns={g.bracket} />
       <section aria-label="Bracket" className="flex flex-col gap-3 md:hidden">
-        <nav aria-label="Stage" className="flex gap-2">
+        <ScrollRow label="Stage">
           {g.bracket.map((c) => (
             <Link
               key={c.round}
@@ -248,7 +249,7 @@ function Bracket({ g, round }: { g: GamePage; round?: string }) {
               {c.tab}
             </Link>
           ))}
-        </nav>
+        </ScrollRow>
         {picked.cards.map((c) => (
           <div key={c.id} className="flex flex-col gap-1.5">
             <BracketCard card={c} />

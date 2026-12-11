@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { checkClash, previewMatchEdit, saveMatchEdit, type EditPreview } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
+import { NAME_FIT } from "@/components/ui/fit";
 import { WhenPicker } from "@/components/ui/when-picker";
 import { listLabels } from "./names";
 
@@ -193,10 +194,14 @@ export function EditMatchForm(props: {
               The scorer picks each round&apos;s winner, so a round is 1–0.
             </p>
           )}
-          <div className="tabular grid grid-cols-[64px_1fr_1fr] items-center gap-x-2.5 gap-y-2 md:grid-cols-[70px_1fr_1fr] md:gap-x-3">
+          <div className="tabular grid grid-cols-[64px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2 md:grid-cols-[70px_minmax(0,1fr)_minmax(0,1fr)] md:gap-x-3">
             <span />
-            <span className="text-[13px] font-semibold text-muted">{props.names.a}</span>
-            <span className="text-[13px] font-semibold text-muted">{props.names.b}</span>
+            <span className="text-[13px] leading-tight font-semibold [overflow-wrap:anywhere] text-muted">
+              {props.names.a}
+            </span>
+            <span className="text-[13px] leading-tight font-semibold [overflow-wrap:anywhere] text-muted">
+              {props.names.b}
+            </span>
             {games.map((g, i) => (
               <div key={i} className="contents">
                 <span className="text-[13.5px] text-muted md:text-sm">Round {i + 1}</span>
@@ -264,6 +269,7 @@ export function EditMatchForm(props: {
                   onClick={() => setWithdrew(withdrew === s ? null : s)}
                   className={cn(
                     "h-12 rounded-xl bg-white text-[15px] font-semibold text-ink md:h-11 md:rounded-[10px] md:px-4 md:text-sm",
+                    NAME_FIT,
                     withdrew === s
                       ? "border-2 border-brand bg-select-bg"
                       : "border border-border-strong",

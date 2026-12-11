@@ -36,7 +36,8 @@ export function MatchList({ rows, third }: { rows: MatchRow[]; third: "round" | 
           >
             <span className="hidden text-[14px] text-muted md:block">{desktopWhen}</span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15.5px] md:text-[16px]">
+              {/* Phone: two lines, so both sides of a doubles match show in full. */}
+              <span className="line-clamp-2 text-[15.5px] md:block md:truncate md:text-[16px]">
                 <b className="font-semibold">{x.a}</b> <span className="text-muted">vs</span>{" "}
                 <b className="font-semibold">{x.b}</b>
               </span>
@@ -47,7 +48,8 @@ export function MatchList({ rows, third }: { rows: MatchRow[]; third: "round" | 
             </span>
             <span
               className={cn(
-                "text-[14px] font-semibold whitespace-nowrap tabular-nums md:justify-self-end",
+                // Phone: a long result ("Done · Nirav couldn't continue") wraps, names keep room.
+                "max-w-[45%] flex-none text-right text-[14px] font-semibold tabular-nums md:max-w-none md:justify-self-end md:whitespace-nowrap",
                 TONE[x.status],
               )}
             >

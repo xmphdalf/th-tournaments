@@ -13,6 +13,7 @@ import {
   type SwapPreview,
 } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
+import { NAME_FIT } from "@/components/ui/fit";
 
 // Hand edits after the fixtures (requirements §13, 8 Dec). No mocks of their own: they use the
 // Edit match sheet's fields, its "What changes" note and its footer (Admin-EditMatch).
@@ -125,7 +126,8 @@ export function SwapForm(props: {
                 aria-pressed={side === s.side}
                 onClick={() => setSide(s.side)}
                 className={cn(
-                  "h-12 truncate rounded-xl bg-white px-3 text-[15px] font-semibold text-ink md:h-11 md:rounded-[10px] md:text-sm",
+                  "h-12 rounded-xl bg-white text-[15px] font-semibold text-ink md:h-11 md:rounded-[10px] md:text-sm",
+                  NAME_FIT,
                   side === s.side
                     ? "border-2 border-brand bg-select-bg"
                     : "border border-border-strong",

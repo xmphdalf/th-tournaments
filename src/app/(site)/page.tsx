@@ -55,7 +55,7 @@ export default async function HomePage({
                 </Link>
               </span>
             </div>
-            <div className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-5 md:grid md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] md:gap-3 md:overflow-visible md:px-0">
+            <div className="flex snap-x snap-mandatory scroll-px-5 gap-2.5 overflow-x-auto px-5 md:grid md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] md:gap-3 md:overflow-visible md:px-0">
               {home.mine.map((m, i) => (
                 <MyMatchCard
                   key={m.id}
@@ -204,11 +204,12 @@ export default async function HomePage({
                 </span>
                 {/* Phone card */}
                 <span className="flex flex-col gap-2.5 rounded-card bg-surface p-4 md:hidden">
-                  <span className="flex justify-between text-[13px] text-muted">
+                  {/* Each half stays whole: on a narrow phone the score line drops under the title. */}
+                  <span className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-[13px] text-muted">
                     <span>{m.title}</span>
-                    <span className="tabular-nums">{m.now}</span>
+                    <span className="ml-auto whitespace-nowrap tabular-nums">{m.now}</span>
                   </span>
-                  <span className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                  <span className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
                     <span className="truncate text-[16px] font-semibold">{m.a}</span>
                     <span className="text-[24px] font-extrabold tabular-nums">{m.games}</span>
                     <span className="truncate text-right text-[16px] font-semibold">{m.b}</span>
@@ -292,12 +293,12 @@ function MyMatchCard({
       </Link>
       <span
         className={cn(
-          "pointer-events-none relative flex justify-between text-[14px]",
+          "pointer-events-none relative flex justify-between gap-3 text-[14px]",
           next ? "text-white/90" : "text-muted",
         )}
       >
         <b className={cn("font-bold", next ? "text-white" : "text-ink")}>{match.when}</b>
-        <span>{match.venue}</span>
+        <span className="text-right">{match.venue}</span>
       </span>
       {calendar && (
         <div className="relative z-10 self-start">

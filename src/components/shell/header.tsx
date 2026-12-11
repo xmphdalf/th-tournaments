@@ -39,13 +39,14 @@ const ADMIN_TABS: { id: AdminTab; label: string; href: string }[] = [
   { id: "people", label: "People", href: "/admin/people" },
 ];
 
-const linkClass = "inline-flex h-11 items-center px-1.5 text-sm font-semibold text-brand md:px-1";
+const linkClass =
+  "inline-flex h-11 flex-none items-center px-1.5 text-sm font-semibold text-brand md:px-1";
 
 function Label({ tone, children }: { tone: "admin" | "scorer"; children: string }) {
   return (
     <span
       className={cn(
-        "inline-flex h-[22px] items-center rounded-full px-2 text-[11.5px] font-bold md:h-6 md:px-[9px] md:text-xs",
+        "inline-flex h-[22px] flex-none items-center rounded-full px-2 text-[11.5px] font-bold md:h-6 md:px-[9px] md:text-xs",
         tone === "admin" ? "bg-ink text-white" : "bg-brand-tint text-brand-dark",
       )}
     >
@@ -120,7 +121,7 @@ export function Header({
         {back && (
           <Link
             href={back.href}
-            className="-ml-1.5 flex h-11 items-center gap-1 text-[15px] font-semibold text-ink md:hidden"
+            className="-ml-1.5 flex h-11 min-w-0 items-center gap-1 text-[15px] font-semibold text-ink md:hidden"
           >
             <svg
               width="20"
@@ -135,7 +136,8 @@ export function Header({
             >
               <path d="M15 5l-7 7 7 7" />
             </svg>
-            {back.label}
+            {/* A long tournament or game name is cut short, so the header stays one line. */}
+            <span className="min-w-0 truncate">{back.label}</span>
           </Link>
         )}
         {logo}

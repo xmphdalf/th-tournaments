@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
+import { NAME_FIT } from "@/components/ui/fit";
 import type { Side } from "@/lib/scoring/types";
 
 /** Scorer-NoShow: who isn't here, then report it to the admin. */
@@ -65,6 +66,7 @@ export function NoShowForm({
                 onClick={() => toggle(s)}
                 className={cn(
                   "h-14 touch-manipulation rounded-[14px] text-[16px] text-ink",
+                  NAME_FIT,
                   on
                     ? "border-2 border-brand bg-select-bg font-bold"
                     : "border border-border-strong bg-white font-semibold",

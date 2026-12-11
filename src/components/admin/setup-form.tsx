@@ -234,9 +234,9 @@ export function SetupForm(props: {
             single.map((p) => (
               <span
                 key={p.id}
-                className="flex h-[52px] items-center justify-between rounded-xl border border-dashed border-warn-dot bg-warn-bg pr-1.5 pl-3.5 text-[15px] font-semibold text-warn md:inline-flex md:h-11 md:justify-start md:gap-2 md:rounded-full md:text-[14.5px]"
+                className="flex h-[52px] items-center justify-between gap-2 rounded-xl border border-dashed border-warn-dot bg-warn-bg pr-1.5 pl-3.5 text-[15px] font-semibold text-warn md:inline-flex md:h-11 md:justify-start md:gap-2 md:rounded-full md:text-[14.5px]"
               >
-                {first(p.name)} · no partner
+                <span className="min-w-0 truncate">{first(p.name)} · no partner</span>
                 {picking === p.id ? (
                   <select
                     autoFocus
@@ -244,7 +244,7 @@ export function SetupForm(props: {
                     defaultValue=""
                     onChange={(e) => pairWith(p.id, e.target.value)}
                     onBlur={() => setPicking(null)}
-                    className="h-10 rounded-[10px] border border-border-strong bg-white px-2 text-sm font-semibold text-ink md:h-9 md:rounded-full"
+                    className="h-10 max-w-[55%] flex-none rounded-[10px] border border-border-strong bg-white px-2 text-sm font-semibold text-ink md:h-9 md:max-w-none md:rounded-full"
                   >
                     <option value="" disabled>
                       Pick partner
@@ -261,7 +261,7 @@ export function SetupForm(props: {
                   <button
                     type="button"
                     onClick={() => setPicking(p.id)}
-                    className="inline-flex h-10 items-center rounded-[10px] bg-white px-3 text-sm font-semibold text-brand md:h-9 md:rounded-full md:text-[13.5px]"
+                    className="inline-flex h-10 flex-none items-center rounded-[10px] bg-white px-3 text-sm font-semibold whitespace-nowrap text-brand md:h-9 md:rounded-full md:text-[13.5px]"
                   >
                     Pick partner
                   </button>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
+import { NAME_FIT } from "@/components/ui/fit";
 import type { Mode, Sport } from "@/lib/scoring/reduce";
 import type { Side } from "@/lib/scoring/types";
 
@@ -95,6 +96,7 @@ export function StartForm({
                 onClick={() => setFirst(s)}
                 className={cn(
                   "h-14 touch-manipulation rounded-[14px] text-[16px] text-ink md:h-[60px] md:text-[17px]",
+                  NAME_FIT,
                   radio(first === s),
                   first === s ? "font-bold" : "font-semibold",
                 )}

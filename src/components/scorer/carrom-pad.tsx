@@ -19,6 +19,7 @@ import {
   SaveError,
   useTapGuard,
 } from "./pad-parts";
+import { NAME_FIT } from "@/components/ui/fit";
 import { useMatchEvents } from "./use-match-events";
 import { headerGames, padView, sideName } from "./view";
 
@@ -170,6 +171,7 @@ export function CarromPad({
             onClick={() => set({ winner: s })}
             className={cn(
               "touch-manipulation rounded-xl md:h-[52px] md:text-[16px]",
+              NAME_FIT,
               detailed ? "h-12 text-[15px]" : "h-14 text-[16px]",
               w === s
                 ? "bg-brand font-bold text-white"
@@ -217,8 +219,10 @@ export function CarromPad({
       )}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="m-0 text-[17px] font-bold md:text-[20px]">Board {roundNo}</h2>
-        <span className="min-w-0 text-[12.5px] text-muted md:hidden">{history}</span>
+        <h2 className="m-0 flex-none text-[17px] font-bold whitespace-nowrap md:text-[20px]">
+          Board {roundNo}
+        </h2>
+        <span className="min-w-0 text-right text-[12.5px] text-muted md:hidden">{history}</span>
       </div>
       {winnerRadios}
       {detailed ? (
