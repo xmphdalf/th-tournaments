@@ -253,7 +253,11 @@ export function GameManage({
         )}
       </div>
 
-      <div className="hidden overflow-x-auto md:block">
+      {/*
+       * The table needs 960px, so it starts at lg (1024px). On a tablet (768 to 1023px) it cut
+       * off Scorer, Status and Edit; tablets get the phone's cards instead, two to a row.
+       */}
+      <div className="hidden overflow-x-auto lg:block">
         <table className="w-full min-w-[960px] border-collapse text-[15px]">
           <thead>
             <tr className="text-left text-[13px] text-muted">
@@ -322,7 +326,7 @@ export function GameManage({
         </table>
       </div>
 
-      <div className="flex flex-col gap-5 md:hidden">
+      <div className="flex flex-col gap-5 md:grid md:grid-cols-2 md:gap-4 lg:hidden">
         {rows.map((r) => (
           <article
             key={r.id}

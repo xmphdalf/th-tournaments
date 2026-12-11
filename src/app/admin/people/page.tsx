@@ -195,7 +195,7 @@ export default async function AdminPeoplePage({
         </ul>
 
         {/* Desktop table */}
-        <table className="hidden w-full border-collapse text-[15px] md:table">
+        <table className="hidden w-full border-collapse text-[15px] md:table [&_:is(th,td):not(:last-child)]:pr-4">
           <thead>
             <tr className="text-left text-[13px] text-muted">
               <th scope="col" className="pb-3 font-semibold">
@@ -233,7 +233,7 @@ export default async function AdminPeoplePage({
                   {p.email}
                   {p.notWorkEmail && <NotWorkEmail />}
                 </td>
-                <td className="py-3 text-muted-2 tabular-nums">{p.phone ?? "—"}</td>
+                <td className="py-3 whitespace-nowrap text-muted-2 tabular-nums">{p.phone ?? "—"}</td>
                 <td className="py-3">
                   <RoleChip role={p.role} />
                 </td>

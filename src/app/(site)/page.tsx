@@ -193,7 +193,7 @@ export default async function HomePage({
                 className="text-ink no-underline hover:text-ink"
               >
                 {/* Desktop row */}
-                <span className="hidden grid-cols-[160px_minmax(0,1fr)_auto_minmax(0,1fr)_160px] items-center gap-5 border-t border-divider py-5 md:grid">
+                <span className="hidden grid-cols-[120px_minmax(0,1fr)_auto_minmax(0,1fr)_120px] items-center gap-4 border-t border-divider py-5 md:grid lg:grid-cols-[160px_minmax(0,1fr)_auto_minmax(0,1fr)_160px] lg:gap-5">
                   <span className="text-[14px] text-muted">{m.title}</span>
                   <span className="truncate text-right text-[17px] font-semibold">{m.a}</span>
                   <span className="text-[26px] font-extrabold tracking-[0.02em] tabular-nums">
