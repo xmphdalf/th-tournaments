@@ -71,6 +71,19 @@
     overflow-x: clip;
   }
 
+  /*
+   * Second safety net (tablets): a box that scrolls sideways only holds in what is positioned
+   * inside it. Without this, an absolutely placed child, such as a table's `sr-only` column
+   * label, is placed against the page and stretches it past the screen (the admin game page
+   * was 932px wide on a 768px tablet). In the base layer, so a box's own `sticky` or
+   * `absolute` class still wins.
+   */
+  .overflow-x-auto,
+  .overflow-auto,
+  .overflow-x-scroll {
+    position: relative;
+  }
+
   a {
     color: var(--color-brand);
   }

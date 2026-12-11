@@ -74,6 +74,11 @@ export default async function MatchPageRoute({ params }: { params: Promise<{ mat
   );
 }
 
+/*
+ * The score panel puts names and score side by side from lg (1024px), not md: on a tablet held
+ * upright (768 to 1023px) a long name ("Annapurneshwari") next to the big score ran into it,
+ * so tablets keep the phone's names-above-score panel.
+ */
 function Side({ m, side, carrom }: { m: MatchPage; side: "a" | "b"; carrom: boolean }) {
   const name = side === "a" ? m.a : m.b;
   const bold = side === "a" ? m.boldA : m.boldB;
@@ -82,15 +87,15 @@ function Side({ m, side, carrom }: { m: MatchPage; side: "a" | "b"; carrom: bool
   return (
     <div className="text-center">
       {!carrom && (
-        <div className="mx-auto mb-3.5 hidden size-[72px] items-center justify-center rounded-full bg-white text-[22px] font-bold md:flex">
+        <div className="mx-auto mb-3.5 hidden size-[72px] items-center justify-center rounded-full bg-white text-[22px] font-bold lg:flex">
           {ini}
         </div>
       )}
-      <div className={cn("text-[20px] md:text-[28px]", bold ? "font-bold" : "font-medium")}>
+      <div className={cn("text-[20px] lg:text-[28px]", bold ? "font-bold" : "font-medium")}>
         {name}
       </div>
       {!carrom && (
-        <div className="mt-1 h-4 text-[12px] font-semibold text-brand md:mt-1.5 md:h-[18px] md:text-[13px]">
+        <div className="mt-1 h-4 text-[12px] font-semibold text-brand lg:mt-1.5 lg:h-[18px] lg:text-[13px]">
           {note}
         </div>
       )}
@@ -108,20 +113,20 @@ function Score({
   calendar: CalendarLinks | null;
 }) {
   const number = m.scoreline && (
-    <div className="text-[96px] leading-none font-extrabold tracking-[-0.04em] md:text-[120px]">
+    <div className="text-[96px] leading-none font-extrabold tracking-[-0.04em] lg:text-[120px]">
       {m.scoreline.a}
-      <span className="mx-3.5 font-normal text-faint md:mx-4">:</span>
+      <span className="mx-3.5 font-normal text-faint lg:mx-4">:</span>
       {m.scoreline.b}
     </div>
   );
   const big = !m.scoreline && m.big && (
     <>
-      <div className="text-center text-[30px] leading-[1.2] font-extrabold md:hidden">
+      <div className="text-center text-[30px] leading-[1.2] font-extrabold lg:hidden">
         {m.bigLines?.map((l) => (
           <div key={l}>{l}</div>
         ))}
       </div>
-      <div className="hidden text-[44px] leading-[1.1] font-extrabold tracking-[-0.02em] md:block">
+      <div className="hidden text-[44px] leading-[1.1] font-extrabold tracking-[-0.02em] lg:block">
         {m.big}
       </div>
     </>
@@ -129,23 +134,23 @@ function Score({
   return (
     <section
       aria-label="Score"
-      className="flex flex-col items-center gap-[18px] rounded-3xl bg-surface px-5 py-7 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center md:gap-6 md:rounded-[28px] md:px-10 md:py-12"
+      className="flex flex-col items-center gap-[18px] rounded-3xl bg-surface px-5 py-7 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-center lg:gap-6 lg:rounded-[28px] lg:px-10 lg:py-12"
     >
-      <div className="grid w-full grid-cols-2 md:contents">
-        <div className="md:order-1">
+      <div className="grid w-full grid-cols-2 lg:contents">
+        <div className="lg:order-1">
           <Side m={m} side="a" carrom={carrom} />
         </div>
-        <div className="md:order-3">
+        <div className="lg:order-3">
           <Side m={m} side="b" carrom={carrom} />
         </div>
       </div>
-      <div className="flex flex-col items-center gap-[18px] text-center md:order-2 md:block">
+      <div className="flex flex-col items-center gap-[18px] text-center lg:order-2 lg:block">
         {number}
         {big}
-        <div className="text-[14px] text-muted md:mt-3.5 md:text-[15px]">{m.sub}</div>
+        <div className="text-[14px] text-muted lg:mt-3.5 lg:text-[15px]">{m.sub}</div>
       </div>
       {calendar && (
-        <div className="md:order-4 md:col-span-3 md:justify-self-center">
+        <div className="lg:order-4 lg:col-span-3 lg:justify-self-center">
           <AddToCalendar google={calendar.google} ics={calendar.ics} />
         </div>
       )}
