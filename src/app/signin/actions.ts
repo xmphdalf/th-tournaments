@@ -5,15 +5,20 @@ import { redirect } from "next/navigation";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { safeNext } from "@/lib/signup/rules";
 
-/** Starts Google sign-in (work accounts only, checked in src/lib/auth.ts) and comes back home. */
-export async function signIn() {
+/**
+ * Starts Google sign-in (work accounts only, checked in src/lib/auth.ts) and comes back home,
+ * or to the sign-up page it started from (`next`, only /join/… pages).
+ */
+export async function signIn(formData?: FormData) {
+  const next = safeNext(formData?.get("next"));
   const res = await auth.api.signInSocial({
-    body: { provider: "google", callbackURL: "/" },
+    body: { provider: "google", callbackURL: next },
     headers: await headers(),
   });
   if (res.url) redirect(res.url);
-  redirect("/");
+  redirect(next);
 }
 
 export type PasswordState = { error: string } | undefined;
@@ -39,7 +44,7 @@ export async function signInWithPassword(
     if (error instanceof APIError) return { error: "That email and password don't match." };
     throw error;
   }
-  redirect("/");
+  redirect(safeNext(formData.get("next")));
 }
 
 const SignUpInput = z
@@ -82,7 +87,7 @@ export async function signUp(_prev: SignUpState, formData: FormData): Promise<Si
     }
     throw error;
   }
-  redirect("/");
+  redirect(safeNext(formData.get("next")));
 }
 
 /** Sign out and go to the sign-in page. */

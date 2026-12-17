@@ -154,6 +154,17 @@ export function TournamentForm({
   const [error, setError] = useState<string | null>(null);
   const [reading, startReading] = useTransition();
   const [saving, startSaving] = useTransition();
+  // New tournament: a sign-up link (17 Dec) or the CSV as before. Edit keeps the CSV here;
+  // its sign-up link is on Sign-ups.
+  const [way, setWay] = useState<"link" | "csv">(mode === "new" ? "link" : "csv");
+  const link = mode === "new" && way === "link";
+  const [closesOnPicked, setClosesOn] = useState<string | null>(null);
+  // Default: the day before it starts (closing at 6:00 pm, the select's default).
+  const closesOn =
+    closesOnPicked ??
+    (startsOn
+      ? new Date(Date.parse(`${startsOn}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+      : "");
 
   function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -188,7 +199,7 @@ export function TournamentForm({
     setError(null);
     startSaving(async () => {
       const res = await saveTournament(fd);
-      if (res.ok) router.push("/admin");
+      if (res.ok) router.push(link ? `/admin/tournaments/${res.tournamentId}/signups` : "/admin");
       else setError(res.error);
     });
   }
@@ -221,11 +232,13 @@ export function TournamentForm({
   const button =
     mode === "edit"
       ? "Save changes"
-      : preview
-        ? // Everyone on the form is imported (a cricket-only person is kept for later), so this
-          // matches the "41 people" line above, as in the mock.
-          `Create tournament · ${count(preview.people, "person", "people")}`
-        : "Create tournament";
+      : link
+        ? "Create and open sign-ups"
+        : preview
+          ? // Everyone on the form is imported (a cricket-only person is kept for later), so this
+            // matches the "41 people" line above, as in the mock.
+            `Create tournament · ${count(preview.people, "person", "people")}`
+          : "Create tournament";
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-[30px] md:gap-10">
@@ -414,139 +427,309 @@ export function TournamentForm({
             3 · Registrations
           </h2>
           <p className="mt-1.5 mb-0 text-[13px] text-muted md:text-[14px]">
-            <span className="md:hidden">Google Forms &gt; Responses &gt; Download (.csv)</span>
-            <span className="hidden md:inline">
-              In Google Forms: Responses &gt; Download responses (.csv). One row per person.
-            </span>
+            {mode === "new" ? (
+              "How will people sign up? You can add a CSV later on Edit tournament."
+            ) : (
+              <>
+                <span className="md:hidden">Google Forms &gt; Responses &gt; Download (.csv)</span>
+                <span className="hidden md:inline">
+                  In Google Forms: Responses &gt; Download responses (.csv). One row per person.
+                </span>
+              </>
+            )}
           </p>
         </div>
 
-        <div className="flex items-center gap-3 rounded-[14px] border border-border p-3.5 md:gap-3.5 md:px-[18px] md:py-4">
-          <FileIcon />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[14.5px] font-semibold md:text-[15px]">
-              {fileName ?? "No file yet"}
-            </span>
-            {(reading || fileText) && (
-              <span className="mt-0.5 block text-[12.5px] text-muted md:text-[13px]">
-                {reading ? "Reading…" : fileText}
-              </span>
-            )}
-          </span>
-          <input
-            id="file"
-            type="file"
-            name="file"
-            accept=".csv,text/csv"
-            onChange={onFile}
-            className="sr-only"
-          />
-          <label
-            htmlFor="file"
-            className="inline-flex h-11 cursor-pointer items-center px-2.5 text-[14px] font-semibold text-brand md:hidden"
-          >
-            {fileName ? "Change" : "Choose"}
-          </label>
-          <label
-            htmlFor="file"
-            className="hidden h-11 cursor-pointer items-center rounded-[10px] border border-border-strong bg-white px-3.5 text-[14px] font-semibold text-ink md:inline-flex"
-          >
-            {fileName ? "Choose another file" : "Choose file"}
-          </label>
-        </div>
+        {mode === "new" && (
+          <div role="radiogroup" aria-labelledby="s3" className="grid gap-2.5 md:grid-cols-2">
+            {(
+              [
+                [
+                  "link",
+                  "Sign-up link",
+                  "People sign up here with their work account. Doubles partners pick each other.",
+                ],
+                ["csv", "Upload a CSV", "From a Google Form or a spreadsheet. One row per person."],
+              ] as const
+            ).map(([value, title, desc]) => (
+              <label
+                key={value}
+                className={cn(
+                  "flex cursor-pointer items-start gap-3 rounded-[14px] px-4 py-3.5 md:px-[18px] md:py-4",
+                  way === value
+                    ? "border-2 border-brand bg-select-bg"
+                    : "border border-border bg-white",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="way"
+                  value={value}
+                  checked={way === value}
+                  onChange={() => setWay(value)}
+                  className="mt-px size-5 flex-none accent-brand"
+                />
+                <span>
+                  <span className="block text-[15px] font-bold md:text-[15.5px]">{title}</span>
+                  <span className="mt-1 block text-[13px] leading-normal text-muted-2 md:text-[13.5px]">
+                    {desc}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
 
-        {preview && (
-          <>
-            <div className="rounded-[14px] bg-surface px-4 py-3.5 text-[13.5px] leading-[1.6] text-muted-2 md:hidden">
-              <b className="text-ink">Matched:</b> {matched}.
-              {preview.columnMap.some((c) => c.field === "cricketOwner") &&
-                " The box cricket question is saved for later."}
+        {link && (
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-[1fr_1fr_2fr] md:items-end">
+              <label className="flex flex-col gap-2 text-[13.5px] font-semibold">
+                Sign-ups close
+                <input
+                  type="date"
+                  name="closesOn"
+                  value={closesOn}
+                  max={startsOn || undefined}
+                  onChange={(e) => setClosesOn(e.target.value)}
+                  className="h-12 min-w-0 rounded-[10px] border border-border-strong bg-white px-3 text-[15px] font-medium text-ink"
+                />
+              </label>
+              <label className="flex flex-col gap-2 text-[13.5px] font-semibold">
+                At
+                <select
+                  name="closesAt"
+                  defaultValue={18 * 60}
+                  className="h-12 min-w-0 rounded-[10px] border border-border-strong bg-white px-2.5 text-[15px] font-medium text-ink"
+                >
+                  {Array.from({ length: 48 }, (_, i) => i * 30).map((m) => (
+                    <option key={m} value={m}>
+                      {timeLabel(m)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="col-span-2 m-0 text-[13px] leading-normal text-muted md:col-span-1 md:mb-1 md:text-[13.5px]">
+                After this, only admins can change who plays. You can close early or reopen.
+              </p>
             </div>
-            <div className="hidden rounded-[14px] bg-surface px-5 py-[18px] md:block">
-              <div className="mb-2.5 text-[14px] font-bold">Form questions we matched</div>
-              <div className="grid grid-cols-[1fr_auto_1fr] gap-x-3.5 gap-y-2 text-[14px]">
-                {preview.columnMap.map((c, i) => (
-                  <Matched key={i} question={c.question} field={c.field} />
-                ))}
-              </div>
-            </div>
-
-            <Summary preview={preview} shown={shown} setUp={initial.setUpEvents ?? []} />
-
-            {preview.badRows.length > 0 && (
-              <div className="rounded-[14px] border border-border bg-surface px-3.5 py-1 md:px-5 md:py-1.5">
-                <div className="pt-2.5 pb-1 text-[14px] font-bold md:pt-3 md:pb-1.5">
-                  {preview.badRows.length === 1
-                    ? "1 row can't be imported"
-                    : `${preview.badRows.length} rows can't be imported`}
-                </div>
-                {preview.badRows.map((b, n) => (
-                  <div
-                    key={n}
-                    className="border-t border-divider py-2.5 text-[13.5px] md:py-3 md:text-[14.5px]"
+            <div className="rounded-[14px] bg-surface px-4 py-3.5 md:px-5 md:py-[18px]">
+              <div className="mb-2 text-[14px] font-bold">What the sign-up asks</div>
+              {[
+                ["Name and work email", "from their account"],
+                [
+                  "Games",
+                  games.length === 1 ? "the 1 ticked above" : `the ${games.length} ticked above`,
+                ],
+                ["Partner for doubles", "a colleague, who confirms"],
+              ].map(([q, from], i) => (
+                <div
+                  key={q}
+                  className={cn(
+                    "flex min-h-11 items-center gap-3 text-[14px] md:text-[14.5px]",
+                    i > 0 && "border-t border-border",
+                  )}
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className="flex-none text-muted"
                   >
-                    <b className="font-semibold">{b.name || b.email || "A row"}</b>
-                    <span className="text-muted-2">
-                      {" "}
-                      · {b.reason}. Fix it in the form&apos;s responses and upload again.
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {needLook > 0 && (
-              <div className="rounded-[14px] border border-warn-border bg-warn-soft px-3.5 py-1 md:px-5 md:py-1.5">
-                <div className="pt-2.5 pb-1 text-[14px] font-bold text-warn md:pt-3 md:pb-1.5">
-                  {needLook === 1 ? "1 row needs a look" : `${needLook} rows need a look`}
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                  <span>
+                    <span className="font-semibold">{q}</span>
+                    <span className="text-muted"> · {from}</span>
+                  </span>
                 </div>
-                {issues.map((i, n) => {
-                  const cta = CTA[i.kind];
-                  // Edit email → that person in People; pairs → the game's set-up (req §5.6).
-                  const personId = preview.personIds[i.email];
-                  const setupId = i.event ? initial.setupIds?.[i.event] : undefined;
-                  const href =
-                    i.kind === "NOT_WORK_EMAIL"
-                      ? personId && `/admin/people?edit=${personId}`
-                      : setupId && `/admin/games/${setupId}/setup`;
-                  const later = i.kind === "NOT_WORK_EMAIL" ? "in People" : "in set-up";
-                  const ev = i.event && SHORT[i.event] ? `${SHORT[i.event]}: ` : "";
-                  return (
-                    <div
-                      key={n}
-                      className="flex items-center gap-2.5 border-t border-warn-divider py-2.5 md:gap-3.5 md:py-3"
-                    >
-                      <span className="flex-1 text-[13.5px] leading-[1.45] md:text-[14.5px] md:leading-[normal]">
-                        <b className="font-semibold">{i.name}</b>
-                        <span className="block text-muted-2 md:inline">
-                          <span className="hidden md:inline"> · </span>
-                          {i.kind === "NOT_WORK_EMAIL" ? (
-                            <>
-                              <span className="md:hidden">Not a work email, can’t sign in</span>
-                              <span className="hidden md:inline">{i.detail}</span>
-                            </>
-                          ) : (
-                            `${ev}${i.detail}`
-                          )}
-                        </span>
-                      </span>
-                      {cta && href ? (
-                        <Link
-                          href={href}
-                          className="inline-flex h-11 items-center px-1.5 text-[13.5px] font-semibold whitespace-nowrap text-brand no-underline md:px-3 md:text-[14px]"
-                        >
-                          <span className="md:hidden">{cta[1]}</span>
-                          <span className="hidden md:inline">{cta[0]}</span>
-                        </Link>
-                      ) : cta ? (
-                        <span className="px-1.5 text-[13px] whitespace-nowrap text-muted md:px-3">
-                          {cta[0]} {later}
-                        </span>
-                      ) : null}
+              ))}
+              {(
+                [
+                  ["askPhone", "Phone number", "only admins see it", true],
+                  ["askGender", "Gender", "no game uses it yet", false],
+                ] as const
+              ).map(([name, q, note, on]) => (
+                <label
+                  key={name}
+                  className="flex min-h-11 cursor-pointer items-center gap-3 border-t border-border text-[14px] md:text-[14.5px]"
+                >
+                  <input
+                    type="checkbox"
+                    name={name}
+                    defaultChecked={on}
+                    className="size-[18px] flex-none accent-brand"
+                  />
+                  <span>
+                    <span className="font-semibold">{q}</span>
+                    <span className="text-muted"> · {note}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <div className="flex items-center gap-3.5 rounded-[14px] border border-dashed border-select-border px-4 py-3.5 md:px-[18px] md:py-4">
+              <span className="flex size-10 flex-none items-center justify-center rounded-[10px] bg-brand-tint text-brand">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
+                </svg>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14.5px] font-semibold md:text-[15px]">
+                  th-tournaments.up.railway.app/join/…
+                </span>
+                <span className="mt-0.5 block text-[12.5px] text-muted md:text-[13px]">
+                  You get the link to share as soon as the tournament is created.
+                </span>
+              </span>
+            </div>
+          </div>
+        )}
+
+        {!link && (
+          <>
+            <div className="flex items-center gap-3 rounded-[14px] border border-border p-3.5 md:gap-3.5 md:px-[18px] md:py-4">
+              <FileIcon />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14.5px] font-semibold md:text-[15px]">
+                  {fileName ?? "No file yet"}
+                </span>
+                {(reading || fileText) && (
+                  <span className="mt-0.5 block text-[12.5px] text-muted md:text-[13px]">
+                    {reading ? "Reading…" : fileText}
+                  </span>
+                )}
+              </span>
+              <input
+                id="file"
+                type="file"
+                name="file"
+                accept=".csv,text/csv"
+                onChange={onFile}
+                className="sr-only"
+              />
+              <label
+                htmlFor="file"
+                className="inline-flex h-11 cursor-pointer items-center px-2.5 text-[14px] font-semibold text-brand md:hidden"
+              >
+                {fileName ? "Change" : "Choose"}
+              </label>
+              <label
+                htmlFor="file"
+                className="hidden h-11 cursor-pointer items-center rounded-[10px] border border-border-strong bg-white px-3.5 text-[14px] font-semibold text-ink md:inline-flex"
+              >
+                {fileName ? "Choose another file" : "Choose file"}
+              </label>
+            </div>
+
+            {preview && (
+              <>
+                <div className="rounded-[14px] bg-surface px-4 py-3.5 text-[13.5px] leading-[1.6] text-muted-2 md:hidden">
+                  <b className="text-ink">Matched:</b> {matched}.
+                  {preview.columnMap.some((c) => c.field === "cricketOwner") &&
+                    " The box cricket question is saved for later."}
+                </div>
+                <div className="hidden rounded-[14px] bg-surface px-5 py-[18px] md:block">
+                  <div className="mb-2.5 text-[14px] font-bold">Form questions we matched</div>
+                  <div className="grid grid-cols-[1fr_auto_1fr] gap-x-3.5 gap-y-2 text-[14px]">
+                    {preview.columnMap.map((c, i) => (
+                      <Matched key={i} question={c.question} field={c.field} />
+                    ))}
+                  </div>
+                </div>
+
+                <Summary preview={preview} shown={shown} setUp={initial.setUpEvents ?? []} />
+
+                {preview.badRows.length > 0 && (
+                  <div className="rounded-[14px] border border-border bg-surface px-3.5 py-1 md:px-5 md:py-1.5">
+                    <div className="pt-2.5 pb-1 text-[14px] font-bold md:pt-3 md:pb-1.5">
+                      {preview.badRows.length === 1
+                        ? "1 row can't be imported"
+                        : `${preview.badRows.length} rows can't be imported`}
                     </div>
-                  );
-                })}
-              </div>
+                    {preview.badRows.map((b, n) => (
+                      <div
+                        key={n}
+                        className="border-t border-divider py-2.5 text-[13.5px] md:py-3 md:text-[14.5px]"
+                      >
+                        <b className="font-semibold">{b.name || b.email || "A row"}</b>
+                        <span className="text-muted-2">
+                          {" "}
+                          · {b.reason}. Fix it in the form&apos;s responses and upload again.
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {needLook > 0 && (
+                  <div className="rounded-[14px] border border-warn-border bg-warn-soft px-3.5 py-1 md:px-5 md:py-1.5">
+                    <div className="pt-2.5 pb-1 text-[14px] font-bold text-warn md:pt-3 md:pb-1.5">
+                      {needLook === 1 ? "1 row needs a look" : `${needLook} rows need a look`}
+                    </div>
+                    {issues.map((i, n) => {
+                      const cta = CTA[i.kind];
+                      // Edit email → that person in People; pairs → the game's set-up (req §5.6).
+                      const personId = preview.personIds[i.email];
+                      const setupId = i.event ? initial.setupIds?.[i.event] : undefined;
+                      const href =
+                        i.kind === "NOT_WORK_EMAIL"
+                          ? personId && `/admin/people?edit=${personId}`
+                          : setupId && `/admin/games/${setupId}/setup`;
+                      const later = i.kind === "NOT_WORK_EMAIL" ? "in People" : "in set-up";
+                      const ev = i.event && SHORT[i.event] ? `${SHORT[i.event]}: ` : "";
+                      return (
+                        <div
+                          key={n}
+                          className="flex items-center gap-2.5 border-t border-warn-divider py-2.5 md:gap-3.5 md:py-3"
+                        >
+                          <span className="flex-1 text-[13.5px] leading-[1.45] md:text-[14.5px] md:leading-[normal]">
+                            <b className="font-semibold">{i.name}</b>
+                            <span className="block text-muted-2 md:inline">
+                              <span className="hidden md:inline"> · </span>
+                              {i.kind === "NOT_WORK_EMAIL" ? (
+                                <>
+                                  <span className="md:hidden">Not a work email, can’t sign in</span>
+                                  <span className="hidden md:inline">{i.detail}</span>
+                                </>
+                              ) : (
+                                `${ev}${i.detail}`
+                              )}
+                            </span>
+                          </span>
+                          {cta && href ? (
+                            <Link
+                              href={href}
+                              className="inline-flex h-11 items-center px-1.5 text-[13.5px] font-semibold whitespace-nowrap text-brand no-underline md:px-3 md:text-[14px]"
+                            >
+                              <span className="md:hidden">{cta[1]}</span>
+                              <span className="hidden md:inline">{cta[0]}</span>
+                            </Link>
+                          ) : cta ? (
+                            <span className="px-1.5 text-[13px] whitespace-nowrap text-muted md:px-3">
+                              {cta[0]} {later}
+                            </span>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
             )}
           </>
         )}
@@ -561,9 +744,11 @@ export function TournamentForm({
           )}
         >
           {error ??
-            (preview
-              ? `Everyone comes in as a Player.${needLook ? ` You can fix the ${needLook} rows now or later in People.` : ""}`
-              : "")}
+            (link
+              ? "Sign-ups open as soon as you create it. You’ll see people on Sign-ups as they join."
+              : preview
+                ? `Everyone comes in as a Player.${needLook ? ` You can fix the ${needLook} rows now or later in People.` : ""}`
+                : "")}
         </span>
         <Link
           href="/admin"

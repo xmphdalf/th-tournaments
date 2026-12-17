@@ -8,10 +8,11 @@ const INPUT =
 const LABEL = "flex flex-col gap-1.5 text-[14px] font-semibold text-ink";
 
 /** Create an account with a work email and a password (12+ characters). */
-export function SignUpForm() {
+export function SignUpForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState(signUp, undefined);
   return (
     <form action={action} className="flex w-full flex-col gap-3 text-left">
+      {next ? <input type="hidden" name="next" value={next} /> : null}
       <label className={LABEL}>
         Full name
         <input

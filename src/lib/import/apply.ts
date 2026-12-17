@@ -84,8 +84,15 @@ export async function applyImport(
         submittedAt: p.submittedAt,
         cricketOwner: p.cricketOwner,
         events: ticked(p.games),
+        source: "CSV",
       },
-      update: { submittedAt: p.submittedAt, cricketOwner: p.cricketOwner, events: ticked(p.games) },
+      // A newer form answer replaces an earlier sign-up from the link (latest wins), so it's CSV now.
+      update: {
+        submittedAt: p.submittedAt,
+        cricketOwner: p.cricketOwner,
+        events: ticked(p.games),
+        source: "CSV",
+      },
       select: { id: true },
     });
     registrationIds.push(registration.id);

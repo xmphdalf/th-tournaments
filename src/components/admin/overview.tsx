@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/cn";
+import { db } from "@/lib/db";
 import { formatDateRange, tournamentStatus } from "@/lib/format";
+import { closingLabel, signupState } from "@/lib/signup/rules";
 import { tournamentOverview, type Attention, type GameRow } from "./data";
 
 const ATTENTION: Record<Attention["kind"], { box: string; dot: string; action: string }> = {
@@ -144,6 +146,19 @@ export async function TournamentOverview({
   tournament: { id: string; name: string; startsOn: Date; endsOn: Date };
 }) {
   const { rows, attention, add } = await tournamentOverview(tournament.id);
+  // Sign-up link (17 Dec): where it stands, and the way to Sign-ups.
+  const signup = await db.tournament.findUnique({
+    where: { id: tournament.id },
+    select: {
+      signupCode: true,
+      signupClosesAt: true,
+      startsOn: true,
+      endsOn: true,
+      endedAt: true,
+      _count: { select: { registrations: true } },
+    },
+  });
+  const signupOpen = signup ? signupState(signup) === "OPEN" : false;
   const status = STATUS_CHIP[tournamentStatus(tournament)];
   const after = formatDateRange(tournament.endsOn, tournament.endsOn).split(" – ")[0];
   const editHref = `/admin/tournaments/${tournament.id}/edit`;
@@ -210,6 +225,33 @@ export async function TournamentOverview({
           )}
         </div>
       </div>
+
+      {signup?.signupCode && (
+        <Link
+          href={`/admin/tournaments/${tournament.id}/signups`}
+          className="-mb-2 flex items-center gap-3 rounded-[14px] border border-border p-4 text-ink no-underline hover:text-ink md:-mb-4 md:gap-3.5 md:rounded-card md:px-5 md:py-[18px]"
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              "size-[9px] flex-none rounded-full md:size-2.5",
+              signupOpen ? "bg-ok-dot" : "bg-placeholder",
+            )}
+          />
+          <span className="flex-1">
+            <b className="text-[15px] font-semibold md:text-base">
+              {signupOpen ? "Sign-ups open" : "Sign-ups closed"} · {signup._count.registrations}{" "}
+              {signup._count.registrations === 1 ? "person" : "people"}
+            </b>
+            <span className="mt-0.5 block text-[13px] text-muted md:text-sm">
+              {signupOpen
+                ? `Closes ${closingLabel(signup.signupClosesAt!)}`
+                : "Only admins can change who plays now"}
+            </span>
+          </span>
+          <span className="text-sm font-semibold text-brand">Sign-ups</span>
+        </Link>
+      )}
 
       {attention.length > 0 && (
         <section

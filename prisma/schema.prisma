@@ -86,20 +86,20 @@ model Verification {
 /// account with the same email exists. Player = has a Registration; Scorer = in the pool
 /// or assigned to a match; Admin = isAdmin.
 model Person {
-  id        String   @id @default(cuid())
-  name      String
-  email     String   @unique // lower-cased, as on the form; may be non-work until an admin fixes it
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique // lower-cased, as on the form; may be non-work until an admin fixes it
   /// Emails this person had before an admin changed it in People. A re-uploaded form still
   /// has the old address; the import matches it here instead of adding the person again.
-  emailAliases String[] @default([])
-  phone     String? // admin-only: never log it or send it to other clients
-  gender    String?
-  isAdmin   Boolean  @default(false)
-  isScorer  Boolean  @default(false) // in the scorer pool ("Add a scorer")
+  emailAliases  String[] @default([])
+  phone         String? // admin-only: never log it or send it to other clients
+  gender        String?
+  isAdmin       Boolean  @default(false)
+  isScorer      Boolean  @default(false) // in the scorer pool ("Add a scorer")
   /// Secret key of their calendar feed (/api/calendar/<key>); reset makes a new one.
-  calendarToken String? @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  calendarToken String?  @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   registrations Registration[]
   entries       EntryMember[]
@@ -107,31 +107,41 @@ model Person {
   events        MatchEvent[]
   imports       RegistrationImport[]
   cricketPlayer CricketPlayer?
+  partnerAsks   PartnerRequest[]     @relation("PartnerRequestFrom")
+  partnerAsked  PartnerRequest[]     @relation("PartnerRequestTo")
 }
 
 // ───────────────────────── Tournament & registrations ─────────────────────────
 
 /// Running while today (IST) is within startsOn–endsOn, Ended after. Not stored.
 model Tournament {
-  id        String   @id @default(cuid())
-  name      String // "TH Office Games · Dec 2026"
-  startsOn  DateTime @db.Date
-  endsOn    DateTime @db.Date
+  id              String     @id @default(cuid())
+  name            String // "TH Office Games · Dec 2026"
+  startsOn        DateTime   @db.Date
+  endsOn          DateTime   @db.Date
   /// Sports it runs. Singles/doubles are picked in each sport's set-up (Game rows).
-  sports    Sport[]  @default([])
+  sports          Sport[]    @default([])
   /// Ended early by an admin (End tournament). Null: it runs to its end date. Reopen clears it.
-  endedAt   DateTime?
+  endedAt         DateTime?
   /// Daily window for matches, minutes after midnight IST (10 Dec): first start, last finish.
-  dayStart  Int        @default(1080)
-  dayEnd    Int        @default(1320)
+  dayStart        Int        @default(1080)
+  dayEnd          Int        @default(1320)
   /// Days off inside the dates: no match is generated on them.
-  daysOff   DateTime[] @default([]) @db.Date
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  daysOff         DateTime[] @default([]) @db.Date
+  /// Sign-up link (17 Dec): /join/<signupCode>. Null: no link, people come from the CSV only.
+  signupCode      String?    @unique
+  /// When the link stops taking sign-ups. "Close sign-ups now" sets it to now; Reopen moves it on.
+  signupClosesAt  DateTime?
+  /// Optional questions on the sign-up page. Name and work email come from the account.
+  signupAskPhone  Boolean    @default(true)
+  signupAskGender Boolean    @default(false)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
 
-  games         Game[]
-  registrations Registration[]
-  imports       RegistrationImport[]
+  games           Game[]
+  registrations   Registration[]
+  imports         RegistrationImport[]
+  partnerRequests PartnerRequest[]
 }
 
 /// One CSV upload: "Re-uploaded today · 46 responses · 3 new people since last time".
@@ -162,10 +172,57 @@ model Registration {
   events       Json               @default("[]")
   /// First upload that brought this person in; later uploads keep it.
   createdAt    DateTime           @default(now())
+  /// Where the latest answer came from: the CSV, the sign-up link, or an admin.
+  source       RegistrationSource @default(CSV)
+  /// Sign-up link, optional: days they're away during the tournament, and a note for organisers.
+  awayDays     DateTime[]         @default([]) @db.Date
+  note         String?
   games        RegistrationGame[]
 
   @@unique([tournamentId, personId])
   @@index([personId])
+}
+
+enum RegistrationSource {
+  CSV
+  LINK
+  ADMIN
+}
+
+enum PartnerRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  /// Withdrawn by the person who asked.
+  CANCELLED
+  /// Accepted, then one of the two moved to another partner.
+  ENDED
+}
+
+/**
+ * "Kaushik wants to play Table Tennis doubles with you" (sign-up link, 17 Dec). The pair itself
+ * is still the two registrations naming each other (partnerText = the other's email), so game
+ * set-up pairs them exactly as it pairs people from the form. This row is the ask and its answer.
+ */
+model PartnerRequest {
+  id           String               @id @default(cuid())
+  tournamentId String
+  tournament   Tournament           @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  /// The form event, as in Registration.events: "TT_DOUBLES", "CARROM_DOUBLES"…
+  event        String
+  fromId       String
+  from         Person               @relation("PartnerRequestFrom", fields: [fromId], references: [id])
+  /// The partner, once they're a person in the app (an invite by email may come first).
+  toId         String?
+  to           Person?              @relation("PartnerRequestTo", fields: [toId], references: [id])
+  /// Lower-cased work email of the partner; links the ask to them when they first sign in.
+  toEmail      String
+  status       PartnerRequestStatus @default(PENDING)
+  createdAt    DateTime             @default(now())
+  answeredAt   DateTime?
+
+  @@index([tournamentId, toEmail])
+  @@index([fromId])
 }
 
 /// One game ticked on the form, with the partner as typed for doubles.

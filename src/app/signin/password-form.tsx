@@ -4,10 +4,11 @@ import { useActionState } from "react";
 import { signInWithPassword } from "./actions";
 
 /** Email and password for pilot accounts. Shown when Google sign-in isn't set up. */
-export function PasswordForm({ className = "" }: { className?: string }) {
+export function PasswordForm({ className = "", next }: { className?: string; next?: string }) {
   const [state, action, pending] = useActionState(signInWithPassword, undefined);
   return (
     <form action={action} className={"flex w-full flex-col gap-3 text-left " + className}>
+      {next ? <input type="hidden" name="next" value={next} /> : null}
       <label className="flex flex-col gap-1.5 text-[14px] font-semibold text-ink">
         Work email
         <input

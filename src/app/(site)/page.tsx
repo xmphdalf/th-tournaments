@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AddToCalendar } from "@/components/site/add-to-calendar";
+import { HomeSignupCards } from "@/components/site/home-signup";
 import { AutoRefresh } from "@/components/site/auto-refresh";
 import { AppHeader } from "@/components/shell/app-header";
 import { ButtonLink } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { formatDateRange } from "@/lib/format";
 import { requireSession } from "@/lib/guards";
 import { getHome, type MyMatch } from "@/lib/queries/site";
+import { getHomeSignup } from "@/lib/signup/queries";
 
 // Mocks: design/mock/Main.dc.html (role: player / viewer / scorer), Home-Viewer;
 // M-Home.dc.html (role), M-Home-Viewer, M-Home-Scorer.
@@ -27,6 +29,9 @@ export default async function HomePage({
     new Date(),
     typeof pastId === "string" ? pastId : undefined,
   );
+  // Sign-ups open for the next tournament (M-Signup-Home). A past tournament's page shows none.
+  const signup =
+    home.tournament?.status === "ENDED" ? null : await getHomeSignup(viewer.personId, viewer.email);
   const next = home.mine[0];
   const nextCalendar = next?.calendar ? await calendarLinks(next.id, next.calendar) : null;
   const t = home.tournament;
@@ -38,6 +43,12 @@ export default async function HomePage({
       <AppHeader back={ended ? { label: "Home", href: "/" } : undefined} />
       {home.live.length > 0 && <AutoRefresh />}
       <main className="mx-auto flex max-w-[1104px] leading-[normal] flex-col gap-8 pt-5 pb-8 text-ink md:gap-14 md:px-8 md:pt-12 md:pb-20">
+        {signup && t && (
+          <section aria-label="Sign-ups" className="px-5 md:px-0">
+            <HomeSignupCards signup={signup} named={signup.id !== t.id} />
+          </section>
+        )}
+
         {home.mine.length > 0 && (
           <section aria-labelledby="mine" className="flex flex-col gap-3 md:gap-[18px]">
             <div className="flex items-baseline justify-between px-5 md:px-0">
@@ -176,6 +187,49 @@ export default async function HomePage({
                 </MaybeLink>
               ))}
             </div>
+          </section>
+        ) : signup ? (
+          <section aria-labelledby="tour" className="flex flex-col gap-6 px-5 md:gap-8 md:px-0">
+            <div className="md:flex md:flex-wrap md:items-center md:gap-3">
+              <h1
+                id="tour"
+                className="m-0 text-[26px] leading-[1.2] font-bold tracking-[-0.02em] md:text-[32px] md:leading-normal"
+              >
+                {signup.name}
+              </h1>
+              <div className="mt-2 flex items-center gap-2.5 md:contents">
+                <Chip
+                  tone="tint"
+                  className="h-6 px-[9px] text-[12px] md:h-[26px] md:px-2.5 md:text-[12.5px]"
+                >
+                  Sign-ups open
+                </Chip>
+                <span className="hidden flex-1 md:block" />
+                <span className="text-[13px] text-muted md:text-[14px]">
+                  {formatDateRange(signup.startsOn, signup.endsOn)}
+                </span>
+              </div>
+            </div>
+            <HomeSignupCards signup={signup} named={false} />
+            <section aria-labelledby="g" className="flex flex-col gap-2.5 md:gap-3.5">
+              <h2 id="g" className="m-0 text-[18px] font-bold md:text-[20px]">
+                Games
+              </h2>
+              <div className="overflow-hidden rounded-[18px] border border-border md:grid md:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] md:gap-3 md:overflow-visible md:rounded-none md:border-0">
+                {signup.games.map((g, i) => (
+                  <div
+                    key={g.event}
+                    className={cn(
+                      "px-4 py-3 md:rounded-[18px] md:border md:border-border md:p-5",
+                      i > 0 && "border-t border-divider",
+                    )}
+                  >
+                    <span className="block text-[15.5px] font-bold">{g.name}</span>
+                    <span className="mt-0.5 block text-[13px] text-muted">{g.status}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
           </section>
         ) : (
           <section className="flex flex-col items-start gap-4 px-5 md:px-0">

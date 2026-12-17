@@ -18,6 +18,8 @@ import {
   resetTournament,
 } from "@/lib/tournament-lifecycle";
 import { overlapping, whyNoNewTournament } from "@/lib/tournament-rules";
+import { istInstant } from "@/lib/signup/rules";
+import { setSignupLink } from "@/lib/signup/writes";
 
 /** A refusal the admin can act on, shown as the form error. */
 class Refused extends Error {}
@@ -43,6 +45,17 @@ const schema = z
       .int()
       .refine((m) => DAY_END_TIMES.includes(m), "Pick when matches end each day."),
     daysOff: z.array(day).max(62),
+    // New tournament only: open a sign-up link instead of the CSV (17 Dec).
+    way: z.enum(["link", "csv"]).default("csv"),
+    closesOn: day.optional(),
+    closesAt: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(24 * 60 - 1)
+      .optional(),
+    askPhone: z.boolean(),
+    askGender: z.boolean(),
     file: z
       .instanceof(File)
       .refine((f) => f.size <= MAX_FILE_BYTES, "That file is too big.")
@@ -82,9 +95,23 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
       dayStart: formData.get("dayStart"),
       dayEnd: formData.get("dayEnd"),
       daysOff: formData.getAll("daysOff"),
+      way: formData.get("way") ?? undefined,
+      closesOn: formData.get("closesOn") || undefined,
+      closesAt: formData.get("closesAt") ?? undefined,
+      askPhone: formData.get("askPhone") === "on",
+      askGender: formData.get("askGender") === "on",
       file: raw instanceof File && raw.size > 0 ? raw : undefined,
     });
-    const plan = v.file ? planImport(await v.file.text(), allowedDomain) : null;
+    const link = !v.tournamentId && v.way === "link";
+    let closes: Date | null = null;
+    if (link) {
+      if (!v.closesOn || v.closesAt === undefined) throw new Refused("Pick when sign-ups close.");
+      closes = istInstant(v.closesOn, v.closesAt);
+      if (closes <= new Date()) throw new Refused("Pick a closing time that's still ahead.");
+      if (closes >= istInstant(v.endsOn, 24 * 60))
+        throw new Refused("Close sign-ups before the tournament ends.");
+    }
+    const plan = v.file && !link ? planImport(await v.file.text(), allowedDomain) : null;
     const fileName = v.file?.name ?? "";
 
     const tournamentId = await db.$transaction(
@@ -196,6 +223,13 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
             })),
           });
         }
+        if (closes)
+          await setSignupLink(tx, {
+            tournamentId: t.id,
+            closesAt: closes,
+            askPhone: v.askPhone,
+            askGender: v.askGender,
+          });
         if (plan) await applyImport(tx, { tournamentId: t.id, byId, fileName, plan });
         else if (fresh.length) {
           // Games ticked now, after the upload: fill them from the saved form answers (#43).

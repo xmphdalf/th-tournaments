@@ -3,12 +3,19 @@ import { redirect } from "next/navigation";
 import { LogoMark } from "@/components/ui/logo";
 import { googleEnabled } from "@/lib/auth";
 import { currentViewer } from "@/lib/guards";
+import { safeNext } from "@/lib/signup/rules";
 import { signIn } from "./actions";
 import { PasswordForm } from "./password-form";
 
 // Mocks: design/mock/Signin.dc.html (desktop card), M-Signin.dc.html (phone, button at the bottom).
-export default async function SigninPage() {
-  if (await currentViewer()) redirect("/");
+export default async function SigninPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  // From a sign-up link: come back to it after signing in.
+  const next = safeNext((await searchParams).next);
+  if (await currentViewer()) redirect(next);
   // Without Google keys (the pilot), pilot accounts sign in with email and password.
   const google = googleEnabled();
   return (
@@ -23,18 +30,25 @@ export default async function SigninPage() {
             Office games at Tech Holding. Follow live scores, see your matches.
           </p>
         </div>
-        {google ? <SignInButton className="hidden md:flex" /> : <PasswordForm />}
+        {google ? (
+          <SignInButton className="hidden md:flex" next={next} />
+        ) : (
+          <PasswordForm next={next === "/" ? undefined : next} />
+        )}
         {!google && (
           <p className="m-0 text-[14px] text-muted">
             New here?{" "}
-            <Link href="/signup" className="font-semibold no-underline">
+            <Link
+              href={next === "/" ? "/signup" : `/signup?next=${encodeURIComponent(next)}`}
+              className="font-semibold no-underline"
+            >
               Create an account
             </Link>
           </p>
         )}
         <p className="m-0 hidden text-[13px] text-muted md:block">techholding.co accounts only</p>
       </main>
-      {google ? <SignInButton className="md:hidden" /> : null}
+      {google ? <SignInButton className="md:hidden" next={next} /> : null}
       <p className="mt-3.5 mb-0 text-center text-[13px] text-muted-2 md:hidden">
         techholding.co accounts only
       </p>
@@ -42,9 +56,10 @@ export default async function SigninPage() {
   );
 }
 
-function SignInButton({ className }: { className: string }) {
+function SignInButton({ className, next }: { className: string; next: string }) {
   return (
     <form action={signIn} className={className + " w-full"}>
+      <input type="hidden" name="next" value={next} />
       <button
         type="submit"
         className="flex h-14 w-full items-center justify-center rounded-[14px] bg-brand text-[16px] font-semibold text-white hover:bg-brand-dark md:h-[52px] md:gap-2.5 md:rounded-xl md:text-[15px]"

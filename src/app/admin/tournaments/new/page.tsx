@@ -14,7 +14,7 @@ export default async function AdminTournamentsNewPage() {
   return (
     <TournamentPageShell
       title="New tournament"
-      intro="Name it, pick the sports, then upload the registrations from your Google Form."
+      intro="Name it, pick the sports, then choose how people sign up."
     >
       <TournamentForm
         mode="new"

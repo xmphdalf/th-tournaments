@@ -6,6 +6,7 @@ import { formatCalendarDate, formatDate, tournamentStatus } from "@/lib/format";
 import { PLAYABLE_SPORTS } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
 import { EVENT_GAMES, EVENT_KEYS } from "@/lib/import/plan";
+import { closingLabel, signupState } from "@/lib/signup/rules";
 import { deleteSummary, resetSummary, whyNoReopen } from "@/lib/tournament-lifecycle";
 import { TournamentPageShell } from "../../page-shell";
 import { DeleteForm, EndForm, ReopenForm, ResetForm } from "./lifecycle-forms";
@@ -35,6 +36,8 @@ export default async function AdminTournamentEditPage({
       dayEnd: true,
       daysOff: true,
       sports: true,
+      signupCode: true,
+      signupClosesAt: true,
       games: { select: { id: true, sport: true, entryType: true, status: true } },
       imports: {
         orderBy: { createdAt: "desc" },
@@ -111,6 +114,40 @@ export default async function AdminTournamentEditPage({
             : null,
         }}
       />
+      {/* Sign-up link (17 Dec): late sign-ups for a CSV tournament, or the link's page. */}
+      {!ended && (
+        <section
+          aria-labelledby="signup-link"
+          className="flex flex-col gap-4 border-t border-divider pt-6 md:pt-8"
+        >
+          <h2 id="signup-link" className="m-0 text-[17px] font-bold md:text-[18px]">
+            Sign-up link
+          </h2>
+          {t.signupCode ? (
+            <Row
+              title={signupState(t) === "OPEN" ? "Sign-ups are open" : "Sign-ups are closed"}
+              text={
+                signupState(t) === "OPEN"
+                  ? `People can sign up until ${closingLabel(t.signupClosesAt!)}. The CSV above still works too: a newer form answer replaces an earlier sign-up.`
+                  : "You can reopen sign-ups, or add people from Sign-ups."
+              }
+            >
+              <Link href={`/admin/tournaments/${t.id}/signups`} className={OUTLINE}>
+                Sign-ups
+              </Link>
+            </Row>
+          ) : (
+            <Row
+              title="Open a sign-up link"
+              text="For late sign-ups. People sign up with their work account, and everyone from the CSV keeps their games."
+            >
+              <Link href={`/admin/tournaments/${t.id}/signups`} className={OUTLINE}>
+                Open a sign-up link
+              </Link>
+            </Row>
+          )}
+        </section>
+      )}
       <section
         aria-labelledby="end-delete"
         className="flex flex-col gap-4 border-t border-divider pt-6 md:pt-8"
