@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { publicOrigin, withoutScheme } from "@/lib/site-origin";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { AppHeader } from "@/components/shell/app-header";
@@ -45,8 +46,12 @@ export default async function AdminSignupsPage({
   if (!data) notFound();
   const { tournament: t } = data;
   const here = `/admin/tournaments/${t.id}/signups`;
-  const host = (await headers()).get("host") ?? "th-tournaments.up.railway.app";
-  const link = t.signupCode ? `${host}/join/${t.signupCode}` : "";
+  // The configured site address, not the request's Host header: behind Railway that reads
+  // localhost:3000 (17 Dec).
+  const joinUrl = t.signupCode
+    ? `${publicOrigin(process.env.BETTER_AUTH_URL, await headers())}/join/${t.signupCode}`
+    : "";
+  const link = withoutScheme(joinUrl);
   const open = t.state === "OPEN";
   const closesAt = t.signupClosesAt;
   // Default closing time for the forms: the current one, or the day before at 6:00 pm.
@@ -154,7 +159,7 @@ export default async function AdminSignupsPage({
                 </span>
               </span>
               {open ? (
-                <CopyButton text={`https://${link}`} label="Copy link" primary />
+                <CopyButton text={joinUrl} label="Copy link" primary />
               ) : (
                 <ButtonLink href="/admin" size="lg">
                   Set up games
@@ -185,7 +190,7 @@ export default async function AdminSignupsPage({
                     name: t.name,
                     dates: t.dates,
                     sports: t.sports,
-                    link: `https://${link}`,
+                    link: joinUrl,
                     closesAt,
                   })}
                   label="Copy message"
