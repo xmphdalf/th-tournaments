@@ -8,10 +8,11 @@ import { AdminError } from "@/components/admin/writes";
 import { currentTournament } from "@/components/admin/data";
 import { withdrawPreview } from "@/components/admin/draw-writes";
 import { WithdrawConfirm } from "@/components/people/withdraw";
+import { ResetLoginConfirm } from "@/components/people/reset-login";
 import { db } from "@/lib/db";
 import { gameName } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
-import { isWorkAddress } from "@/lib/people";
+import { findLogins, isWorkAddress, resetLoginPlan } from "@/lib/people";
 import { getPeople } from "@/lib/queries/site";
 
 // Mocks: design/mock/Admin-People.dc.html, M-Admin-People.dc.html.
@@ -31,10 +32,11 @@ export default async function AdminPeoplePage({
     game?: string;
     already?: string;
     withdraw?: string;
+    reset?: string;
   }>;
 }) {
   const viewer = await requireAdminSession();
-  const { q, add, edit, game, already, withdraw } = await searchParams;
+  const { q, add, edit, game, already, withdraw, reset } = await searchParams;
   const madeScorer = already
     ? await db.person.findUnique({ where: { id: already }, select: { name: true } })
     : null;
@@ -100,6 +102,12 @@ export default async function AdminPeoplePage({
       ? await withdrawPreview(db, withdraw).catch((err) =>
           err instanceof AdminError ? { error: err.message } : Promise.reject(err),
         )
+      : null;
+  // Reset login (17 Dec, requirements §13): their logins, and what resetting would do.
+  const logins = editing ? await findLogins(db, editing.email) : [];
+  const resetting =
+    editing && reset && !leaving
+      ? resetLoginPlan({ person: editing, logins, actorId: viewer.personId })
       : null;
   const summary = `${plural(counts.people, "person", "people")} · ${plural(counts.admins, "admin", "admins")} · ${plural(counts.scorers, "scorer", "scorers")}`;
 
@@ -233,7 +241,9 @@ export default async function AdminPeoplePage({
                   {p.email}
                   {p.notWorkEmail && <NotWorkEmail />}
                 </td>
-                <td className="py-3 whitespace-nowrap text-muted-2 tabular-nums">{p.phone ?? "—"}</td>
+                <td className="py-3 whitespace-nowrap text-muted-2 tabular-nums">
+                  {p.phone ?? "—"}
+                </td>
                 <td className="py-3">
                   <RoleChip role={p.role} />
                 </td>
@@ -285,7 +295,22 @@ export default async function AdminPeoplePage({
           />
         </Sheet>
       )}
-      {editing && !leaving && (
+      {editing && resetting && (
+        <Sheet
+          eyebrow="People"
+          title={`Reset ${editing.name}'s login`}
+          closeHref={keep(`edit=${editing.id}`)}
+        >
+          <ResetLoginConfirm
+            personId={editing.id}
+            backHref={keep(`edit=${editing.id}`)}
+            closeHref={keep(`edit=${editing.id}`)}
+            changes={"text" in resetting ? resetting.text : resetting.error}
+            blocked={"error" in resetting}
+          />
+        </Sheet>
+      )}
+      {editing && !leaving && !resetting && (
         <Sheet eyebrow="People" title={`Edit ${editing.name}`} closeHref={closeHref}>
           <EditPersonForm
             q={q ?? ""}
@@ -294,6 +319,14 @@ export default async function AdminPeoplePage({
             adminLock={adminLock}
             workEmail={isWorkAddress(editing.email)}
             games={playing}
+            login={{
+              emails: logins.map((l) => l.email),
+              // Hidden where it can never work (yourself, admins), like Withdraw.
+              resetHref:
+                logins.length && editing.id !== viewer.personId && !editing.isAdmin
+                  ? keep(`edit=${editing.id}`) + "&reset=1"
+                  : null,
+            }}
           />
         </Sheet>
       )}

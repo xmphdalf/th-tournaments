@@ -120,3 +120,89 @@ export async function updatePerson(
     },
   });
 }
+
+/**
+ * Whether a login address is this person's mailbox: the same address, or the same address with
+ * a "+tag" (name+1@techholding.co), which Google Workspace delivers to the same inbox. People
+ * who forget their password sometimes sign up again that way (17 Dec, requirements §13).
+ */
+export function isSameMailbox(personEmail: string, loginEmail: string): boolean {
+  const person = personEmail.trim().toLowerCase();
+  const login = loginEmail.trim().toLowerCase();
+  if (person === login) return true;
+  const [local, domain] = person.split("@");
+  const [loginLocal, loginDomain] = login.split("@");
+  if (!local || !domain || !loginLocal || domain !== loginDomain) return false;
+  return loginLocal.startsWith(`${local}+`) && loginLocal.length > local.length + 1;
+}
+
+/** The logins (Better Auth users) that belong to this person's mailbox, oldest first. */
+export async function findLogins(
+  tx: Pick<Prisma.TransactionClient, "user">,
+  personEmail: string,
+): Promise<{ id: string; email: string }[]> {
+  const email = personEmail.trim().toLowerCase();
+  const [local, domain] = email.split("@");
+  if (!local || !domain) return [];
+  const users = await tx.user.findMany({
+    where: {
+      OR: [
+        { email },
+        { AND: [{ email: { startsWith: `${local}+` } }, { email: { endsWith: `@${domain}` } }] },
+      ],
+    },
+    select: { id: true, email: true },
+    orderBy: { createdAt: "asc" },
+  });
+  return users.filter((u) => isSameMailbox(email, u.email));
+}
+
+/**
+ * People › Edit › Reset login: what it would do, or why it can't. Admins can't be reset, because
+ * sign-up refuses admin emails (src/lib/auth.ts) and they would be locked out; nobody resets
+ * their own login.
+ */
+export function resetLoginPlan(input: {
+  person: { id: string; email: string; isAdmin: boolean };
+  logins: { email: string }[];
+  actorId: string | null;
+}): { error: string } | { text: string } {
+  const { person, logins, actorId } = input;
+  if (person.id === actorId) return { error: "You can't reset your own login. Ask another admin." };
+  if (person.isAdmin) {
+    return {
+      error:
+        "Admins can't sign up again, so this would lock them out. Untick Admin and save first, then reset their login.",
+    };
+  }
+  if (logins.length === 0)
+    return { error: `They have no login yet. They can sign up with ${person.email}.` };
+  if (!isWorkAddress(person.email)) {
+    return {
+      error: `${person.email} isn't a work email, so they couldn't sign up again. Fix the email first.`,
+    };
+  }
+  const list = logins.map((l) => l.email).join(" and ");
+  return {
+    text: `${logins.length === 1 ? "Removes their login" : `Removes their ${logins.length} logins`}, ${list}, and signs them out everywhere. Their name, games and results stay. They can sign up again with ${person.email} and a new password.`,
+  };
+}
+
+/** Removes the person's logins (sessions and passwords go with them). Returns the emails removed. */
+export async function resetLogin(
+  tx: Prisma.TransactionClient,
+  personId: string,
+  actorId: string | null,
+): Promise<string[]> {
+  const person = await tx.person.findUnique({
+    where: { id: personId },
+    select: { id: true, email: true, isAdmin: true },
+  });
+  if (!person) throw new PeopleError("This person doesn't exist.");
+  const logins = await findLogins(tx, person.email);
+  const plan = resetLoginPlan({ person, logins, actorId });
+  if ("error" in plan) throw new PeopleError(plan.error);
+  // Session and Account rows cascade from User (prisma/schema.prisma).
+  await tx.user.deleteMany({ where: { id: { in: logins.map((l) => l.id) } } });
+  return logins.map((l) => l.email);
+}

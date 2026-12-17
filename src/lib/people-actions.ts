@@ -12,6 +12,7 @@ import {
   addScorer,
   EditPersonInput,
   PeopleError,
+  resetLogin,
   updatePerson,
 } from "@/lib/people";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
@@ -91,4 +92,25 @@ export async function updatePersonAction(
   if (failed) return failed;
   revalidatePath("/admin", "layout");
   redirect(back(formData));
+}
+
+/** People › Edit › Reset login (17 Dec, requirements §13). Admin-only, checked here. */
+export async function resetLoginAction(
+  personId: string,
+  backHref: string,
+): Promise<{ error: string } | undefined> {
+  let to = "/admin/people";
+  try {
+    const viewer = await getViewer();
+    requireAdmin(viewer);
+    const id = z.string().min(1).parse(personId);
+    to = z.string().parse(backHref);
+    await db.$transaction((tx) => resetLogin(tx, id, viewer.personId));
+  } catch (error) {
+    if (error instanceof PeopleError || error instanceof Forbidden) return { error: error.message };
+    if (error instanceof z.ZodError) return { error: "This person doesn't exist." };
+    throw error;
+  }
+  revalidatePath("/admin", "layout");
+  redirect(to.startsWith("/admin/people") ? to : "/admin/people");
 }

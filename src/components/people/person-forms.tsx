@@ -62,6 +62,7 @@ export function EditPersonForm({
   adminLock,
   workEmail,
   games,
+  login,
 }: {
   q: string;
   closeHref: string;
@@ -78,6 +79,8 @@ export function EditPersonForm({
   workEmail: boolean;
   /** The games they play in (§9.4: withdraw from one game). */
   games?: { key: string; name: string; note: string; href: string | null }[];
+  /** Their login addresses (theirs and any +tag copy), and where Reset login opens. */
+  login?: { emails: string[]; resetHref: string | null };
 }) {
   const [state, action, pending] = useActionState(updatePersonAction, undefined);
   return (
@@ -156,6 +159,31 @@ export function EditPersonForm({
           </p>
         )}
       </div>
+      {login && (
+        <div className="flex min-h-12 items-center gap-3 border-t border-divider pt-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] font-semibold">Login</span>
+            {login.emails.length ? (
+              login.emails.map((e) => (
+                <span key={e} className="block text-[13px] break-all text-muted">
+                  {e}
+                </span>
+              ))
+            ) : (
+              <span className="block text-[13px] text-muted">No login yet</span>
+            )}
+          </span>
+          {login.resetHref && (
+            <Link
+              href={login.resetHref}
+              aria-label={`Reset login for ${person.name}`}
+              className="inline-flex h-11 flex-none items-center text-sm font-semibold no-underline"
+            >
+              Reset login
+            </Link>
+          )}
+        </div>
+      )}
       {games && games.length > 0 && (
         <div className="flex flex-col">
           <span id="playing-in" className="mb-1 text-[13px] font-semibold">
