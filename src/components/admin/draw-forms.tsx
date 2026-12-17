@@ -163,7 +163,7 @@ export function SwapForm(props: {
             {ok.lines.map((l, i) => (
               <li key={i}>
                 {l.label && <span className="text-muted">{l.label} · </span>}
-                {l.before} → <b className="text-ink">{l.after}</b>
+                {l.before} &gt; <b className="text-ink">{l.after}</b>
                 {l.note && <span className="block text-warn">{l.note}</span>}
               </li>
             ))}

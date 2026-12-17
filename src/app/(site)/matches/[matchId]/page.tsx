@@ -31,7 +31,7 @@ export default async function MatchPageRoute({ params }: { params: Promise<{ mat
             href={backHref}
             className="hidden h-11 items-center text-[14px] font-medium text-muted no-underline hover:text-muted md:inline-flex"
           >
-            ← {m.gameName}
+            &lt; {m.gameName}
           </Link>
           <span className="flex-1 text-[13.5px] text-muted md:flex-none md:grow md:text-right md:text-[14px]">
             <span className="md:hidden">{m.infoShort}</span>

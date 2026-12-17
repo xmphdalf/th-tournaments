@@ -414,9 +414,9 @@ export function TournamentForm({
             3 · Registrations
           </h2>
           <p className="mt-1.5 mb-0 text-[13px] text-muted md:text-[14px]">
-            <span className="md:hidden">Google Forms › Responses › Download (.csv)</span>
+            <span className="md:hidden">Google Forms &gt; Responses &gt; Download (.csv)</span>
             <span className="hidden md:inline">
-              In Google Forms: Responses › Download responses (.csv). One row per person.
+              In Google Forms: Responses &gt; Download responses (.csv). One row per person.
             </span>
           </p>
         </div>
@@ -590,7 +590,7 @@ function Matched({ question, field }: { question: string; field: string | null }
     <>
       <span className="text-muted-2">{question}</span>
       <span aria-hidden="true" className="text-placeholder">
-        →
+        &gt;
       </span>
       <span className={cn("font-semibold", later ? "text-muted" : "text-ink")}>{text}</span>
     </>

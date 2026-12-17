@@ -298,7 +298,8 @@ export type SportCard = {
   status: string;
   live: boolean;
   /** Null while the sport's games aren't chosen yet: there's no game page to open. */
-  href: string | null;
+  href: string | null;  /** Cricket while it's coming soon: the tile adds "Get hyped >" (Main and M-Home, 17 Dec). */
+  hype: boolean;
 };
 
 export type LiveRow = {
@@ -414,6 +415,7 @@ export async function getHome(
           status: "Not set up",
           live: false,
           href: null,
+          hype: false,
         });
       }
       continue;
@@ -436,6 +438,7 @@ export async function getHome(
       status,
       live: gs.some((g) => g.matches.some((m) => m.status === "LIVE")),
       href: sport === "CRICKET" ? "/cricket" : `/games/${target.id}`,
+      hype: sport === "CRICKET" && soon,
     });
   }
 

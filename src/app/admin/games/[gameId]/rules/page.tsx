@@ -37,7 +37,7 @@ export default async function GameRulesPage({ params }: { params: Promise<{ game
             href={back}
             className="hidden h-11 items-center text-sm font-medium text-muted no-underline md:inline-flex"
           >
-            ← {name}
+            &lt; {name}
           </Link>
           <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] md:mt-1.5 md:text-[32px]">
             Rules · {name}

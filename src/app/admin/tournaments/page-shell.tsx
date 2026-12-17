@@ -20,7 +20,7 @@ export async function TournamentPageShell({
             href="/admin"
             className="hidden h-11 items-center text-[14px] font-medium text-muted no-underline hover:text-muted md:inline-flex"
           >
-            ← Tournament
+            &lt; Tournament
           </Link>
           <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] md:mt-1.5 md:text-[32px]">
             {title}

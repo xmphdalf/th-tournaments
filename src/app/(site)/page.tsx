@@ -75,7 +75,7 @@ export default async function HomePage({
                 href="/"
                 className="hidden h-11 items-center self-start text-[14px] font-medium text-muted no-underline md:inline-flex"
               >
-                ← Home
+                &lt; Home
               </Link>
             )}
             <div className="md:flex md:flex-wrap md:items-center md:gap-3">
@@ -120,6 +120,11 @@ export default async function HomePage({
                   <span>
                     <span className="block text-[16px] font-bold">{s.name}</span>
                     <span className="mt-1 block text-[14px] text-muted">{s.status}</span>
+                    {s.hype && (
+                      <span className="mt-2.5 block text-[14px] font-semibold text-brand">
+                        Get hyped &gt;
+                      </span>
+                    )}
                   </span>
                 </MaybeLink>
               ))}
@@ -142,6 +147,11 @@ export default async function HomePage({
                   <span className="flex-1">
                     <span className="block text-[15.5px] font-bold">{s.name}</span>
                     <span className="mt-0.5 block text-[13px] text-muted">{s.status}</span>
+                    {s.hype && (
+                      <span className="mt-1 block text-[13px] font-semibold text-brand">
+                        Get hyped &gt;
+                      </span>
+                    )}
                   </span>
                   {s.live && (
                     <span className="inline-flex items-center gap-[5px] text-[11.5px] font-bold text-live-dark">

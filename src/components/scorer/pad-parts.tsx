@@ -45,10 +45,10 @@ export function PadHeader({
   );
 }
 
-/** "← My matches" on the web screens. */
+/** "< My matches" on the web screens. */
 export function MyMatchesLink({
   href = "/scorer",
-  label = "← My matches",
+  label = "< My matches",
 }: {
   href?: string;
   label?: string;

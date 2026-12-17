@@ -10,7 +10,7 @@ import { AccountMenu } from "./account-menu";
  * - mode "site": links come from the role: Manage (admin), Score matches / Score (scorer).
  * - mode "admin": "Admin" label, Tournament / People tabs, and "View site" / "Site".
  * - mode "scorer": "Scorer" label and "View site" / "Site".
- * - `back` is the phone-only back link that replaces the logo (e.g. "← Dec 2026"). Desktop keeps the logo.
+ * - `back` is the phone-only back link that replaces the logo (e.g. "< Dec 2026"). Desktop keeps the logo.
  *
  * Use <AppHeader> in pages: it reads the viewer for you. <Header> takes plain props.
  */

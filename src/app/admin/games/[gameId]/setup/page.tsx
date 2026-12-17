@@ -59,7 +59,7 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
             href="/admin"
             className="hidden h-11 items-center text-sm font-medium text-muted no-underline md:inline-flex"
           >
-            ← {back}
+            &lt; {back}
           </Link>
           <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] md:mt-1.5 md:text-[32px]">
             Set up {name}

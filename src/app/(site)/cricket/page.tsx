@@ -52,7 +52,7 @@ export default async function CricketPage() {
             href="/"
             className="hidden self-start text-[14px] font-medium text-muted no-underline hover:text-muted md:block"
           >
-            ← {back}
+            &lt; {back}
           </Link>
           <div className="flex flex-wrap items-center gap-4">
             <span className="hidden size-14 flex-none items-center justify-center rounded-2xl bg-brand-tint md:flex">

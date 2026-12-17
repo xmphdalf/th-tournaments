@@ -128,7 +128,7 @@ function Header({ g, view }: { g: GamePage; view: View }) {
           href={g.backHref}
           className="hidden text-[14px] font-medium text-muted no-underline hover:text-muted md:block"
         >
-          ← {g.backLabel}
+          &lt; {g.backLabel}
         </Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex items-center gap-3.5 md:gap-4">

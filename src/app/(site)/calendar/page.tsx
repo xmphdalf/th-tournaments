@@ -26,7 +26,7 @@ export default async function CalendarPage() {
             href="/"
             className="hidden h-11 items-center text-sm font-medium text-muted no-underline md:inline-flex"
           >
-            ← Home
+            &lt; Home
           </Link>
           <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] md:mt-1.5 md:text-[32px]">
             Your matches in your calendar

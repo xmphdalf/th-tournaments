@@ -178,7 +178,7 @@ export function GameManage({
           href="/admin"
           className="hidden text-sm font-medium text-muted no-underline md:inline"
         >
-          ← {tournamentShort(game.tournament.name)}
+          &lt; {tournamentShort(game.tournament.name)}
         </Link>
         <div className="flex flex-col md:mt-3.5 md:flex-row md:flex-wrap md:items-center md:gap-3">
           <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] md:text-[32px]">{name}</h1>
