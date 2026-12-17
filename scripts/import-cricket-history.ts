@@ -3,12 +3,17 @@
 //
 //   npm run cricket:import -- path/to/th-box-all-years.db            # dry run: checks and counts
 //   npm run cricket:import -- path/to/th-box-all-years.db --apply    # writes, in one transaction
+//   npm run cricket:import -- path/to/th-box-all-years.db --export out.txt
+//   npm run cricket:import -- --from-env --apply                     # what `npm run release` runs
 //
 // The .db file holds mobile numbers and emails: keep it out of the repo. Mobile numbers are not
-// copied. Running it again is safe: rows are matched by CricHeroes id, a link an admin fixed is
+// copied. The live database is only reachable inside Railway, so for it the players go in the
+// CRICKET_HISTORY variable (made by --export: gzipped JSON, base64) and the pre-deploy step
+// imports them. With no CRICKET_HISTORY it does nothing. Running it again is safe: rows are matched by CricHeroes id, a link an admin fixed is
 // kept, and players no longer in the file are removed.
 import "dotenv/config";
-import { DatabaseSync } from "node:sqlite";
+import { gunzipSync, gzipSync } from "node:zlib";
+import { writeFileSync } from "node:fs";
 import { db } from "../src/lib/db";
 import { importProblems, linkPeople, type HistoryPlayer } from "../src/lib/cricket/history";
 
@@ -17,7 +22,10 @@ const num = (v: unknown) => Number(v ?? 0);
 const text = (v: unknown) =>
   typeof v === "string" && v.trim() && v.trim() !== "-" ? v.trim() : null;
 
-function readPlayers(path: string): { version: string; players: HistoryPlayer[] } {
+type Source = { version: string; players: HistoryPlayer[] };
+
+async function readPlayers(path: string): Promise<Source> {
+  const { DatabaseSync } = await import("node:sqlite");
   const sqlite = new DatabaseSync(path, { readOnly: true });
   const all = (sql: string) => sqlite.prepare(sql).all() as Row[];
   const has = (table: string) =>
@@ -101,15 +109,35 @@ function readPlayers(path: string): { version: string; players: HistoryPlayer[] 
 }
 
 async function main() {
-  const path = process.argv.slice(2).find((a) => !a.startsWith("--"));
-  const apply = process.argv.includes("--apply");
-  if (!path) throw new Error("Give the path to th-box-all-years.db.");
+  const args = process.argv.slice(2);
+  const apply = args.includes("--apply");
+  const exportTo = args.includes("--export") ? args[args.indexOf("--export") + 1] : undefined;
+  const path = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--export");
 
-  const { version, players } = readPlayers(path);
+  let source: Source;
+  if (args.includes("--from-env")) {
+    const packed = process.env.CRICKET_HISTORY?.trim();
+    if (!packed) {
+      console.log("Cricket history: no CRICKET_HISTORY variable, nothing to import.");
+      return;
+    }
+    source = JSON.parse(gunzipSync(Buffer.from(packed, "base64")).toString("utf8")) as Source;
+  } else if (path) {
+    source = await readPlayers(path);
+  } else {
+    throw new Error("Give the path to th-box-all-years.db, or --from-env.");
+  }
+  const { version, players } = source;
   const problems = importProblems(players);
   if (problems.length) {
     console.error(`Not imported. ${problems.length} problem(s):\n- ${problems.join("\n- ")}`);
     process.exitCode = 1;
+    return;
+  }
+
+  if (exportTo) {
+    writeFileSync(exportTo, gzipSync(JSON.stringify(source)).toString("base64"));
+    console.log(`Exported ${players.length} players (version ${version}) to ${exportTo}.`);
     return;
   }
 
@@ -127,7 +155,7 @@ async function main() {
   }
 
   const linked = players.filter((p) => links.has(p.id));
-  console.log(`Source: ${path} (version ${version})`);
+  console.log(`Cricket history: version ${version}`);
   console.log(
     `Players: ${players.length}, with an email: ${players.filter((p) => p.email).length}`,
   );
