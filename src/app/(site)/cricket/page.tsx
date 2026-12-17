@@ -1,43 +1,128 @@
 import Link from "next/link";
 import { AppHeader } from "@/components/shell/app-header";
+import { CricketCardPicker } from "@/components/site/cricket-card-picker";
 import { SportIcon } from "@/components/ui/sport";
-import { getCurrentTournament } from "@/lib/queries/site";
+import { cn } from "@/lib/cn";
+import { HALL_OF_WINNERS } from "@/lib/cricket/cards";
+import { thScoreCard } from "@/lib/cricket/th-score";
+import { currentViewer } from "@/lib/guards";
+import { getCurrentTournament, getMyCricketPlayer } from "@/lib/queries/site";
 
-// Mocks: design/mock/Cricket-Soon.dc.html, M-Cricket-Soon.dc.html.
+// Mocks: design/mock/Cricket-Soon-2027.dc.html, M-Cricket-Soon-2027.dc.html (cards: CricketCard,
+// Cricket-Cards). Cricket stays parked until 2027: this page only hypes it up.
+
+function Trophy({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "flex size-10 flex-none items-center justify-center rounded-xl text-brand md:size-11",
+        className,
+      )}
+    >
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8.5 20h7M10 17h4" />
+      </svg>
+    </span>
+  );
+}
+
+const tile =
+  "flex w-[210px] flex-none snap-start flex-col gap-[18px] rounded-[18px] p-[18px] md:w-auto md:gap-[22px] md:p-5";
+
 export default async function CricketPage() {
-  const tournament = await getCurrentTournament();
+  const [tournament, viewer] = await Promise.all([getCurrentTournament(), currentViewer()]);
+  const player = viewer ? await getMyCricketPlayer(viewer) : null;
   const back = tournament?.shortName ?? "Home";
   return (
     <>
       <AppHeader back={{ label: back, href: "/" }} />
-      <main className="mx-auto flex max-w-[1104px] leading-[normal] flex-col gap-8 p-5 md:px-8 md:pt-10 md:pb-20">
-        <Link
-          href="/"
-          className="hidden text-[14px] font-medium text-muted no-underline hover:text-muted md:block"
-        >
-          ← {back}
-        </Link>
-        <section className="flex flex-col items-center gap-4 rounded-[24px] bg-surface px-6 py-14 text-center md:gap-[18px] md:rounded-[28px] md:px-10 md:py-[72px]">
-          <span className="flex size-16 items-center justify-center rounded-[18px] bg-brand-tint md:size-[72px] md:rounded-[20px]">
-            <SportIcon sport="CRICKET" size={30} className="md:hidden" />
-            <SportIcon sport="CRICKET" size={34} className="hidden md:block" />
-          </span>
-          <span className="inline-flex h-6 items-center rounded-full bg-white px-[9px] text-[12px] font-bold text-brand-dark md:h-[26px] md:px-2.5 md:text-[12.5px]">
-            Coming soon
-          </span>
-          <h1 className="m-0 text-[28px] font-bold tracking-[-0.02em] text-ink md:text-[36px]">
-            Cricket is on its way
-          </h1>
-          <p className="m-0 text-[15px] leading-[1.6] text-muted md:max-w-[480px] md:text-[16px]">
-            A player auction and an office league are coming. We&apos;ll post here and on Slack when
-            sign-ups open.
-          </p>
+      <main className="mx-auto flex max-w-[1104px] flex-col gap-7 pt-5 pb-8 leading-[normal] text-ink md:gap-8 md:px-8 md:pt-10 md:pb-20">
+        <div className="flex flex-col gap-[18px] px-5 md:px-0">
           <Link
             href="/"
-            className="mt-2 flex h-[52px] w-full items-center justify-center rounded-[14px] border border-border-strong bg-white text-[15px] font-semibold text-ink no-underline hover:text-ink md:inline-flex md:h-12 md:w-auto md:rounded-xl md:px-[22px]"
+            className="hidden self-start text-[14px] font-medium text-muted no-underline hover:text-muted md:block"
           >
-            Back to {back}
+            ← {back}
           </Link>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="hidden size-14 flex-none items-center justify-center rounded-2xl bg-brand-tint md:flex">
+              <SportIcon sport="CRICKET" size={28} />
+            </span>
+            <div className="min-w-0 flex-[1_1_320px]">
+              <div className="flex flex-wrap items-center gap-2.5 md:gap-3">
+                <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] md:text-[32px]">
+                  Box cricket
+                </h1>
+                <span className="inline-flex h-6 items-center rounded-full bg-brand-tint px-[9px] text-[12px] font-bold text-brand-dark md:h-[26px] md:px-2.5 md:text-[12.5px]">
+                  Coming soon
+                </span>
+              </div>
+              <p className="m-0 mt-1.5 text-[13px] leading-[1.5] text-muted md:mt-1 md:text-[14px] md:leading-[normal]">
+                We’re building this for the 2027 tournament. While you wait, here’s something to
+                hype you up.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <section aria-label="Did you know" className="flex flex-col gap-2.5 px-5 md:gap-3 md:px-0">
+          <CricketCardPicker mine={thScoreCard(player)} />
+          <p className="m-0 text-[13px] text-muted">A new card each time you open this page.</p>
+        </section>
+
+        <section aria-labelledby="hall" className="flex flex-col gap-3 md:gap-[18px]">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 md:px-0">
+            <h2 id="hall" className="m-0 text-[18px] font-bold md:text-[20px]">
+              Hall of winners
+            </h2>
+            <span className="text-[13px] text-muted md:hidden">Swipe</span>
+            <span className="hidden text-[14px] text-muted md:inline">
+              Four years, four champions
+            </span>
+          </div>
+          <ul className="m-0 flex list-none snap-x snap-mandatory scroll-px-5 gap-2.5 overflow-x-auto px-5 md:grid md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] md:gap-3 md:overflow-visible md:px-0">
+            {HALL_OF_WINNERS.map((h) => (
+              <li key={h.year} className={cn(tile, "border border-border")}>
+                <span className="flex items-center justify-between">
+                  <Trophy className="bg-surface" />
+                  <span className="text-[14px] font-bold text-muted tabular-nums">{h.year}</span>
+                </span>
+                <span>
+                  <span className="block text-[16px] font-bold">{h.team}</span>
+                  <span className="mt-1 block text-[13.5px] leading-[1.45] text-muted md:text-[14px] md:leading-[normal]">
+                    {h.result}
+                  </span>
+                  {h.potm && (
+                    <span className="mt-2 block text-[13px] leading-[1.4] font-semibold text-brand md:leading-[normal]">
+                      {h.potm}
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+            <li
+              className={cn(tile, "border-[1.5px] border-dashed border-brand-dash bg-brand-tint")}
+            >
+              <span className="flex items-center justify-between">
+                <Trophy className="bg-white" />
+                <span className="text-[14px] font-bold text-brand-dark tabular-nums">2027</span>
+              </span>
+              <span className="text-brand-dark">
+                <span className="block text-[16px] font-bold">Could be yours.</span>
+                <span className="mt-1 block text-[14px]">Play well.</span>
+              </span>
+            </li>
+          </ul>
         </section>
       </main>
     </>

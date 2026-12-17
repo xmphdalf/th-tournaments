@@ -1,0 +1,76 @@
+import type { CricketCard } from "./cards";
+import type { HistoryPlayer } from "./history";
+
+/** The numbers the TH Score card needs, from the CricketPlayer table. */
+export type ThPlayer = Pick<
+  HistoryPlayer,
+  | "thScore"
+  | "matches"
+  | "seasons"
+  | "runs"
+  | "ballsFaced"
+  | "highest"
+  | "highestNotOut"
+  | "sixes"
+  | "wickets"
+  | "ballsBowled"
+  | "runsConceded"
+  | "catches"
+>;
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The blue "Your TH Score" card for a player, or the "No TH Score yet" card for everyone else. */
+export function thScoreCard(player: ThPlayer | null): CricketCard {
+  const base = { id: "ts", chip: "Your TH Score", meta: "Only you see this", mine: true } as const;
+  if (!player) {
+    return {
+      ...base,
+      head: "No TH Score yet.",
+      unit: "Your TH Score starts with your first match.",
+      foot: "It’s built from every ball you play: runs, wickets, catches, and who you did it against.",
+    };
+  }
+  const { runs, wickets } = player;
+  const sr = player.ballsFaced ? Math.round((runs / player.ballsFaced) * 100) : null;
+  const eco = player.ballsBowled
+    ? ((player.runsConceded / player.ballsBowled) * 6).toFixed(2)
+    : null;
+  const best =
+    player.highest === null ? null : `${player.highest}${player.highestNotOut ? "*" : ""}`;
+  // A wicket is worth about 20 runs in a 10-over box game.
+  const bowl = wickets * 20;
+  let unit: string;
+  let stats: { v: string; l: string }[];
+  const matches = { v: String(player.matches), l: player.matches === 1 ? "match" : "matches" };
+  if (runs === 0 && wickets === 0) {
+    unit = `${plural(player.matches, "match", "matches")} over ${plural(player.seasons, "season")}.`;
+    stats = [
+      matches,
+      { v: String(player.seasons), l: player.seasons === 1 ? "season" : "seasons" },
+      { v: String(player.catches), l: player.catches === 1 ? "catch" : "catches" },
+    ];
+  } else if (runs >= bowl * 1.5 || wickets === 0) {
+    unit = `Mostly your batting: ${plural(runs, "run")}${sr ? ` at a strike rate of ${sr}` : ""}.`;
+    stats = [
+      matches,
+      { v: best ?? "0", l: "best knock" },
+      { v: String(player.sixes), l: player.sixes === 1 ? "six" : "sixes" },
+    ];
+  } else if (bowl >= runs * 1.5 || runs === 0) {
+    unit = `Mostly your bowling: ${plural(wickets, "wicket")}${eco ? ` at an economy of ${eco}` : ""}.`;
+    stats = [
+      matches,
+      { v: String(wickets), l: wickets === 1 ? "wicket" : "wickets" },
+      { v: eco ?? "–", l: "economy" },
+    ];
+  } else {
+    unit = `Bat and ball: ${plural(runs, "run")} and ${plural(wickets, "wicket")}.`;
+    stats = [
+      matches,
+      { v: best ?? "0", l: "best knock" },
+      { v: String(wickets), l: wickets === 1 ? "wicket" : "wickets" },
+    ];
+  }
+  return { ...base, big: String(player.thScore), unit, stats, foot: "Play in 2027 and it moves." };
+}

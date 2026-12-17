@@ -1187,3 +1187,32 @@ export async function getPeople(q: string | undefined, now = new Date(), gameId?
   const gameLabel = game ? `${GAME_SHORT[game.sport]} ${game.entryType.toLowerCase()}` : null;
   return { counts, rows, gameLabel };
 }
+
+// ───────────── cricket ─────────────
+
+/**
+ * The signed-in person's own cricket history (2022 to 2025), for their TH Score card. Found by the
+ * link the import made, else by their sign-in email. Nobody else's row is ever read here.
+ */
+export async function getMyCricketPlayer(viewer: { personId: string | null; email: string }) {
+  const select = {
+    thScore: true,
+    matches: true,
+    seasons: true,
+    runs: true,
+    ballsFaced: true,
+    highest: true,
+    highestNotOut: true,
+    sixes: true,
+    wickets: true,
+    ballsBowled: true,
+    runsConceded: true,
+    catches: true,
+  } as const;
+  const linked = viewer.personId
+    ? await db.cricketPlayer.findUnique({ where: { personId: viewer.personId }, select })
+    : null;
+  return (
+    linked ?? db.cricketPlayer.findUnique({ where: { email: viewer.email.toLowerCase() }, select })
+  );
+}

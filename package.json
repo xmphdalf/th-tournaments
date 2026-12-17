@@ -21,6 +21,7 @@
     "predev": "node scripts/swagger-assets.mjs",
     "prebuild": "node scripts/swagger-assets.mjs",
     "account:create": "node --import tsx scripts/provision-account.ts",
+    "cricket:import": "node --disable-warning=ExperimentalWarning --import tsx scripts/import-cricket-history.ts",
     "db:deploy": "prisma migrate deploy",
     "release": "npm run db:deploy && npm run account:create -- --bootstrap"
   },

@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import { DECK, pickCard } from "./cards";
+import { importProblems, linkPeople, type HistoryPlayer } from "./history";
+import { thScoreCard, type ThPlayer } from "./th-score";
+
+const ids = ["ts", ...DECK.map((c) => c.id)];
+const stars = Object.fromEntries(DECK.map((c) => [c.id, c.star]));
+
+describe("pickCard", () => {
+  it("shows the viewer's own card on the first visit", () => {
+    expect(pickCard(ids, stars, null, () => 0.5)).toEqual({ id: "ts", memory: { seen: ["ts"] } });
+  });
+
+  it("shows every card once before any comes back, never two star cards in a row", () => {
+    let memory = pickCard(ids, stars, null, Math.random).memory;
+    const shown = ["ts"];
+    for (let i = 1; i < ids.length; i++) {
+      const pick = pickCard(ids, stars, memory, Math.random);
+      const last = shown.at(-1)!;
+      if (stars[last]) {
+        const other = ids.some((id) => !shown.includes(id) && stars[id] !== stars[last]);
+        if (other) expect(stars[pick.id]).not.toBe(stars[last]);
+      }
+      shown.push(pick.id);
+      memory = pick.memory;
+    }
+    expect(new Set(shown).size).toBe(ids.length);
+    const next = pickCard(ids, stars, memory, () => 0);
+    expect(next.id).not.toBe(shown.at(-1));
+    expect(next.memory.seen).toEqual([next.id]);
+  });
+
+  it("ignores cards it no longer has", () => {
+    const pick = pickCard(["a", "b"], {}, { seen: ["gone", "a"] }, () => 0);
+    expect(pick).toEqual({ id: "b", memory: { seen: ["a", "b"] } });
+  });
+});
+
+const player = (p: Partial<HistoryPlayer>): HistoryPlayer => ({
+  id: 1,
+  name: "Mihir Lathiya",
+  alsoCalled: [],
+  email: "mihir.lathiya@techholding.co",
+  emailConfirmed: true,
+  thScore: 79,
+  matches: 16,
+  seasons: 3,
+  runs: 318,
+  innings: 15,
+  ballsFaced: 190,
+  highest: 61,
+  highestNotOut: true,
+  fours: 20,
+  sixes: 36,
+  wickets: 8,
+  ballsBowled: 120,
+  runsConceded: 160,
+  catches: 4,
+  runOuts: 1,
+  stumpings: 0,
+  titles: 0,
+  playerOfMatch: 2,
+  battingHand: "RHB",
+  bowlingStyle: null,
+  ...p,
+});
+
+describe("importProblems", () => {
+  it("passes a clean import", () => {
+    expect(importProblems([player({}), player({ id: 2, name: "B", email: null })])).toEqual([]);
+  });
+
+  it("catches scores out of range, shared emails, bad emails and no players", () => {
+    expect(importProblems([])).toHaveLength(1);
+    const problems = importProblems([
+      player({ thScore: 101 }),
+      player({ id: 2, name: "B" }),
+      player({ id: 3, name: "C", email: "C@techholding.co" }),
+    ]);
+    expect(problems).toEqual([
+      "Mihir Lathiya: TH Score 101 isn't a whole number from 0 to 100.",
+      "B and Mihir Lathiya have the same email.",
+      'C: "C@techholding.co" isn\'t a lower-case email.',
+    ]);
+  });
+});
+
+describe("linkPeople", () => {
+  it("links by email or an earlier email, one history per person", () => {
+    const links = linkPeople(
+      [
+        { id: 1, email: "a@techholding.co" },
+        { id: 2, email: "old.b@techholding.co" },
+        { id: 3, email: null },
+        { id: 4, email: "nobody@techholding.co" },
+      ],
+      [
+        { id: "pa", email: "A@techholding.co", emailAliases: [] },
+        { id: "pb", email: "b@techholding.co", emailAliases: ["old.b@techholding.co"] },
+      ],
+    );
+    expect([...links]).toEqual([
+      [1, "pa"],
+      [2, "pb"],
+    ]);
+  });
+});
+
+describe("thScoreCard", () => {
+  const base: ThPlayer = player({});
+
+  it("says how a new player gets a score", () => {
+    const card = thScoreCard(null);
+    expect(card).toMatchObject({ id: "ts", mine: true, head: "No TH Score yet." });
+    expect(card.big).toBeUndefined();
+  });
+
+  it("leads with batting when the runs outweigh the wickets", () => {
+    expect(thScoreCard(base)).toMatchObject({
+      big: "79",
+      unit: "Mostly your batting: 318 runs at a strike rate of 167.",
+      stats: [
+        { v: "16", l: "matches" },
+        { v: "61*", l: "best knock" },
+        { v: "36", l: "sixes" },
+      ],
+    });
+  });
+
+  it("leads with bowling when the wickets outweigh the runs", () => {
+    expect(thScoreCard({ ...base, runs: 20, wickets: 9 }).unit).toBe(
+      "Mostly your bowling: 9 wickets at an economy of 8.00.",
+    );
+  });
+
+  it("says bat and ball when both count", () => {
+    expect(thScoreCard({ ...base, runs: 150, wickets: 6 }).unit).toBe(
+      "Bat and ball: 150 runs and 6 wickets.",
+    );
+  });
+
+  it("counts matches when there are no runs or wickets", () => {
+    expect(thScoreCard({ ...base, runs: 0, wickets: 0, matches: 1, seasons: 1 }).unit).toBe(
+      "1 match over 1 season.",
+    );
+  });
+});
