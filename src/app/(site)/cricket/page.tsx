@@ -10,8 +10,9 @@ import { currentViewer } from "@/lib/guards";
 import { getCurrentTournament, getMyCricketPlayer } from "@/lib/queries/site";
 
 // Mocks: design/mock/Cricket-Soon-2027.dc.html, M-Cricket-Soon-2027.dc.html (cards: CricketCard,
-// Cricket-Cards). Cricket is parked: this page only hypes it up. The mocks say 2027; the page
-// says the current year (IST) instead, as Mihir asked on 17 Dec.
+// Cricket-Cards). This year's cricket is played off the platform; the feature is built for the
+// 2027 tournament, so the header keeps 2027. Everything else that names a year (the Hall of
+// winners tile, the TH Score and Race for three cards) says the current year in IST (Mihir, 17 Dec).
 
 function Trophy({ className }: { className?: string }) {
   return (
@@ -71,7 +72,7 @@ export default async function CricketPage() {
                 </span>
               </div>
               <p className="m-0 mt-1.5 text-[13px] leading-[1.5] text-muted md:mt-1 md:text-[14px] md:leading-[normal]">
-                We’re building this for the {year} tournament. While you wait, here’s something to
+                We’re building this for the 2027 tournament. While you wait, here’s something to
                 hype you up.
               </p>
             </div>
