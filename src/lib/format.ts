@@ -48,6 +48,11 @@ export function istDayKey(d: Date): string {
   return `${p.year}-${String(m + 1).padStart(2, "0")}-${p.day.padStart(2, "0")}`;
 }
 
+/** The IST calendar year of an instant, e.g. 2026. The cricket page says "this year" with it. */
+export function istYear(d: Date = new Date()): number {
+  return Number(istDayKey(d).slice(0, 4));
+}
+
 /** "1:00 pm", "11:30 am" */
 export function formatTime(d: Date): string {
   const p = parts(d);

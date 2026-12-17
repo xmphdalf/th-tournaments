@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { DECK, pickCard } from "./cards";
+import { DECK, pickCard, withYear } from "./cards";
 import { importProblems, linkPeople, type HistoryPlayer } from "./history";
 import { thScoreCard, type ThPlayer } from "./th-score";
+import { istYear } from "../format";
 
 const ids = ["ts", ...DECK.map((c) => c.id)];
 const stars = Object.fromEntries(DECK.map((c) => [c.id, c.star]));
@@ -143,5 +144,29 @@ describe("thScoreCard", () => {
     expect(thScoreCard({ ...base, runs: 0, wickets: 0, matches: 1, seasons: 1 }).unit).toBe(
       "1 match over 1 season.",
     );
+  });
+});
+
+describe("the current year on the cricket cards", () => {
+  it("takes the year from the IST calendar day", () => {
+    expect(istYear(new Date("2026-12-31T18:29:00Z"))).toBe(2026);
+    expect(istYear(new Date("2026-12-31T18:31:00Z"))).toBe(2027);
+  });
+
+  it("fills the year into the race card and the TH Score card", () => {
+    const race = withYear(
+      DECK.find((c) => c.id === "race")!,
+      2026,
+    );
+    expect(race).toMatchObject({ meta: "2026", next: "2026?" });
+    expect(withYear(thScoreCard(player({})), 2026).foot).toBe("Play in 2026 and it moves.");
+  });
+
+  it("leaves no fixed 2027 or unfilled year on any card", () => {
+    for (const card of [...DECK, thScoreCard(player({})), thScoreCard(null)]) {
+      const text = JSON.stringify(withYear(card, 2026));
+      expect(text).not.toContain("2027");
+      expect(text).not.toContain("{year}");
+    }
   });
 });

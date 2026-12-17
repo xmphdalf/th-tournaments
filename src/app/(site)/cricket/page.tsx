@@ -3,13 +3,15 @@ import { AppHeader } from "@/components/shell/app-header";
 import { CricketCardPicker } from "@/components/site/cricket-card-picker";
 import { SportIcon } from "@/components/ui/sport";
 import { cn } from "@/lib/cn";
+import { istYear } from "@/lib/format";
 import { HALL_OF_WINNERS } from "@/lib/cricket/cards";
 import { thScoreCard } from "@/lib/cricket/th-score";
 import { currentViewer } from "@/lib/guards";
 import { getCurrentTournament, getMyCricketPlayer } from "@/lib/queries/site";
 
 // Mocks: design/mock/Cricket-Soon-2027.dc.html, M-Cricket-Soon-2027.dc.html (cards: CricketCard,
-// Cricket-Cards). Cricket stays parked until 2027: this page only hypes it up.
+// Cricket-Cards). Cricket is parked: this page only hypes it up. The mocks say 2027; the page
+// says the current year (IST) instead, as Mihir asked on 17 Dec.
 
 function Trophy({ className }: { className?: string }) {
   return (
@@ -42,6 +44,7 @@ const tile =
 export default async function CricketPage() {
   const [tournament, viewer] = await Promise.all([getCurrentTournament(), currentViewer()]);
   const player = viewer ? await getMyCricketPlayer(viewer) : null;
+  const year = istYear();
   const back = tournament?.shortName ?? "Home";
   return (
     <>
@@ -68,7 +71,7 @@ export default async function CricketPage() {
                 </span>
               </div>
               <p className="m-0 mt-1.5 text-[13px] leading-[1.5] text-muted md:mt-1 md:text-[14px] md:leading-[normal]">
-                We’re building this for the 2027 tournament. While you wait, here’s something to
+                We’re building this for the {year} tournament. While you wait, here’s something to
                 hype you up.
               </p>
             </div>
@@ -76,7 +79,7 @@ export default async function CricketPage() {
         </div>
 
         <section aria-label="Did you know" className="flex flex-col gap-2.5 px-5 md:gap-3 md:px-0">
-          <CricketCardPicker mine={thScoreCard(player)} />
+          <CricketCardPicker mine={thScoreCard(player)} year={year} />
           <p className="m-0 text-[13px] text-muted">A new card each time you open this page.</p>
         </section>
 
@@ -115,7 +118,7 @@ export default async function CricketPage() {
             >
               <span className="flex items-center justify-between">
                 <Trophy className="bg-white" />
-                <span className="text-[14px] font-bold text-brand-dark tabular-nums">2027</span>
+                <span className="text-[14px] font-bold text-brand-dark tabular-nums">{year}</span>
               </span>
               <span className="text-brand-dark">
                 <span className="block text-[16px] font-bold">Could be yours.</span>

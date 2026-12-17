@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CricketCard } from "@/components/site/cricket-card";
-import { DECK, pickCard, type CardMemory, type CricketCard as Card } from "@/lib/cricket/cards";
+import {
+  DECK,
+  pickCard,
+  withYear,
+  type CardMemory,
+  type CricketCard as Card,
+} from "@/lib/cricket/cards";
 
 // A new card on each visit (requirements §13, 17 Dec): the first visit shows the viewer's own
 // TH Score card, then every card once before any comes back. The browser remembers what it showed.
@@ -21,7 +27,8 @@ function readMemory(): CardMemory | null {
   return null;
 }
 
-export function CricketCardPicker({ mine }: { mine: Card }) {
+/** `year` is the current year in IST, from the server, so the cards say "this year". */
+export function CricketCardPicker({ mine, year }: { mine: Card; year: number }) {
   const [card, setCard] = useState<Card | null>(null);
   // One pick per visit, even when React runs the effect twice (Strict Mode in development).
   const picked = useRef(false);
@@ -29,7 +36,7 @@ export function CricketCardPicker({ mine }: { mine: Card }) {
   useEffect(() => {
     if (picked.current) return;
     picked.current = true;
-    const deck = [mine, ...DECK];
+    const deck = [mine, ...DECK].map((c) => withYear(c, year));
     const stars = Object.fromEntries(deck.map((c) => [c.id, c.star]));
     const { id, memory } = pickCard(
       deck.map((c) => c.id),
@@ -45,7 +52,7 @@ export function CricketCardPicker({ mine }: { mine: Card }) {
     }
     // The pick needs the browser's memory, so it can only happen after the page has loaded.
     setCard(deck.find((c) => c.id === id) ?? mine);
-  }, [mine]);
+  }, [mine, year]);
 
   if (!card) {
     return (

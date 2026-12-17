@@ -180,9 +180,11 @@ export function CricketCard({ card }: { card: Card }) {
                     {t}
                   </span>
                 ))}
-                <span className="inline-flex h-[30px] items-center rounded-full border-[1.5px] border-dashed border-brand-dash px-3 text-[12.5px] font-bold text-brand-dark">
-                  2027?
-                </span>
+                {card.next && (
+                  <span className="inline-flex h-[30px] items-center rounded-full border-[1.5px] border-dashed border-brand-dash px-3 text-[12.5px] font-bold text-brand-dark">
+                    {card.next}
+                  </span>
+                )}
               </span>
             </div>
           ))}

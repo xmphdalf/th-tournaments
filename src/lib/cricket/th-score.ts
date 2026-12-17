@@ -1,4 +1,4 @@
-import type { CricketCard } from "./cards";
+import { THIS_YEAR, type CricketCard } from "./cards";
 import type { HistoryPlayer } from "./history";
 
 /** The numbers the TH Score card needs, from the CricketPlayer table. */
@@ -72,5 +72,11 @@ export function thScoreCard(player: ThPlayer | null): CricketCard {
       { v: String(wickets), l: wickets === 1 ? "wicket" : "wickets" },
     ];
   }
-  return { ...base, big: String(player.thScore), unit, stats, foot: "Play in 2027 and it moves." };
+  return {
+    ...base,
+    big: String(player.thScore),
+    unit,
+    stats,
+    foot: `Play in ${THIS_YEAR} and it moves.`,
+  };
 }

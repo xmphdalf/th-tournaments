@@ -1,4 +1,4 @@
-// The cricket "Coming soon" page for 2027 (mocks: Cricket-Soon-2027, M-Cricket-Soon-2027,
+// The cricket "Coming soon" page (mocks: Cricket-Soon-2027, M-Cricket-Soon-2027,
 // CricketCard, Cricket-Cards). Card words and numbers are copied from the CricketCard mock;
 // they come from four years of TH Box Tournament data on CricHeroes (2022 to 2025).
 
@@ -22,11 +22,30 @@ export type CricketCard = {
   bars?: { l: string; v: string; p: number }[];
   list?: { l: string; r: string }[];
   race?: { n: string; t: string[] }[];
+  /** The dashed chip after each race row, e.g. "2026?". */
+  next?: string;
   scale?: boolean;
   points?: string[];
   /** Names a player who is on many cards, so two of their cards don't come back to back. */
   star?: string;
 };
+
+/**
+ * Stands for the current year (IST) in card words. The mocks said 2027; Mihir asked on 17 Dec
+ * for the current year everywhere, so it moves on by itself each January. withYear fills it in.
+ */
+export const THIS_YEAR = "{year}";
+
+/** A card with THIS_YEAR filled in as `year`. */
+export function withYear(card: CricketCard, year: number): CricketCard {
+  const fill = (s: string) => s.replaceAll(THIS_YEAR, String(year));
+  return {
+    ...card,
+    meta: fill(card.meta),
+    ...(card.foot !== undefined && { foot: fill(card.foot) }),
+    ...(card.next !== undefined && { next: fill(card.next) }),
+  };
+}
 
 const HARSH = "Thakkar Harsh";
 
@@ -234,13 +253,14 @@ export const DECK: readonly CricketCard[] = [
   {
     id: "race",
     chip: "Race for three",
-    meta: "2027",
+    meta: THIS_YEAR,
     head: "Nobody has won three titles.",
     race: [
       { n: "Thakkar Harsh", t: ["2022 Power Hitters", "2024 Invincible"] },
       { n: "Tejas Chavda", t: ["2022 Power Hitters", "2023 Invincible Titans"] },
       { n: "Priyank Kotak", t: ["2023 Invincible Titans", "2024 Invincible"] },
     ],
+    next: `${THIS_YEAR}?`,
     foot: "The auction decides who gets the chance.",
     star: HARSH,
   },
