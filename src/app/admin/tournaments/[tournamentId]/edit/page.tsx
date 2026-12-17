@@ -6,9 +6,9 @@ import { formatCalendarDate, formatDate, tournamentStatus } from "@/lib/format";
 import { PLAYABLE_SPORTS } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
 import { EVENT_GAMES, EVENT_KEYS } from "@/lib/import/plan";
-import { deleteSummary, whyNoReopen } from "@/lib/tournament-lifecycle";
+import { deleteSummary, resetSummary, whyNoReopen } from "@/lib/tournament-lifecycle";
 import { TournamentPageShell } from "../../page-shell";
-import { DeleteForm, EndForm, ReopenForm } from "./lifecycle-forms";
+import { DeleteForm, EndForm, ReopenForm, ResetForm } from "./lifecycle-forms";
 import { TournamentForm } from "../../tournament-form";
 
 // Mocks: design/mock/Admin-EditTournament.dc.html (= Admin-NewTournament in edit mode),
@@ -18,11 +18,11 @@ export default async function AdminTournamentEditPage({
   searchParams,
 }: {
   params: Promise<{ tournamentId: string }>;
-  searchParams: Promise<{ end?: string; delete?: string }>;
+  searchParams: Promise<{ end?: string; reset?: string; delete?: string }>;
 }) {
   await requireAdminSession();
   const { tournamentId } = await params;
-  const { end, delete: del } = await searchParams;
+  const { end, reset, delete: del } = await searchParams;
   const t = await db.tournament.findUnique({
     where: { id: tournamentId },
     select: {
@@ -77,11 +77,12 @@ export default async function AdminTournamentEditPage({
     ),
   );
   const day = (d: Date) => d.toISOString().slice(0, 10);
-  // End, Reopen and Delete (10 Dec, requirements §13).
+  // End, Reopen and Delete (10 Dec), Reset (17 Dec), requirements §13.
   const here = `/admin/tournaments/${t.id}/edit`;
   const ended = tournamentStatus(t) === "ENDED";
   const reopenBlock = t.endedAt ? await whyNoReopen(db, t.id) : null;
   const removing = del ? await deleteSummary(db, t.id) : null;
+  const resetting = reset && !ended ? await resetSummary(db, t.id) : null;
 
   return (
     <TournamentPageShell
@@ -115,7 +116,7 @@ export default async function AdminTournamentEditPage({
         className="flex flex-col gap-4 border-t border-divider pt-6 md:pt-8"
       >
         <h2 id="end-delete" className="m-0 text-[17px] font-bold md:text-[18px]">
-          End or delete
+          End, reset or delete
         </h2>
         {!ended && (
           <Row
@@ -137,6 +138,16 @@ export default async function AdminTournamentEditPage({
             ) : (
               <ReopenForm id={t.id} />
             )}
+          </Row>
+        )}
+        {!ended && (
+          <Row
+            title="Reset tournament"
+            text="Takes it back to just after you made it: every game goes back to Not set up, and all its matches and results are removed. People and registrations stay."
+          >
+            <Link href={`${here}?reset=1`} className={OUTLINE}>
+              Reset tournament
+            </Link>
           </Row>
         )}
         {ended && !t.endedAt && (
@@ -162,6 +173,25 @@ export default async function AdminTournamentEditPage({
             running.
           </p>
           <EndForm id={t.id} name={t.name} closeHref={here} />
+        </Sheet>
+      )}
+      {resetting && (
+        <Sheet eyebrow="Tournament" title={`Reset ${t.name}?`} closeHref={here}>
+          {resetting.games || resetting.matches ? (
+            <>
+              <p className="m-0 text-[15px] leading-normal text-ink-2">
+                <b className="text-ink">What changes:</b> {resetWords(resetting)}, with their
+                scores, times, scorers and no-show reports. Pairs, replacements and withdrawals have
+                to be done again. The tournament, its dates, people and registrations stay, and each
+                game keeps its rules. This can&apos;t be undone.
+              </p>
+              <ResetForm id={t.id} name={t.name} closeHref={here} />
+            </>
+          ) : (
+            <p className="m-0 text-[15px] leading-normal text-ink-2">
+              No game is set up yet, so there&apos;s nothing to reset.
+            </p>
+          )}
         </Sheet>
       )}
       {removing && (
@@ -206,4 +236,14 @@ function deleteWords(r: { games: number; matches: number; played: number; regist
   const matches =
     n(r.matches, "match", "matches") + (r.played ? ` (${r.played} with results)` : "");
   return `${n(r.games, "game", "games")}, ${matches} and ${n(r.registrations, "registration", "registrations")}`;
+}
+
+/** "3 games go back to Not set up and 131 matches (12 with results) are removed for good". */
+function resetWords(r: { games: number; matches: number; played: number }) {
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const games = `${n(r.games, "game goes", "games go")} back to Not set up`;
+  if (!r.matches) return games;
+  const matches =
+    n(r.matches, "match", "matches") + (r.played ? ` (${r.played} with results)` : "");
+  return `${games} and ${matches} ${r.matches === 1 ? "is" : "are"} removed for good`;
 }

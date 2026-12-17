@@ -15,6 +15,7 @@ import {
   endTournament,
   LifecycleError,
   reopenTournament,
+  resetTournament,
 } from "@/lib/tournament-lifecycle";
 import { overlapping, whyNoNewTournament } from "@/lib/tournament-rules";
 
@@ -291,7 +292,7 @@ export type LifecycleState = { error: string; typed?: string } | undefined;
 
 const lifecycleInput = z.object({ tournamentId: z.string().min(1) });
 
-/** End, Reopen or Delete (10 Dec): the admin is checked here, the rules in tournament-lifecycle. */
+/** End, Reopen, Delete (10 Dec) or Reset (17 Dec): the admin is checked here, the rules in tournament-lifecycle. */
 async function lifecycle(
   formData: FormData,
   work: (tournamentId: string) => Promise<string | void>,
@@ -328,6 +329,16 @@ export async function deleteTournamentAction(_prev: LifecycleState, formData: Fo
   const r = await lifecycle(formData, (id) =>
     db.$transaction((tx) => deleteTournament(tx, id, typed), { timeout: 30_000 }),
   );
+  if (r && "error" in r) return r;
+  revalidatePath("/", "layout");
+  redirect("/admin");
+}
+
+export async function resetTournamentAction(_prev: LifecycleState, formData: FormData) {
+  const typed = String(formData.get("confirm") ?? "");
+  const r = await lifecycle(formData, async (id) => {
+    await db.$transaction((tx) => resetTournament(tx, id, typed), { timeout: 30_000 });
+  });
   if (r && "error" in r) return r;
   revalidatePath("/", "layout");
   redirect("/admin");

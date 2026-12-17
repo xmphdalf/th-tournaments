@@ -80,7 +80,7 @@ Use this copy exactly.
 - **Bracket (10 Dec):** desktop lines: grey `border-strong` 1px; winner's path `ink` 2px (draws in once on a new result); live `live-border` 1.5px dashed, flowing, to the join only. Every desktop card is one height (note up to two lines). Phone: "Winner plays [Name] in [SF 1]" · "Winner goes to [SF 1]" · "Winner goes to the final".
 - **Tournament hours (10 Dec):** "Matches from" · "Matches end by" · "Every game plays inside these hours. A game can still start later." · "Days off" with "Tap a day to keep it free. No game puts a match on it." (chip "Tue 29 Dec · off"), or "Pick the dates first." before the dates are set.
 - **People › Edit:** "Admin · can manage tournaments, people and results" · locked notes "You can't remove your own admin access. Ask another admin." and "They need to sign in once before they can be an admin."
-- **End or delete (Edit tournament, 10 Dec):** section "End or delete" · "End tournament" (sheet "End [name]?", button "End [name]") · "Reopen tournament" · "Delete tournament" (sheet "Delete [name]?", "To confirm, type delete [name]", hint "Capitals and the "·" don't matter.", button "Delete for good").
+- **End, reset or delete (Edit tournament, 10 Dec; Reset 17 Dec):** section "End, reset or delete" · "End tournament" (sheet "End [name]?", button "End [name]") · "Reopen tournament" · "Reset tournament" (sheet "Reset [name]?", "To confirm, type reset [name]", button "Reset tournament") · "Delete tournament" (sheet "Delete [name]?", "To confirm, type delete [name]", hint "Capitals and the "·" don't matter.", button "Delete for good").
 - **Header links:** Manage · Score matches (on phone: Score) · View site.
 - **Dates:** "Thu 3 Dec, 1:00 pm" · "Today, 5:30 pm" · ranges "30 Nov – 18 Dec".
 

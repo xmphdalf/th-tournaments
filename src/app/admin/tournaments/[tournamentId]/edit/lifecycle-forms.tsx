@@ -3,11 +3,17 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { TextInput } from "@/components/ui/field";
-import { confirmsDelete, deletePhrase } from "@/lib/tournament-lifecycle-words";
+import {
+  confirmsDelete,
+  confirmsReset,
+  deletePhrase,
+  resetPhrase,
+} from "@/lib/tournament-lifecycle-words";
 import {
   deleteTournamentAction,
   endTournamentAction,
   reopenTournamentAction,
+  resetTournamentAction,
   type LifecycleState,
 } from "../../actions";
 
@@ -63,18 +69,50 @@ export function ReopenForm({ id }: { id: string }) {
 }
 
 /** Delete: the admin types "delete <name>" (shown here) before the button works. */
-export function DeleteForm({
+export function DeleteForm(props: { id: string; name: string; closeHref: string }) {
+  return (
+    <TypedConfirmForm
+      {...props}
+      action={deleteTournamentAction}
+      phrase={deletePhrase(props.name)}
+      confirms={(typed) => confirmsDelete(typed, props.name)}
+      label="Delete for good"
+    />
+  );
+}
+
+/** Reset (17 Dec): the admin types "reset <name>" before the button works. */
+export function ResetForm(props: { id: string; name: string; closeHref: string }) {
+  return (
+    <TypedConfirmForm
+      {...props}
+      action={resetTournamentAction}
+      phrase={resetPhrase(props.name)}
+      confirms={(typed) => confirmsReset(typed, props.name)}
+      label="Reset tournament"
+    />
+  );
+}
+
+function TypedConfirmForm({
   id,
-  name,
   closeHref,
+  action: serverAction,
+  phrase,
+  confirms,
+  label,
 }: {
   id: string;
   name: string;
   closeHref: string;
+  action: (prev: LifecycleState, formData: FormData) => Promise<LifecycleState>;
+  phrase: string;
+  confirms: (typed: string) => boolean;
+  label: string;
 }) {
-  const [state, action, pending] = useActionState(deleteTournamentAction, undefined);
+  const [state, action, pending] = useActionState(serverAction, undefined);
   const [typed, setTyped] = useState(state?.typed ?? "");
-  const ok = confirmsDelete(typed, name);
+  const ok = confirms(typed);
   return (
     <form action={action} className="flex flex-1 flex-col gap-[18px]">
       <input type="hidden" name="tournamentId" value={id} />
@@ -82,7 +120,7 @@ export function DeleteForm({
         <span>
           To confirm, type{" "}
           <b className="rounded-md bg-surface px-1.5 py-0.5 font-semibold text-ink select-all">
-            {deletePhrase(name)}
+            {phrase}
           </b>
         </span>
         <TextInput
@@ -92,11 +130,11 @@ export function DeleteForm({
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
-          aria-describedby="delete-hint"
+          aria-describedby="confirm-hint"
           className="font-normal"
         />
       </label>
-      <span id="delete-hint" className="-mt-3 text-[13px] text-muted">
+      <span id="confirm-hint" className="-mt-3 text-[13px] text-muted">
         Capitals and the &quot;·&quot; don&apos;t matter.
       </span>
       <FormError state={state} />
@@ -105,7 +143,7 @@ export function DeleteForm({
           Cancel
         </Link>
         <button type="submit" disabled={pending || !ok} className={PRIMARY}>
-          Delete for good
+          {label}
         </button>
       </div>
     </form>

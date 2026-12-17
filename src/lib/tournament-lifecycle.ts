@@ -5,13 +5,23 @@
  * - Reopen: clears endedAt, while no other tournament is open and its end date hasn't passed.
  * - Delete: removes it with its games, matches, results and registrations (the database
  *   cascades). People and logins stay. The admin types "delete <name>" to confirm.
+ * - Reset (17 Dec): takes a running tournament back to just after it was made. Every game that
+ *   was set up goes back to Not set up, with its matches, results, draw, replacements and
+ *   withdrawals removed (Redo the draw for every game, played or not). The tournament, its
+ *   dates, people, registrations and each game's rules and set-up choices stay. The admin types
+ *   "reset <name>" to confirm.
  * The server actions in src/app/admin/tournaments/actions.ts check the admin.
  */
 import type { Prisma } from "@/generated/prisma/client";
-import { confirmsDelete, deletePhrase } from "@/lib/tournament-lifecycle-words";
+import {
+  confirmsDelete,
+  confirmsReset,
+  deletePhrase,
+  resetPhrase,
+} from "@/lib/tournament-lifecycle-words";
 import { istToday, openTournament } from "@/lib/tournament-rules";
 
-export { confirmsDelete, deletePhrase };
+export { confirmsDelete, confirmsReset, deletePhrase, resetPhrase };
 
 export class LifecycleError extends Error {}
 
@@ -75,4 +85,55 @@ export async function deleteSummary(tx: Pick<Tx, "game" | "match" | "registratio
     tx.registration.count({ where: { tournamentId: id } }),
   ]);
   return { games, matches, played, registrations };
+}
+
+/** What a reset removes, for the confirm dialog: games set up, their matches and results. */
+export async function resetSummary(tx: Pick<Tx, "game" | "match">, id: string) {
+  const where = { game: { tournamentId: id } };
+  const [games, matches, played] = await Promise.all([
+    tx.game.count({ where: { tournamentId: id, status: { in: ["RUNNING", "ENDED"] } } }),
+    tx.match.count({ where }),
+    tx.match.count({ where: { ...where, status: { in: ["LIVE", "DONE", "WALKOVER"] } } }),
+  ]);
+  return { games, matches, played };
+}
+
+/** Reset: every game back to Not set up. Returns how many games went back. */
+export async function resetTournament(
+  tx: Tx,
+  id: string,
+  typed: string,
+  now = new Date(),
+): Promise<number> {
+  // One change at a time: no draw edit, set-up or second reset on these games meanwhile.
+  await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${id} FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM "Game" WHERE "tournamentId" = ${id} FOR UPDATE`;
+  const t = await find(tx, id);
+  if (t.endedAt || t.endsOn < istToday(now)) {
+    throw new LifecycleError(`${t.name} has ended, so it can't be reset.`);
+  }
+  if (!confirmsReset(typed, t.name)) {
+    throw new LifecycleError(`Type "${resetPhrase(t.name)}" to reset it.`);
+  }
+  const games = await tx.game.findMany({
+    where: { tournamentId: id, status: { not: "COMING_SOON" } },
+    select: { id: true, status: true },
+  });
+  const ids = games.map((g) => g.id);
+  const setUp = games.filter((g) => g.status !== "NOT_SET_UP").length;
+  const matches = await tx.match.count({ where: { gameId: { in: ids } } });
+  if (!setUp && !matches) {
+    throw new LifecycleError("No game is set up yet, so there's nothing to reset.");
+  }
+  // Same order as Redo the draw: next-match links first, then matches (their events and
+  // no-show reports go with them), then entries, whose replacement links point at each other.
+  await tx.match.updateMany({ where: { gameId: { in: ids } }, data: { nextMatchId: null } });
+  await tx.match.deleteMany({ where: { gameId: { in: ids } } });
+  await tx.entry.updateMany({ where: { gameId: { in: ids } }, data: { replacesId: null } });
+  await tx.entry.deleteMany({ where: { gameId: { in: ids } } });
+  await tx.game.updateMany({
+    where: { id: { in: ids } },
+    data: { status: "NOT_SET_UP", format: null },
+  });
+  return setUp;
 }
