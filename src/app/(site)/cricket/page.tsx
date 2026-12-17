@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AppHeader } from "@/components/shell/app-header";
-import { CricketCardPicker } from "@/components/site/cricket-card-picker";
+import { CricketCardSlider } from "@/components/site/cricket-card-slider";
 import { SportIcon } from "@/components/ui/sport";
 import { cn } from "@/lib/cn";
 import { istYear } from "@/lib/format";
@@ -79,9 +79,12 @@ export default async function CricketPage() {
           </div>
         </div>
 
-        <section aria-label="Did you know" className="flex flex-col gap-2.5 px-5 md:gap-3 md:px-0">
-          <CricketCardPicker mine={thScoreCard(player)} year={year} />
-          <p className="m-0 text-[13px] text-muted">A new card each time you open this page.</p>
+        <section
+          aria-label="Did you know"
+          aria-roledescription="carousel"
+          className="flex flex-col px-5 md:px-0"
+        >
+          <CricketCardSlider mine={thScoreCard(player)} year={year} />
         </section>
 
         <section aria-labelledby="hall" className="flex flex-col gap-3 md:gap-[18px]">

@@ -325,3 +325,60 @@ export function pickCard(
   const id = choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))] ?? first;
   return { id, memory: { seen: [...history, id] } };
 }
+
+/**
+ * The order of the cards for one visit of the slider (Mihir, 17 Dec). It opens on the card
+ * pickCard chooses (the viewer's own card on a first visit, otherwise one not seen yet), then
+ * every other card once: two cards about the same star player never back to back when another
+ * card is left, and otherwise unseen cards before seen ones. `random` returns a number in [0, 1).
+ */
+export function slideOrder(
+  ids: readonly string[],
+  stars: Readonly<Record<string, string | undefined>>,
+  memory: CardMemory | null,
+  random: () => number,
+  first = "ts",
+): { order: string[]; memory: CardMemory } {
+  const pick = pickCard(ids, stars, memory, random, first);
+  const seen = new Set(pick.memory.seen);
+  const order = [pick.id];
+  let unseen = ids.filter((id) => id !== pick.id && !seen.has(id));
+  let shown = ids.filter((id) => id !== pick.id && seen.has(id));
+  while (unseen.length + shown.length > 0) {
+    const lastStar = stars[order[order.length - 1]!];
+    const notLast = (pool: string[]) => pool.filter((id) => !lastStar || stars[id] !== lastStar);
+    // A player with more cards left than all the others goes next, so their cards can still be
+    // kept apart to the end: first among the unseen cards, then among all that are left.
+    const crowded = (pool: string[]) => {
+      const counts = new Map<string, number>();
+      for (const id of pool) {
+        const star = stars[id];
+        if (star) counts.set(star, (counts.get(star) ?? 0) + 1);
+      }
+      const hit = [...counts].find(([star, n]) => star !== lastStar && n > pool.length - n);
+      return hit ? pool.filter((id) => stars[id] === hit[0]) : [];
+    };
+    const busy = crowded(unseen);
+    const busyAll = busy.length > 0 ? busy : crowded([...unseen, ...shown]);
+    const choices = [
+      busyAll.filter((id) => unseen.includes(id)),
+      busyAll,
+      notLast(unseen),
+      // A seen card goes between two cards about the same player rather than letting them touch.
+      notLast(shown),
+      unseen,
+      shown,
+    ].find((c) => c.length > 0)!;
+    const id = choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))]!;
+    order.push(id);
+    unseen = unseen.filter((x) => x !== id);
+    shown = shown.filter((x) => x !== id);
+  }
+  return { order, memory: pick.memory };
+}
+
+/** The memory after `id` has been on screen: it counts as seen and is the last card shown. */
+export function markSeen(memory: CardMemory, id: string): CardMemory {
+  if (memory.seen.at(-1) === id) return memory;
+  return { seen: [...memory.seen.filter((x) => x !== id), id] };
+}

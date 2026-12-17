@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DECK, pickCard, withYear } from "./cards";
+import { DECK, markSeen, pickCard, slideOrder, withYear } from "./cards";
 import { importProblems, linkPeople, type HistoryPlayer } from "./history";
 import { thScoreCard, type ThPlayer } from "./th-score";
 import { istYear } from "../format";
@@ -34,6 +34,58 @@ describe("pickCard", () => {
   it("ignores cards it no longer has", () => {
     const pick = pickCard(["a", "b"], {}, { seen: ["gone", "a"] }, () => 0);
     expect(pick).toEqual({ id: "b", memory: { seen: ["a", "b"] } });
+  });
+});
+
+/** True when two cards about the same star player sit back to back in `order`. */
+function starsTouch(order: string[]) {
+  return order.some((id, i) => i > 0 && !!stars[id] && stars[id] === stars[order[i - 1]!]);
+}
+
+describe("slideOrder", () => {
+  it("opens on the viewer's own card on a first visit, then every card once", () => {
+    for (let run = 0; run < 50; run++) {
+      const { order, memory } = slideOrder(ids, stars, null, Math.random);
+      expect(order[0]).toBe("ts");
+      expect([...order].sort()).toEqual([...ids].sort());
+      expect(memory).toEqual({ seen: ["ts"] });
+    }
+  });
+
+  it("opens on an unseen card later, and shows unseen cards before seen ones", () => {
+    const seen = ["ts", "m2", "m3", "d3"];
+    for (let run = 0; run < 50; run++) {
+      const { order } = slideOrder(ids, stars, { seen }, Math.random);
+      expect(seen).not.toContain(order[0]);
+      expect([...order].sort()).toEqual([...ids].sort());
+      expect(order.slice(-seen.length).sort()).toEqual([...seen].sort());
+    }
+  });
+
+  it("keeps two cards about the same player apart while another card is left", () => {
+    for (let run = 0; run < 2000; run++) {
+      const k = run % (ids.length + 1);
+      const memory = k === 0 ? null : { seen: ids.slice(0, k) };
+      expect(starsTouch(slideOrder(ids, stars, memory, Math.random).order)).toBe(false);
+      const shuffled = [...ids].sort(() => Math.random() - 0.5).slice(0, k);
+      expect(starsTouch(slideOrder(ids, stars, { seen: shuffled }, Math.random).order)).toBe(false);
+    }
+  });
+
+  it("starts a new round once every card has been seen, not with the last one", () => {
+    const seen = [...ids];
+    const { order, memory } = slideOrder(ids, stars, { seen }, () => 0);
+    expect(order[0]).not.toBe(seen.at(-1));
+    expect(memory).toEqual({ seen: [order[0]] });
+  });
+});
+
+describe("markSeen", () => {
+  it("adds a card once and keeps the last card shown at the end", () => {
+    expect(markSeen({ seen: ["a"] }, "b")).toEqual({ seen: ["a", "b"] });
+    expect(markSeen({ seen: ["a", "b"] }, "a")).toEqual({ seen: ["b", "a"] });
+    const same = { seen: ["a", "b"] };
+    expect(markSeen(same, "b")).toBe(same);
   });
 });
 
