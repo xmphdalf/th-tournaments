@@ -105,8 +105,9 @@ Routes are suggestions and match the folders in `src/app/`. "Tweaks" are mock pr
 
 | Route | Screen | Phone mock | Web mock | States |
 |---|---|---|---|---|
-| `/scorer` | My matches | `Scorer-Home` | `W-Scorer-Home` | Today, later, done; none assigned |
+| `/scorer` | My matches | `Scorer-Home` | `W-Scorer-Home` | Today, later, done; none assigned. Plus "Other matches today" (21 Dec, not in the mocks: built from Up next) |
 | `/scorer/matches/[matchId]` (before start) | Start match | `Scorer-Start` | `W-Scorer-Start` | Serve/break first (hidden for TT Simple and foosball), Simple/Detailed, "A player didn't turn up" |
+| `/scorer/matches/[matchId]` (live, another scorer) | Take over | (none, 21 Dec: the Start layout) | (same) | "[Name] is scoring", Take over scoring |
 | `/scorer/matches/[matchId]` TT | Live pad | `Scorer-TT` (sport: tt; scoring: detailed / simple) | `W-Scorer-TT` | Serve ring, deuce, undo across games, Can't continue confirm, published |
 | … Foosball | Live pad | `Scorer-Foosball` (Scorer-TT with sport=foosball) | `W-Scorer-TT` | Goal taps, "Undo last goal", decider to 8 |
 | … Pickleball | Live pad | `Scorer-Pickleball`, `Scorer-Pickleball-Simple` | (use the TT web layout) | Score call 4-2-1, server 1/2 |

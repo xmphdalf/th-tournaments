@@ -47,14 +47,14 @@ Everyone signs in with Google. Only `@techholding.co` accounts are allowed (`ALL
 |---|---|---|---|
 | **Viewer** | Any signed-in employee | Running tournament, games, brackets/tables, live scores, results, past tournaments | Nothing else |
 | **Player** | Registered in the running tournament (matched by work email) | Everything a Viewer sees, plus "Your matches" / next-match card on Home | **Never enters scores** |
-| **Scorer** | Assigned by an admin to one or more matches | Viewer view, plus "Score matches" (their assigned matches) | Start a match, score it live, undo, switch Simple/Detailed, report a no-show, report "Can't continue", finish & publish |
+| **Scorer** | In the scorer pool (People › Add a scorer) or assigned to a match | Viewer view, plus "Score matches" (their assigned matches, then everyone else's today) | Start a match, score it live, undo, switch Simple/Detailed, report a no-show, report "Can't continue", finish & publish |
 | **Admin** | `Person.isAdmin` | Everything, plus "Manage" | Create/edit tournament, import CSV, set up games and generate fixtures, edit pairs, edit matches (time, place, scorer, result, walkover), assign scorers, decide no-shows, add scorers, manage people, make or remove other admins |
 
 Rules:
 - Roles combine. Kaushik is Admin + Player. Neha is Scorer + Player. Ritu is Scorer only.
-- **Header links come from the role.** Admins see "Manage". People assigned to at least one match see "Score matches" ("Score" on phone). Everyone sees "View site".
+- **Header links come from the role.** Admins see "Manage". Scorers (in the pool or assigned to at least one match) see "Score matches" ("Score" on phone). Everyone sees "View site".
 - **Players in a match can never score it.** The edit sheet greys them out as "playing".
-- Only the assigned scorer, or an admin, can score a match.
+- Any scorer, or an admin, can score any match (21 Dec, §13): the assigned scorer is who the admin expects, and whoever starts it scores it. A live match is scored from one phone at a time.
 - **Enforce every permission on the server**, in each route handler and server action. Hiding a button is not security.
 - **Phone numbers appear only on admin screens.** Never log them or send them to non-admin clients.
 
@@ -179,7 +179,7 @@ Every sport has a **Simple / Detailed** switch.
 | Carrom | Round winner + points chip (1–12). **Fouls aren't counted in Simple. Switch to Detailed if one happens.** | Coins left, queen covered (and by whom), foul steppers per player |
 
 **Scorer flow**
-1. **My matches.** The scorer sees their assigned matches: today's first, then upcoming. Done matches are shown for reference.
+1. **My matches.** The scorer sees their assigned matches: today's first, then upcoming. Done matches are shown for reference. Under them, **Other matches today**: everyone else's, and ones with no scorer, which any scorer can start or take over (21 Dec, §13).
 2. **Start.**
    - Confirm the players and the venue.
    - Pick who serves or breaks first. Skip this for TT Simple and for foosball.
@@ -347,6 +347,12 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
     - An admin turns the link on in Edit tournament › **Share fixtures** (off by default), then **Copy link**, **New link** (the old one stops working) or **Turn off**. Anyone with the link sees every game's matches by day, with times (IST), places and results; it refreshes while a match is live. It shows only what the signed-in site shows: first names, times, places and scores. Never emails or phone numbers, and no links into the signed-in pages. Search engines are asked not to index it.
     - **Download CSV** (one row per match: game, round, day, date, time, place, both sides, status, rounds, winner, note) from the link's page and for admins in Edit tournament. **Print or save as PDF** on the link's page gives a clean print-out for WhatsApp or a notice board.
     - Cricket while "Coming soon" is left out. Data: one additive column, the tournament's share code.
+  - **Any scorer can score any match (21 Dec, Mihir):** "any scorer can see any scorer's match and start by themselves", because scorers sort out among themselves who scores on the day and changing the scorer in Manage was too slow. Built as:
+    - **Who:** anyone in the scorer pool or assigned to a match, and admins, never someone playing in the match. Players still never score.
+    - **My matches** adds **Other matches today** under the scorer's own: today's matches of other scorers and ones with no scorer, live first, each with "Scorer: [Name]" or "No scorer yet" and **Start match**, or for a live one "[Name] is scoring" and **Take over**. "Any scorer can start one, and it moves to your list."
+    - **Start** on someone else's match says "[Name] is down to score it. Starting makes it yours." Starting makes the starter the match's scorer, so their list, the game page in Manage and calendars show who really scores. If two scorers press Start together, one starts it and the other sees who did.
+    - **One phone per live match:** a live match takes taps only from its scorer (and admins, as before). Another scorer who opens it sees "[Name] is scoring" with **Take over scoring** ("Take over if [Name] can't carry on. The score so far stays, and [Name]'s phone stops saving points as soon as you do."). After a take-over, the old scorer's next tap is refused and their screen shows the same Take over page, so they can take it back.
+    - Every tap already records who made it (MatchEvent.by). Admins still assign scorers and default scorers in set-up; assignment is now who is expected, not a lock.
   - **Import wording (9 Dec):** a named partner who filled in the form but didn't tick that game is flagged "[Name] didn't sign up for [game]", not "isn't on the form".
 
 **Open (ask before building)**

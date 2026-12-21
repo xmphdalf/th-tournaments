@@ -43,6 +43,7 @@ const matchSelect = {
   seedA: true,
   seedB: true,
   scorerId: true,
+  scorer: { select: { name: true } },
   finishedAt: true,
   noShowAt: true,
   winnerEntryId: true,
@@ -120,12 +121,34 @@ export type HomeMatch = {
   who: string;
 };
 
+type LiveScore = { games: [number, number]; current: { a: number; b: number } | null };
+
 export type ScorerHome = {
-  live: (HomeMatch & { games: [number, number]; current: { a: number; b: number } | null })[];
+  live: (HomeMatch & LiveScore)[];
   /** `reported`: a no-show is with the admin, so it waits for their decision (requirements §9.2). */
   upNext: (HomeMatch & { startable: boolean; waitingFor: string | null; reported: boolean })[];
   doneToday: (HomeMatch & { winner: string; loser: string; games: [number, number] })[];
+  /**
+   * Other scorers' matches today, and ones with no scorer (21 Dec): any scorer may start one
+   * (it becomes theirs) or take over a live one. `scorer` is the first name, null for none.
+   */
+  others: (HomeMatch & { scorer: string | null; startable: boolean; reported: boolean } & (
+      ({ live: true } & LiveScore) | { live: false }
+    ))[];
 };
+
+function liveScore(m: { score: unknown; rules: unknown; game: { sport: string } }): LiveScore {
+  const score = m.score as Score | null;
+  // Carrom scored by picking the winner has no in-round score (10 Dec).
+  const pick = m.game.sport === "CARROM" && Boolean(matchRulesOf("CARROM", m.rules).pickWinner);
+  return { games: gamesWon(score), current: pick ? null : (score?.current ?? null) };
+}
+
+/** The IST day `key` ("2026-12-21") as an instant range. */
+function istDay(key: string): { gte: Date; lt: Date } {
+  const gte = new Date(`${key}T00:00:00+05:30`);
+  return { gte, lt: new Date(gte.getTime() + 86_400_000) };
+}
 
 /** My matches: live first, then up next (today's first), then the ones done today. */
 export async function getScorerHome(personId: string, now = new Date()): Promise<ScorerHome> {
@@ -153,17 +176,11 @@ export async function getScorerHome(personId: string, now = new Date()): Promise
     scheduledAt: m.scheduledAt,
     who: who(m),
   });
-  const home: ScorerHome = { live: [], upNext: [], doneToday: [] };
+  const home: ScorerHome = { live: [], upNext: [], doneToday: [], others: [] };
   for (const m of rows) {
     const score = m.score as Score | null;
     if (m.status === "LIVE") {
-      // Carrom scored by picking the winner has no in-round score (10 Dec).
-      const pick = m.game.sport === "CARROM" && Boolean(matchRulesOf("CARROM", m.rules).pickWinner);
-      home.live.push({
-        ...base(m),
-        games: gamesWon(score),
-        current: pick ? null : (score?.current ?? null),
-      });
+      home.live.push({ ...base(m), ...liveScore(m) });
     } else if (m.status === "UPCOMING" || m.status === "WAITING") {
       const isToday = !!m.scheduledAt && istDayKey(m.scheduledAt) === today;
       const reported = !!m.noShowAt;
@@ -187,6 +204,38 @@ export async function getScorerHome(personId: string, now = new Date()): Promise
   }
   // Today's matches first, then the later ones (already in time order).
   home.upNext.sort((x, y) => Number(y.startable) - Number(x.startable));
+
+  // Everyone else's matches today, live first, in a running tournament (21 Dec).
+  const others = await db.match.findMany({
+    where: {
+      OR: [{ scorerId: null }, { scorerId: { not: personId } }],
+      game: { sport: { not: "CRICKET" }, tournament: { endedAt: null } },
+      AND: [
+        { OR: [{ status: "LIVE" }, { status: "UPCOMING", scheduledAt: istDay(today) }] },
+        // Never a match they play in (requirements §3).
+        {
+          NOT: {
+            OR: [
+              { entryA: { members: { some: { personId } } } },
+              { entryB: { members: { some: { personId } } } },
+            ],
+          },
+        },
+      ],
+    },
+    select: matchSelect,
+    orderBy: [{ scheduledAt: "asc" }, { slot: "asc" }],
+  });
+  for (const m of others) {
+    const scorer = m.scorer ? firstName(m.scorer.name) : null;
+    const reported = !!m.noShowAt;
+    home.others.push(
+      m.status === "LIVE"
+        ? { ...base(m), scorer, startable: false, reported, live: true, ...liveScore(m) }
+        : { ...base(m), scorer, startable: !reported, reported, live: false },
+    );
+  }
+  home.others.sort((x, y) => Number(y.live) - Number(x.live));
   return home;
 }
 
@@ -210,8 +259,10 @@ export type ScorerMatch = {
   status: string;
   noShowOpen: boolean;
   scorerId: string | null;
+  /** First name of the match's scorer, null for none. */
+  scorerName: string | null;
   playerIds: string[];
-};
+} & LiveScore;
 
 export async function getScorerMatch(matchId: string): Promise<ScorerMatch | null> {
   const m = await loadMatch(matchId);
@@ -239,6 +290,8 @@ export async function getScorerMatch(matchId: string): Promise<ScorerMatch | nul
     status: projection.status,
     noShowOpen: !!projection.noShowAt,
     scorerId: m.scorerId,
+    scorerName: m.scorer ? firstName(m.scorer.name) : null,
+    ...liveScore(m),
     playerIds: [...(m.entryA?.members ?? []), ...(m.entryB?.members ?? [])].map((x) => x.person.id),
   };
 }

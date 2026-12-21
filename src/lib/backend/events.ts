@@ -7,7 +7,7 @@
 import { db } from "@/lib/db";
 import { ApiError } from "./http";
 import { appendMatchEvent, EventCommand, EventInput } from "@/lib/match-events";
-import { canScoreMatch, type Viewer } from "@/lib/permissions";
+import { canScoreMatch, holdsMatch, type Viewer } from "@/lib/permissions";
 import { ScoringError } from "@/lib/scoring/reduce";
 
 function parse(raw: unknown) {
@@ -17,7 +17,7 @@ function parse(raw: unknown) {
 
 export async function appendEvent(
   matchId: string,
-  viewer: Pick<Viewer, "personId" | "isAdmin">,
+  viewer: Pick<Viewer, "personId" | "isAdmin"> & { isScorer?: boolean },
   raw: unknown,
 ) {
   const { requestId, expectedSeq, event } = parse(raw);
@@ -31,6 +31,7 @@ export async function appendEvent(
         where: { id: matchId },
         select: {
           scorerId: true,
+          scorer: { select: { name: true } },
           scheduledAt: true,
           status: true,
           score: true,
@@ -62,6 +63,17 @@ export async function appendEvent(
           };
         }
       }
+      // A live match is held by its scorer: another scorer takes it over first (21 Dec).
+      const holder = firstName(match.scorer?.name);
+      if (match.status === "LIVE" && match.scorerId !== byId) {
+        if (event.type === "START")
+          throw new ApiError(409, `${holder ?? "Someone"} already started this match.`);
+        if (!holdsMatch(viewer, match))
+          throw new ApiError(
+            409,
+            `${holder} is scoring this match now. Take over to keep scoring.`,
+          );
+      }
       // "The scorer waits 10 minutes after the start time" before reporting (requirements §9).
       if (
         event.type === "NO_SHOW" &&
@@ -72,6 +84,13 @@ export async function appendEvent(
         throw new ApiError(409, "The match changed. Reload before retrying.");
 
       const projection = await appendMatchEvent(tx, matchId, byId, event, { requestId });
+      // Whoever starts a match scores it, so the lists and Manage show who really does (21 Dec).
+      // A live match nobody holds (started before then) goes to the first scorer who taps.
+      if (
+        match.scorerId !== byId &&
+        (event.type === "START" || (match.status === "LIVE" && !match.scorerId && !viewer.isAdmin))
+      )
+        await tx.match.update({ where: { id: matchId }, data: { scorerId: byId } });
       return { ...projection, seq: seq + 1 };
     });
   } catch (error) {
@@ -81,4 +100,43 @@ export async function appendEvent(
       throw new ApiError(409, "The score changed at the same time. Try again.");
     throw error;
   }
+}
+
+const firstName = (name: string | null | undefined) => name?.split(/\s+/)[0] ?? null;
+
+/**
+ * Take over a live match from its scorer (21 Dec): any scorer may, except someone playing in
+ * it. From then on the old scorer's taps are refused, so two phones never score one match.
+ */
+export async function takeOverMatch(
+  matchId: string,
+  viewer: Pick<Viewer, "personId" | "isAdmin"> & { isScorer?: boolean },
+) {
+  const personId = viewer.personId;
+  if (!personId) throw new ApiError(403, "Roster identity required.");
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Match" WHERE id = ${matchId} FOR UPDATE`;
+    const match = await tx.match.findUnique({
+      where: { id: matchId },
+      select: {
+        status: true,
+        scorerId: true,
+        game: { select: { sport: true, tournament: { select: { endedAt: true } } } },
+        entryA: { select: { members: { select: { personId: true } } } },
+        entryB: { select: { members: { select: { personId: true } } } },
+      },
+    });
+    if (!match || match.game.sport === "CRICKET") throw new ApiError(404, "Match not found.");
+    const playerIds = [...(match.entryA?.members ?? []), ...(match.entryB?.members ?? [])].map(
+      (m) => m.personId,
+    );
+    if (!canScoreMatch(viewer, { scorerId: match.scorerId, playerIds }))
+      throw new ApiError(403, "You can't score this match.");
+    if (match.game.tournament.endedAt)
+      throw new ApiError(409, "This tournament has ended. Reopen it to change its matches.");
+    if (match.status !== "LIVE") throw new ApiError(409, "Only a live match can be taken over.");
+    if (match.scorerId !== personId)
+      await tx.match.update({ where: { id: matchId }, data: { scorerId: personId } });
+    return { scorerId: personId };
+  });
 }

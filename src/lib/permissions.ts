@@ -10,7 +10,7 @@ export type Viewer = {
   email: string;
   isAdmin: boolean;
   isPlayer: boolean;
-  /** Assigned to at least one match → sees "Score matches". */
+  /** In the scorer pool or assigned to a match → sees "Score matches" and may score any match. */
   isScorer: boolean;
 };
 
@@ -63,15 +63,29 @@ export function requireAdmin(viewer: Viewer | null): asserts viewer is Viewer {
 
 /**
  * Pure rule: who may score a match.
- * The assigned scorer or an admin may score it, but never someone playing in it.
+ * Any scorer or admin may open, start or take over any match (21 Dec: scorers sort out who
+ * scores on the day), but never someone playing in it. Players never score.
  */
 export function canScoreMatch(
-  viewer: Pick<Viewer, "personId" | "isAdmin"> | null,
+  viewer: (Pick<Viewer, "personId" | "isAdmin"> & { isScorer?: boolean }) | null,
   match: { scorerId: string | null; playerIds: string[] },
 ): boolean {
   if (!viewer?.personId) return false;
   if (match.playerIds.includes(viewer.personId)) return false;
-  return viewer.isAdmin || match.scorerId === viewer.personId;
+  return viewer.isAdmin || !!viewer.isScorer || match.scorerId === viewer.personId;
+}
+
+/**
+ * Pure rule: who may tap points into a live match. Its scorer (the person who started it or
+ * took it over) holds it, so two phones can't score one match at once; another scorer takes
+ * it over first. Admins may still score any match.
+ */
+export function holdsMatch(
+  viewer: Pick<Viewer, "personId" | "isAdmin"> | null,
+  match: { scorerId: string | null },
+): boolean {
+  if (!viewer?.personId) return false;
+  return viewer.isAdmin || !match.scorerId || match.scorerId === viewer.personId;
 }
 
 /** Phone numbers are admin-only (requirements §3). Use this before sending a person to the client. */

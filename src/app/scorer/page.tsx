@@ -10,9 +10,12 @@ export default async function ScorerPage() {
   const viewer = await requirePerson();
   const home = await getScorerHome(viewer.personId);
   const firstName = viewer.name.split(/\s+/)[0];
-  const empty = !home.live.length && !home.upNext.length && !home.doneToday.length;
+  const mine = home.live.length + home.upNext.length + home.doneToday.length;
+  const empty = !mine && !home.others.length;
   const startButton =
     "inline-flex h-11 shrink-0 items-center rounded-[10px] bg-brand px-[18px] text-[14px] font-bold text-white";
+  const takeOverButton =
+    "inline-flex h-11 shrink-0 items-center rounded-[10px] border border-border-strong bg-white px-[18px] text-[14px] font-bold text-ink";
 
   return (
     <>
@@ -36,6 +39,7 @@ export default async function ScorerPage() {
         </div>
 
         {empty && <EmptyState>No matches to score right now.</EmptyState>}
+        {!mine && !empty && <EmptyState>No matches assigned to you right now.</EmptyState>}
 
         {home.live.map((m) => (
           <Link
@@ -145,6 +149,91 @@ export default async function ScorerPage() {
                         ) : (
                           ""
                         )}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        )}
+
+        {/* Any scorer may pick up any match (21 Dec). Not in the mocks: built from Up next. */}
+        {home.others.length > 0 && (
+          <section aria-labelledby="others" className="flex flex-col gap-2.5 md:gap-0">
+            <h2
+              id="others"
+              className="m-0 text-[15px] font-bold text-muted-2 md:text-[20px] md:text-ink"
+            >
+              Other matches today
+            </h2>
+            <p className="mt-[-4px] mb-0 text-[13px] text-muted md:mt-1 md:mb-2 md:text-[14px]">
+              Any scorer can start one, and it moves to your list.
+            </p>
+            {home.others.map((m) => {
+              const where = [m.game + (m.label ? ` · ${m.label}` : ""), m.venue]
+                .filter(Boolean)
+                .join(" · ");
+              const href = `/scorer/matches/${m.id}`;
+              const status = m.live
+                ? `Live · rounds ${m.games[0]}–${m.games[1]}${m.current ? ` · ${m.current.a}–${m.current.b}` : ""}`
+                : m.scheduledAt
+                  ? formatTime(m.scheduledAt)
+                  : "";
+              const scorer = m.live
+                ? `${m.scorer ?? "Someone"} is scoring`
+                : m.scorer
+                  ? `Scorer: ${m.scorer}`
+                  : "No scorer yet";
+              const action = m.live ? (
+                <Link href={href} className={takeOverButton}>
+                  Take over
+                </Link>
+              ) : m.startable ? (
+                <Link href={href} className={startButton}>
+                  Start match
+                </Link>
+              ) : null;
+              return (
+                <div key={m.id}>
+                  {/* Phone card */}
+                  <div className="flex flex-col gap-3 rounded-[18px] border border-border p-[18px] md:hidden">
+                    <span className="text-[13px] text-muted">{where}</span>
+                    <span className="text-[18px] font-bold">{m.who}</span>
+                    <span className="flex items-center justify-between gap-3">
+                      <span className="min-w-0">
+                        <b
+                          className={`block text-[14px] tabular-nums ${m.live ? "text-live-dark" : ""}`}
+                        >
+                          {status}
+                        </b>
+                        <span className="mt-0.5 block text-[13px] text-muted">{scorer}</span>
+                        {m.reported && <Reported />}
+                      </span>
+                      {action}
+                    </span>
+                  </div>
+                  {/* Web row */}
+                  <div className="hidden grid-cols-[200px_minmax(0,1fr)_160px_150px] items-center gap-4 border-t border-divider py-[18px] md:grid">
+                    <span
+                      className={`text-[15px] font-bold tabular-nums ${m.live ? "text-live-dark" : ""}`}
+                    >
+                      {status}
+                    </span>
+                    <span>
+                      <span className="block text-[17px] font-semibold">{m.who}</span>
+                      <span className="mt-0.5 block text-[13.5px] text-muted">
+                        {m.game}
+                        {m.label ? ` · ${m.label}` : ""}
+                        {m.venue ? ` · ${m.venue}` : ""}
+                      </span>
+                    </span>
+                    <span className="text-[14px] text-muted">{scorer}</span>
+                    {action ? (
+                      <span className="justify-self-end">{action}</span>
+                    ) : (
+                      <span className="justify-self-end text-right text-[14px] text-muted">
+                        {m.reported && <Reported />}
                       </span>
                     )}
                   </div>

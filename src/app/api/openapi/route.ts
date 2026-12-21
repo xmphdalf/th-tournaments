@@ -141,9 +141,16 @@ export function GET() {
       post: operation(
         match,
         "Append scoring event",
-        "Assigned scorer or admin. Match participants cannot score.",
+        "Any scorer or admin. Match participants cannot score. START makes you the match's scorer; while it is live, other scorers get 409 until they take it over.",
         command,
         { requestId: "start-1", expectedSeq: 0, event: { type: "START", mode: "SIMPLE" } },
+      ),
+    },
+    "/matches/{matchId}/take-over": {
+      post: operation(
+        match,
+        "Take over a live match from its scorer",
+        "Any scorer or admin. Match participants cannot score.",
       ),
     },
     "/matches/{matchId}/decisions": {

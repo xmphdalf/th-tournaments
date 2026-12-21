@@ -6,7 +6,8 @@ type Context = { params: Promise<{ matchId: string }> };
 
 /**
  * POST /api/matches/:matchId/events: append one scorer action (requirements §8).
- * Only the match's assigned scorer, or an admin, and never someone playing in it.
+ * Any scorer or admin, never someone playing in it. START makes the caller the match's scorer;
+ * while it's live, other scorers get 409 until they take it over (21 Dec).
  * Returns the rebuilt projection and the new seq.
  */
 export const POST = (request: Request, ctx: Context) =>
