@@ -80,7 +80,7 @@ export default async function SharedFixturesPage({ params }: Props) {
           </Link>
         </div>
       </header>
-      {t.anyLive && <AutoRefresh seconds={15} />}
+      {t.anyLive && <AutoRefresh seconds={5} />}
       <main className="mx-auto flex max-w-[1104px] flex-col gap-7 px-5 pt-5 pb-10 leading-[normal] text-ink md:gap-10 md:px-8 md:pt-10 md:pb-20 print:gap-5 print:pt-2 print:pb-0">
         <section aria-labelledby="tour" className="flex flex-col gap-3 md:gap-4">
           <div className="md:flex md:flex-wrap md:items-center md:gap-3">
@@ -226,6 +226,9 @@ function Row({ m }: { m: FixtureRow }) {
         )}
       >
         {m.statusText}
+        {m.liveNow && (
+          <span className="mt-0.5 block text-[13px] font-medium text-muted">{m.liveNow}</span>
+        )}
       </span>
     </div>
   );

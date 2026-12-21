@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { db } from "../src/lib/db";
 import { createTournament, importRegistrations } from "../src/lib/backend/tournaments";
 import { decide } from "../src/lib/backend/decisions";
+import { appendEvent } from "../src/lib/backend/events";
 import { writeFixtures } from "../src/components/admin/writes";
 import { fixturesCsv } from "../src/lib/fixtures-csv";
 import { getTournamentFixtures } from "../src/lib/queries/site";
@@ -74,6 +75,20 @@ async function run() {
       preview: false,
     });
 
+    // The other semi is live: its round in play shows with the points.
+    const live = await db.match.findFirstOrThrow({
+      where: { gameId: singles.id, round: 1, id: { not: semi.id } },
+    });
+    await appendEvent(
+      live.id,
+      { personId: actor.id, isAdmin: true },
+      {
+        expectedSeq: 0,
+        requestId: "start",
+        event: { type: "START", mode: "SIMPLE", first: "A" },
+      },
+    );
+
     // Off by default: no code opens it.
     assert.equal((await db.tournament.findUniqueOrThrow({ where: { id: t.id } })).shareCode, null);
 
@@ -95,6 +110,11 @@ async function run() {
     assert.equal(done.status, "DONE");
     assert.equal(done.score, "2–0");
     assert.equal(done.winner, done.a);
+    const playing = tt.matches.find((m) => m.id === live.id)!;
+    assert.equal(playing.status, "LIVE");
+    assert.equal(playing.liveNow, "Round 1 · 0–0");
+    assert.equal(done.liveNow, null);
+    assert.equal(shared.anyLive, true);
     const final = tt.matches.find((m) => m.round === "Final")!;
     assert.match(final.b, /Winner of SF 2/);
 

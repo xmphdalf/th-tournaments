@@ -790,6 +790,8 @@ export type FixtureRow = {
   statusText: string;
   /** Rounds won, "2–1", once a match is live or done. */
   score: string | null;
+  /** A live match's round in play and its points: "Round 2 · 7–5" ("Round 2" for pick-the-winner carrom). */
+  liveNow: string | null;
   winner: string | null;
 };
 
@@ -826,10 +828,17 @@ function fixtureOrder(x: MatchBase, y: MatchBase): number {
   );
 }
 
-function fixtureRow(m: MatchBase, now: Date): FixtureRow {
+function fixtureRow(m: MatchBase, sport: Sport, now: Date): FixtureRow {
   const row = matchRow(m, now);
   const score = scoreOf(m.score);
   const [ga, gb] = gamesWon(score);
+  let liveNow: string | null = null;
+  if (m.status === "LIVE") {
+    // As on Home's "Live now": the round in play, and its points unless carrom picks the winner.
+    const cur = score.current ?? score.games.at(-1) ?? { a: 0, b: 0 };
+    const roundNo = score.current ? score.games.length + 1 : Math.max(score.games.length, 1);
+    liveNow = picks(sport, m.rules) ? `Round ${roundNo}` : `Round ${roundNo} · ${cur.a}–${cur.b}`;
+  }
   const winner =
     isFinished(m.status) && m.winnerEntryId
       ? m.winnerEntryId === m.entryAId
@@ -848,6 +857,7 @@ function fixtureRow(m: MatchBase, now: Date): FixtureRow {
     status: m.status,
     statusText: m.status === "WALKOVER" ? `Walkover · ${walkoverWords(m)}` : row.statusText,
     score: m.status === "LIVE" || m.status === "DONE" ? `${ga}–${gb}` : null,
+    liveNow,
     winner,
   };
 }
@@ -899,7 +909,9 @@ export async function getTournamentFixtures(
       status: g.status,
       format: g.format,
       startsOn: g.startsOn,
-      matches: (g.matches as MatchBase[]).sort(fixtureOrder).map((m) => fixtureRow(m, now)),
+      matches: (g.matches as MatchBase[])
+        .sort(fixtureOrder)
+        .map((m) => fixtureRow(m, g.sport, now)),
     }));
   return {
     id: t.id,

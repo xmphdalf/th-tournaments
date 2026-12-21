@@ -13,6 +13,7 @@ const row = (over: Partial<FixtureRow>): FixtureRow => ({
   status: "UPCOMING",
   statusText: "Upcoming",
   score: null,
+  liveNow: null,
   winner: null,
   ...over,
 });
@@ -65,7 +66,12 @@ describe("fixtures CSV", () => {
         data([
           row({ status: "DONE", statusText: "Done · 2–1", score: "2–1", winner: "Dev" }),
           row({ status: "WALKOVER", statusText: "Walkover · Neha withdrew", winner: "Dev" }),
-          row({ status: "LIVE", statusText: "Live · 1–0", score: "1–0" }),
+          row({
+            status: "LIVE",
+            statusText: "Live · 1–0",
+            score: "1–0",
+            liveNow: "Round 2 · 7–5",
+          }),
           row({
             status: "DONE",
             statusText: "Done · Neha couldn't continue",
@@ -77,7 +83,7 @@ describe("fixtures CSV", () => {
     );
     expect(csv[1]).toMatch(/,Done,2–1,Dev,$/);
     expect(csv[2]).toMatch(/,Walkover,,Dev,Neha withdrew$/);
-    expect(csv[3]).toMatch(/,Live,1–0,,$/);
+    expect(csv[3]).toMatch(/,Live,1–0,,Round 2 · 7–5$/);
     expect(csv[4]).toMatch(/,Done,1–0,Dev,Neha couldn't continue$/);
   });
 

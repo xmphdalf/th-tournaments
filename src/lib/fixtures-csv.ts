@@ -70,7 +70,7 @@ export function fixturesCsv(data: TournamentFixtures): string {
         STATUS[m.status] ?? m.status,
         m.score ?? "",
         m.winner ?? "",
-        m.status === "LIVE" || /^\d+–\d+$/.test(note) ? "" : note,
+        m.status === "LIVE" ? (m.liveNow ?? "") : /^\d+–\d+$/.test(note) ? "" : note,
       ]);
     }
   }
