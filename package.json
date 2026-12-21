@@ -17,7 +17,7 @@
     "db:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "test:backend": "node --import tsx tests/backend.integration.ts && node --import tsx tests/auth.integration.ts && node --import tsx tests/reset.integration.ts && node --import tsx tests/signup.integration.ts",
+    "test:backend": "node --import tsx tests/backend.integration.ts && node --import tsx tests/auth.integration.ts && node --import tsx tests/reset.integration.ts && node --import tsx tests/signup.integration.ts && node --import tsx tests/share.integration.ts",
     "predev": "node scripts/swagger-assets.mjs",
     "prebuild": "node scripts/swagger-assets.mjs",
     "account:create": "node --import tsx scripts/provision-account.ts",

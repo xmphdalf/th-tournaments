@@ -135,6 +135,9 @@ model Tournament {
   /// Optional questions on the sign-up page. Name and work email come from the account.
   signupAskPhone  Boolean    @default(true)
   signupAskGender Boolean    @default(false)
+  /// View-only link (21 Dec): /share/<shareCode> shows the fixtures and results without
+  /// signing in. Null: off. "New link" replaces it, so the old link stops working.
+  shareCode       String?    @unique
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 

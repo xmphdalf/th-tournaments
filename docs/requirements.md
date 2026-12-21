@@ -343,6 +343,10 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
     - No email or Slack messages are sent (§13 Open): people see requests on the home page, and the Slack message is for the admin to post.
     - **CSV and link together:** the latest answer wins per person, as in §5. A CSV upload replaces that person's link sign-up and marks it CSV; a later link sign-up replaces it again. Registrations remember where they came from (CSV, link, admin).
     - **Data:** additive migration only: the tournament's link code, closing time and what it asks; a registration's source, days away and note; a new PartnerRequest table (asked, accepted, declined, cancelled, ended). Nothing else changes.
+  - **Sharing fixtures without signing in (21 Dec, organiser feedback):** a **view-only link** (`/share/[code]`) and a **CSV download**, so people who don't want to sign in can still see who plays whom and when.
+    - An admin turns the link on in Edit tournament › **Share fixtures** (off by default), then **Copy link**, **New link** (the old one stops working) or **Turn off**. Anyone with the link sees every game's matches by day, with times (IST), places and results; it refreshes while a match is live. It shows only what the signed-in site shows: first names, times, places and scores. Never emails or phone numbers, and no links into the signed-in pages. Search engines are asked not to index it.
+    - **Download CSV** (one row per match: game, round, day, date, time, place, both sides, status, rounds, winner, note) from the link's page and for admins in Edit tournament. **Print or save as PDF** on the link's page gives a clean print-out for WhatsApp or a notice board.
+    - Cricket while "Coming soon" is left out. Data: one additive column, the tournament's share code.
   - **Import wording (9 Dec):** a named partner who filled in the form but didn't tick that game is flagged "[Name] didn't sign up for [game]", not "isn't on the form".
 
 **Open (ask before building)**

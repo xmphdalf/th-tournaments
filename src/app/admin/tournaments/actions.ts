@@ -20,6 +20,7 @@ import {
 import { overlapping, whyNoNewTournament } from "@/lib/tournament-rules";
 import { istInstant } from "@/lib/signup/rules";
 import { setSignupLink } from "@/lib/signup/writes";
+import { changeShareLink } from "@/lib/share-link";
 
 /** A refusal the admin can act on, shown as the form error. */
 class Refused extends Error {}
@@ -376,4 +377,33 @@ export async function resetTournamentAction(_prev: LifecycleState, formData: For
   if (r && "error" in r) return r;
   revalidatePath("/", "layout");
   redirect("/admin");
+}
+
+export type ShareState = { error: string } | undefined;
+
+const shareInput = z.object({
+  tournamentId: z.string().min(1).max(64),
+  change: z.enum(["on", "new", "off"]),
+});
+
+/** View-only link (21 Dec): turn it on, make a new one (the old stops working), or turn it off. */
+export async function shareLinkAction(_prev: ShareState, formData: FormData): Promise<ShareState> {
+  let tournamentId = "";
+  try {
+    requireAdmin(await getViewer());
+    const v = shareInput.parse({
+      tournamentId: formData.get("tournamentId"),
+      change: formData.get("change"),
+    });
+    tournamentId = v.tournamentId;
+    const exists = await db.tournament.count({ where: { id: v.tournamentId } });
+    if (!exists) return { error: "This tournament isn't there any more." };
+    await changeShareLink(db, v.tournamentId, v.change);
+  } catch (error) {
+    if (error instanceof Forbidden) return { error: error.message };
+    if (error instanceof z.ZodError) return { error: "That didn't work." };
+    throw error;
+  }
+  revalidatePath(`/admin/tournaments/${tournamentId}/edit`);
+  redirect(`/admin/tournaments/${tournamentId}/edit#share-link`);
 }

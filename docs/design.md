@@ -98,6 +98,7 @@ Routes are suggestions and match the folders in `src/app/`. "Tweaks" are mock pr
 | `/games/[gameId]` Pickleball / Foosball | Reuse the layouts above: **Foosball** is a knockout, so use the Game-TT layout; **Pickleball** is groups, so use the Game-Carrom table layout | (reuse) | (reuse) | No dedicated mock |
 | `/matches/[matchId]` | Match: score, games, info, who scores it | `Match-Live` (state: live / upcoming / done / walkover), `Match-Upcoming`, `Match-Done`, `Match-Walkover`, `Match-Carrom` | `M-Match-Live` (state), `M-Match-Upcoming`, `M-Match-Done`, `M-Match-Walkover`, `M-Match-Carrom` | All 4 states. Carrom shows rounds. Edited-result note. "Waiting for the organiser" while a no-show is open |
 | `/calendar` | Sync your matches to your calendar (no mock; the site header and Match page buttons) | — | — | iPhone, Android, laptop buttons; Copy link; Reset link |
+| `/share/[code]` | View-only fixtures and results, no sign-in (no mock; reuses the game page's match rows and the home title) | — | — | Matches by game and day; Download CSV; Print or save as PDF; "This link doesn't work any more" |
 | `/cricket` | Box cricket: Coming soon (2027) | `Cricket-Soon-2027` | `M-Cricket-Soon-2027` | One card per visit (`CricketCard`, all cards on `Cricket-Cards`): the first visit shows the viewer's own TH Score card. `Cricket-Soon` is the older version |
 
 ### Scorer

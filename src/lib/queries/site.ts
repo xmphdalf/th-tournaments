@@ -298,7 +298,9 @@ export type SportCard = {
   status: string;
   live: boolean;
   /** Null while the sport's games aren't chosen yet: there's no game page to open. */
-  href: string | null;  /** Cricket while it's coming soon: the tile adds "Get hyped >" (Main and M-Home, 17 Dec). */
+  href:
+    | string
+    | null; /** Cricket while it's coming soon: the tile adds "Get hyped >" (Main and M-Home, 17 Dec). */
   hype: boolean;
 };
 
@@ -769,6 +771,144 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
       .sort(listOrder)
       .map((m) => matchRow(m, now)),
     anyLive: matches.some((m) => m.status === "LIVE"),
+  };
+}
+
+// ───────────── shared fixtures ─────────────
+
+/** One match on the view-only link and in the CSV download (21 Dec). Names, times, places, scores. */
+export type FixtureRow = {
+  id: string;
+  a: string;
+  b: string;
+  /** "QF 4", "Group A", "Final", or "" for a league match. */
+  round: string;
+  venue: string | null;
+  scheduledAt: Date | null;
+  status: MatchStatus;
+  /** "Upcoming", "Live · 1–0", "Done · 2–1", "Walkover · Kabir withdrew", "Waiting". */
+  statusText: string;
+  /** Rounds won, "2–1", once a match is live or done. */
+  score: string | null;
+  winner: string | null;
+};
+
+export type FixtureGame = {
+  id: string;
+  /** "Table Tennis singles". */
+  name: string;
+  sport: Sport;
+  entryType: EntryType;
+  status: string;
+  format: string | null;
+  startsOn: Date | null;
+  matches: FixtureRow[];
+};
+
+export type TournamentFixtures = {
+  id: string;
+  name: string;
+  startsOn: Date;
+  endsOn: Date;
+  status: "UPCOMING" | "RUNNING" | "ENDED";
+  games: FixtureGame[];
+  anyLive: boolean;
+};
+
+/** Schedule order: by time (unscheduled last), then the draw's order. */
+function fixtureOrder(x: MatchBase, y: MatchBase): number {
+  const t = (m: MatchBase) => m.scheduledAt?.getTime() ?? Number.POSITIVE_INFINITY;
+  return (
+    t(x) - t(y) ||
+    Number(x.stage === "KNOCKOUT") - Number(y.stage === "KNOCKOUT") ||
+    x.round - y.round ||
+    x.slot - y.slot
+  );
+}
+
+function fixtureRow(m: MatchBase, now: Date): FixtureRow {
+  const row = matchRow(m, now);
+  const score = scoreOf(m.score);
+  const [ga, gb] = gamesWon(score);
+  const winner =
+    isFinished(m.status) && m.winnerEntryId
+      ? m.winnerEntryId === m.entryAId
+        ? row.a
+        : m.winnerEntryId === m.entryBId
+          ? row.b
+          : null
+      : null;
+  return {
+    id: m.id,
+    a: row.a,
+    b: row.b,
+    round: row.round,
+    venue: m.venue,
+    scheduledAt: m.scheduledAt,
+    status: m.status,
+    statusText: m.status === "WALKOVER" ? `Walkover · ${walkoverWords(m)}` : row.statusText,
+    score: m.status === "LIVE" || m.status === "DONE" ? `${ga}–${gb}` : null,
+    winner,
+  };
+}
+
+/**
+ * Every game's fixtures and results, for the view-only link (`/share/[code]`) and the CSV
+ * download (21 Dec). Only what the signed-in site already shows: first names, times, places
+ * and scores. No emails or phone numbers. Cricket while "Coming soon" is left out.
+ */
+export async function getTournamentFixtures(
+  where: { id: string } | { shareCode: string },
+  now = new Date(),
+): Promise<TournamentFixtures | null> {
+  const t = await db.tournament.findUnique({
+    where,
+    select: {
+      id: true,
+      name: true,
+      startsOn: true,
+      endsOn: true,
+      endedAt: true,
+      games: {
+        select: {
+          id: true,
+          sport: true,
+          entryType: true,
+          status: true,
+          format: true,
+          startsOn: true,
+          matches: { select: matchSelect },
+        },
+      },
+    },
+  });
+  if (!t) return null;
+  const entryOrder: EntryType[] = ["SINGLES", "DOUBLES", "TEAM"];
+  const games = t.games
+    .filter((g) => g.sport !== "CRICKET" && g.status !== "COMING_SOON")
+    .sort(
+      (x, y) =>
+        SPORT_ORDER.indexOf(x.sport) - SPORT_ORDER.indexOf(y.sport) ||
+        entryOrder.indexOf(x.entryType) - entryOrder.indexOf(y.entryType),
+    )
+    .map((g) => ({
+      id: g.id,
+      name: gameName(g.sport, g.entryType),
+      sport: g.sport,
+      entryType: g.entryType,
+      status: g.status,
+      format: g.format,
+      startsOn: g.startsOn,
+      matches: (g.matches as MatchBase[]).sort(fixtureOrder).map((m) => fixtureRow(m, now)),
+    }));
+  return {
+    id: t.id,
+    name: t.name,
+    startsOn: t.startsOn,
+    endsOn: t.endsOn,
+    status: tournamentStatus(t, now),
+    games,
+    anyLive: games.some((g) => g.matches.some((m) => m.status === "LIVE")),
   };
 }
 

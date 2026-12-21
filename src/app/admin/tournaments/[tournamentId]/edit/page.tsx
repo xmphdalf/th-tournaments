@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Sheet } from "@/components/ui/sheet";
 import { db } from "@/lib/db";
@@ -7,9 +8,12 @@ import { PLAYABLE_SPORTS } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
 import { EVENT_GAMES, EVENT_KEYS } from "@/lib/import/plan";
 import { closingLabel, signupState } from "@/lib/signup/rules";
+import { publicOrigin, withoutScheme } from "@/lib/site-origin";
 import { deleteSummary, resetSummary, whyNoReopen } from "@/lib/tournament-lifecycle";
 import { TournamentPageShell } from "../../page-shell";
 import { DeleteForm, EndForm, ReopenForm, ResetForm } from "./lifecycle-forms";
+import { ShareButton } from "./share-forms";
+import { CopyButton } from "../signups/signup-forms";
 import { TournamentForm } from "../../tournament-form";
 
 // Mocks: design/mock/Admin-EditTournament.dc.html (= Admin-NewTournament in edit mode),
@@ -38,6 +42,7 @@ export default async function AdminTournamentEditPage({
       sports: true,
       signupCode: true,
       signupClosesAt: true,
+      shareCode: true,
       games: { select: { id: true, sport: true, entryType: true, status: true } },
       imports: {
         orderBy: { createdAt: "desc" },
@@ -86,6 +91,10 @@ export default async function AdminTournamentEditPage({
   const reopenBlock = t.endedAt ? await whyNoReopen(db, t.id) : null;
   const removing = del ? await deleteSummary(db, t.id) : null;
   const resetting = reset && !ended ? await resetSummary(db, t.id) : null;
+  // View-only link (21 Dec): the configured site address, as for the sign-up link.
+  const shareUrl = t.shareCode
+    ? `${publicOrigin(process.env.BETTER_AUTH_URL, await headers())}/share/${t.shareCode}`
+    : "";
 
   return (
     <TournamentPageShell
@@ -148,6 +157,73 @@ export default async function AdminTournamentEditPage({
           )}
         </section>
       )}
+      {/* View-only link and CSV (21 Dec, requirements §13): fixtures for people who don't sign in. */}
+      <section
+        id="share-link"
+        aria-labelledby="share-link-h"
+        className="flex scroll-mt-4 flex-col gap-4 border-t border-divider pt-6 md:pt-8"
+      >
+        <h2 id="share-link-h" className="m-0 text-[17px] font-bold md:text-[18px]">
+          Share fixtures
+        </h2>
+        {t.shareCode ? (
+          <div className="flex flex-col gap-3 rounded-2xl border border-border p-4 md:p-5">
+            <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-3.5">
+              <span className="min-w-0 md:min-w-[280px] md:flex-1">
+                <span className="block text-[13px] font-semibold text-muted">View-only link</span>
+                <span className="mt-1 block text-[15px] font-semibold break-all text-ink md:text-[16px]">
+                  {withoutScheme(shareUrl)}
+                </span>
+              </span>
+              <CopyButton text={shareUrl} label="Copy link" primary />
+            </div>
+            <p className="m-0 text-[14px] leading-normal text-muted">
+              Anyone with this link sees every game&apos;s fixtures and results without signing in:
+              first names, times, places and scores. No emails or phone numbers.
+            </p>
+            <div className="-mx-3 -mb-2 flex flex-wrap gap-1">
+              <a
+                href={shareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 items-center px-3 text-[14px] font-semibold no-underline"
+              >
+                Open it
+              </a>
+              <a
+                href={`/admin/tournaments/${t.id}/fixtures.csv`}
+                download
+                className="inline-flex h-11 items-center px-3 text-[14px] font-semibold no-underline"
+              >
+                Download CSV
+              </a>
+              <ShareButton tournamentId={t.id} change="new" label="New link" />
+              <ShareButton tournamentId={t.id} change="off" label="Turn off" />
+            </div>
+            <p className="m-0 text-[13px] text-muted">
+              New link: the old one stops working. Turn off: nobody can open it until you turn it on
+              again.
+            </p>
+          </div>
+        ) : (
+          <>
+            <Row
+              title="View-only link"
+              text="A link anyone can open without signing in, to see every game's fixtures and results. Only first names, times, places and scores. You can turn it off at any time."
+            >
+              <ShareButton tournamentId={t.id} change="on" label="Turn on link" outline />
+            </Row>
+            <Row
+              title="Download fixtures"
+              text="Every match as a CSV file for Excel or Google Sheets: game, round, day, time, place, sides and result."
+            >
+              <a href={`/admin/tournaments/${t.id}/fixtures.csv`} download className={OUTLINE}>
+                Download CSV
+              </a>
+            </Row>
+          </>
+        )}
+      </section>
       <section
         aria-labelledby="end-delete"
         className="flex flex-col gap-4 border-t border-divider pt-6 md:pt-8"
