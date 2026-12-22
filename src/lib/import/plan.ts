@@ -22,6 +22,7 @@ export const EVENT_GAMES: Record<
   CARROM_SINGLES: { sport: "CARROM", entryType: "SINGLES" },
   CARROM_DOUBLES: { sport: "CARROM", entryType: "DOUBLES" },
   FOOSBALL_SINGLES: { sport: "FOOSBALL", entryType: "SINGLES" },
+  FOOSBALL_DOUBLES: { sport: "FOOSBALL", entryType: "DOUBLES" },
   PICKLEBALL_DOUBLES: { sport: "PICKLEBALL", entryType: "DOUBLES" },
   CRICKET: { sport: "CRICKET", entryType: "TEAM" },
 };

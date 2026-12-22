@@ -74,10 +74,10 @@ export type SaveResult = { ok: true; tournamentId: string } | { ok: false; error
 
 /**
  * New tournament / edit tournament. In one transaction: saves the tournament and its sports,
- * adds the game of each ticked sport that has only one kind (Foosball singles, Pickleball
- * doubles) plus box cricket, coming soon, removes games of unticked sports that aren't set up
- * yet, then saves the CSV's registrations with `applyImport`. Table Tennis and Carrom get their
- * games in the sport's own set-up, where the admin picks singles, doubles or both (#53).
+ * adds the game of each ticked sport that has only one kind (Pickleball doubles) plus box
+ * cricket, coming soon, removes games of unticked sports that aren't set up yet, then saves the
+ * CSV's registrations with `applyImport`. Table Tennis, Carrom and Foosball get their games in
+ * the sport's own set-up, where the admin picks singles, doubles or both (#53).
  */
 export async function saveTournament(formData: FormData): Promise<SaveResult> {
   try {

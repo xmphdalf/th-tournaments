@@ -33,7 +33,7 @@ export type PlayableSport = (typeof PLAYABLE_SPORTS)[number];
 export const SPORT_ENTRY_TYPES: Record<PlayableSport, ("SINGLES" | "DOUBLES")[]> = {
   TABLE_TENNIS: ["SINGLES", "DOUBLES"],
   CARROM: ["SINGLES", "DOUBLES"],
-  FOOSBALL: ["SINGLES"],
+  FOOSBALL: ["SINGLES", "DOUBLES"],
   PICKLEBALL: ["DOUBLES"],
 };
 

@@ -95,6 +95,7 @@ describe("events and names", () => {
       "TT_DOUBLES",
       "PICKLEBALL_DOUBLES",
     ]);
+    expect(eventsFor(["FOOSBALL"])).toEqual(["FOOSBALL_SINGLES", "FOOSBALL_DOUBLES"]);
     expect(firstName("Rohan Mehta")).toBe("Rohan");
     expect(firstName("rohan@techholding.co")).toBe("rohan");
   });

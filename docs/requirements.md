@@ -37,7 +37,7 @@ Tournament  (e.g. "TH Office Games · Dec 2026", 30 Nov – 18 Dec 2026)
 - Only **one tournament runs at a time**. Admins can create the next one once the current one has ended. Until then the button shows "New tournament · after 18 Dec" and is disabled.
 - Past tournaments stay viewable, read-only on the site. Admins can still fix their results (decided 8 Dec, §13).
 - A *game* (event) is one sport with one entry type, such as TT singles. One sport can have several events.
-- The tournament lists its **sports** (Table Tennis, Carrom, Foosball, Pickleball). Each sport's set-up picks its games: **Singles, Doubles or both** for Table Tennis and Carrom; Foosball is singles and Pickleball doubles, so those games are added straight away. The other kind can be added later from the tournament page ("+ Add Table Tennis doubles"). Decided 8 Dec, §13.
+- The tournament lists its **sports** (Table Tennis, Carrom, Foosball, Pickleball). Each sport's set-up picks its games: **Singles, Doubles or both** for Table Tennis, Carrom and Foosball; Pickleball is doubles, so that game is added straight away. The other kind can be added later from the tournament page ("+ Add Table Tennis doubles"). Decided 8 Dec, §13.
 
 ## 3. Roles and permissions
 
@@ -67,6 +67,7 @@ Rules:
 | Carrom singles | 1 player | In scope |
 | Carrom doubles | pair | In scope |
 | Foosball singles | 1 player (1v1) | In scope |
+| Foosball doubles | pair (2v2) | In scope (decided 22 Dec) |
 | Pickleball doubles | pair | In scope. It's not on the Google Form yet, so organisers add it. |
 | Box cricket | team | **Coming soon.** Only the "Coming soon" page and the disabled tick box exist. Don't build teams, auction or ball-by-ball scoring. The parked designs are in `design/mock/` (canvas page "Cricket · parked for later"). |
 
@@ -88,6 +89,7 @@ Registrations are imported **at tournament level**, on the *New tournament* page
 | Games (checkbox: multi-select, comma-separated) | which events they joined. Each option is mapped to an event. |
 | Table Tennis doubles partner | partner text |
 | Carrom doubles partner | partner text |
+| Foosball doubles partner | partner text |
 | Pickleball partner | partner text |
 | Own a box cricket team without playing? | saved for cricket later; not used now |
 
@@ -150,7 +152,7 @@ These are pure functions in `src/lib/scoring/`, with tests. The defaults are bel
 - Server 1 then server 2; side out after both have faulted.
 - Score call: "serving score – receiving score – server number", e.g. **4-2-1**.
 
-**Foosball (singles)**
+**Foosball (singles and doubles)**
 - Games go to **5**. Best of 3.
 - **Decider:** must be won by 2, capped at **8**, so 8–7 wins.
 
@@ -272,7 +274,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
 ## 13. Open questions and decisions
 
 **Decisions**
-- Foosball is **singles only** (1v1).
+- Foosball offers **singles, doubles or both**, picked in its set-up like Table Tennis and Carrom (22 Dec; it was singles only before). The form's partner question is "Foosball doubles partner"; a plain "Foosball" option counts as singles.
 - Pickleball doubles **stays**. The form will get it.
 - The form adds a **Work email** question and **one partner question per doubles game**.
 - The CSV import is **tournament level**.

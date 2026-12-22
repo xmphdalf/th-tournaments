@@ -43,22 +43,29 @@ const TICKABLE: EventKey[] = [
   "CARROM_SINGLES",
   "CARROM_DOUBLES",
   "FOOSBALL_SINGLES",
+  "FOOSBALL_DOUBLES",
   "PICKLEBALL_DOUBLES",
 ];
 /** What each sport can run, shown beside it (requirements §4). */
 const KINDS: Record<PlayableSport, string> = {
   TABLE_TENNIS: "Singles, doubles",
   CARROM: "Singles, doubles",
-  FOOSBALL: "Singles",
+  FOOSBALL: "Singles, doubles",
   PICKLEBALL: "Doubles",
 };
-const DOUBLES = new Set<EventKey>(["TT_DOUBLES", "CARROM_DOUBLES", "PICKLEBALL_DOUBLES"]);
+const DOUBLES = new Set<EventKey>([
+  "TT_DOUBLES",
+  "CARROM_DOUBLES",
+  "FOOSBALL_DOUBLES",
+  "PICKLEBALL_DOUBLES",
+]);
 const SHORT: Partial<Record<EventKey, string>> = {
   TT_SINGLES: "TT singles",
   TT_DOUBLES: "TT doubles",
   CARROM_SINGLES: "Carrom singles",
   CARROM_DOUBLES: "Carrom doubles",
   FOOSBALL_SINGLES: "Foosball singles",
+  FOOSBALL_DOUBLES: "Foosball doubles",
   PICKLEBALL_DOUBLES: "Pickleball doubles",
 };
 
@@ -71,6 +78,7 @@ const FIELD: Record<string, string> = {
   games: "Games · each option matched",
   partner_TT_DOUBLES: "Partner",
   partner_CARROM_DOUBLES: "Partner",
+  partner_FOOSBALL_DOUBLES: "Partner",
   partner_PICKLEBALL_DOUBLES: "Partner",
   cricketOwner: "Saved for cricket, later",
 };

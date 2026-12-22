@@ -13,6 +13,7 @@ const events = {
   CARROM_SINGLES: ["CARROM", "SINGLES"],
   CARROM_DOUBLES: ["CARROM", "DOUBLES"],
   FOOSBALL_SINGLES: ["FOOSBALL", "SINGLES"],
+  FOOSBALL_DOUBLES: ["FOOSBALL", "DOUBLES"],
   PICKLEBALL_DOUBLES: ["PICKLEBALL", "DOUBLES"],
   CRICKET: ["CRICKET", "TEAM"],
 } as const satisfies Record<EventKey, readonly [Sport, EntryType]>;

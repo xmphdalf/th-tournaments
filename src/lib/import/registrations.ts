@@ -12,14 +12,21 @@ export type EventKey =
   | "CARROM_SINGLES"
   | "CARROM_DOUBLES"
   | "FOOSBALL_SINGLES"
+  | "FOOSBALL_DOUBLES"
   | "PICKLEBALL_DOUBLES"
   | "CRICKET";
 
-export const DOUBLES: EventKey[] = ["TT_DOUBLES", "CARROM_DOUBLES", "PICKLEBALL_DOUBLES"];
+export const DOUBLES: EventKey[] = [
+  "TT_DOUBLES",
+  "CARROM_DOUBLES",
+  "FOOSBALL_DOUBLES",
+  "PICKLEBALL_DOUBLES",
+];
 
 const DOUBLES_NAME: Partial<Record<EventKey, string>> = {
   TT_DOUBLES: "Table Tennis doubles",
   CARROM_DOUBLES: "Carrom doubles",
+  FOOSBALL_DOUBLES: "Foosball doubles",
   PICKLEBALL_DOUBLES: "Pickleball doubles",
 };
 
@@ -32,6 +39,7 @@ type Field =
   | "games"
   | "partner_TT_DOUBLES"
   | "partner_CARROM_DOUBLES"
+  | "partner_FOOSBALL_DOUBLES"
   | "partner_PICKLEBALL_DOUBLES"
   | "cricketOwner";
 
@@ -44,6 +52,7 @@ const HEADER_RULES: [Field, RegExp][] = [
   ["gender", /gender/],
   ["partner_TT_DOUBLES", /table tennis.*partner|tt.*partner/],
   ["partner_CARROM_DOUBLES", /carrom.*partner/],
+  ["partner_FOOSBALL_DOUBLES", /foosball.*partner/],
   ["partner_PICKLEBALL_DOUBLES", /pickleball.*partner/],
   ["cricketOwner", /own.*cricket|cricket.*own/],
   ["games", /^games?\b|which games/],
@@ -55,7 +64,7 @@ export function matchGameOption(option: string): EventKey | null {
   const doubles = /double|pair/.test(o);
   if (/table tennis|ping ?pong|\btt\b/.test(o)) return doubles ? "TT_DOUBLES" : "TT_SINGLES";
   if (/carrom/.test(o)) return doubles ? "CARROM_DOUBLES" : "CARROM_SINGLES";
-  if (/foosball/.test(o)) return "FOOSBALL_SINGLES";
+  if (/foosball/.test(o)) return doubles ? "FOOSBALL_DOUBLES" : "FOOSBALL_SINGLES";
   if (/pickle/.test(o)) return "PICKLEBALL_DOUBLES";
   if (/cricket/.test(o)) return "CRICKET";
   return null;

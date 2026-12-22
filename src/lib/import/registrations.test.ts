@@ -18,6 +18,8 @@ describe("matchGameOption", () => {
     expect(matchGameOption("Table Tennis (Doubles)")).toBe("TT_DOUBLES");
     expect(matchGameOption("Table Tennis (Singles)")).toBe("TT_SINGLES");
     expect(matchGameOption("Foosball")).toBe("FOOSBALL_SINGLES");
+    expect(matchGameOption("Foosball (Singles)")).toBe("FOOSBALL_SINGLES");
+    expect(matchGameOption("Foosball (Doubles)")).toBe("FOOSBALL_DOUBLES");
     expect(matchGameOption("Box Cricket")).toBe("CRICKET");
     expect(matchGameOption("Chess")).toBeNull();
   });
@@ -107,5 +109,18 @@ describe("partner who didn't tick the game", () => {
     const r = parseRegistrations(csv, "techholding.co");
     const issue = r.issues.find((i) => i.kind === "PARTNER_NOT_FOUND");
     expect(issue?.detail).toBe("Harsh Vora didn't sign up for Table Tennis doubles");
+  });
+});
+
+describe("Foosball doubles", () => {
+  it("reads the Foosball partner question and pairs people who name each other", () => {
+    const csv = [
+      "Timestamp,Full Name (Name Surname),Work email,Games,Foosball doubles partner",
+      "2026/11/20 10:00,Riya Shah,riya@techholding.co,Foosball (Doubles),Kabir Mehta",
+      "2026/11/20 10:05,Kabir Mehta,kabir@techholding.co,Foosball (Doubles),Riya Shah",
+    ].join("\n");
+    const r = parseRegistrations(csv, "techholding.co");
+    expect(r.columnMap.map((c) => c.field)).toContain("partner_FOOSBALL_DOUBLES");
+    expect(r.pairs.FOOSBALL_DOUBLES).toEqual([["riya@techholding.co", "kabir@techholding.co"]]);
   });
 });
