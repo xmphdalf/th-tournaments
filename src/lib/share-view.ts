@@ -1,10 +1,11 @@
 /**
  * What the view-only link shows (mocks: Share-Fixtures, M-Share-Fixtures, Share-Print, 23 Dec):
- * a "Today" tab, then a tab per game, each with its line, live matches and matches by day.
+ * a "Today" tab, then a tab per game, each with its line, live matches and matches by day; and
+ * "Find a player" (Share-Print-Player), which shows one person's matches across every game.
  * Pure: every word is made here on the server, so the page only switches tabs and days.
  */
 import type { MatchStatus, Sport } from "@/generated/prisma/client";
-import { playingToday, slug, type FixtureItem } from "@/lib/fixtures-csv";
+import { playersOf, playingToday, slug, type FixtureItem } from "@/lib/fixtures-csv";
 import { formatCalendarDate, formatDate, formatTime, istDayKey } from "@/lib/format";
 import { SPORT_NAME } from "@/lib/games";
 import type { FixtureGame, FixtureRow, TournamentFixtures } from "@/lib/queries/site";
@@ -57,13 +58,29 @@ export type ShareTab = {
   label: string;
   title: string;
   line: string;
-  today: boolean;
+  /** Matches of several games together: rows name their game, and there are no day buttons. */
+  mixed: boolean;
   days: ShareDay[];
   live: ShareLive[];
   /** Said in place of the list when the tab has no matches. */
   empty: string;
   /** Print the place beside the round, when the game plays in more than one. */
   places: boolean;
+  /** The words on Download CSV and Print, and the phone's shorter ones. */
+  exports: { csv: string; print: string; csvShort: string; printShort: string };
+};
+
+/** One name in "Find a player". Its matches are the tabs' own rows, by id, so none is sent twice. */
+export type SharePlayer = {
+  key: string;
+  name: string;
+  /** "TT doubles · Carrom doubles", under the name in the list. */
+  games: string;
+  /** "TT doubles with Satyam · Carrom doubles with Tejas". */
+  line: string;
+  matches: string[];
+  /** A later round may still come: they're in the knockout, or the groups can send them there. */
+  more: boolean;
 };
 
 const FORMAT: Record<string, string> = {
@@ -188,11 +205,17 @@ export function shareTabs(t: TournamentFixtures, now = new Date()): ShareTab[] {
       label: "Today",
       title: `Today · ${formatDate(now)}`,
       line: "Every game playing today, by time.",
-      today: true,
+      mixed: true,
       days: daysOf(playingToday(games, now), today),
       live: all.filter((it) => it.m.status === "LIVE").map(({ m, g }) => liveOf(m, g)),
       empty: `No matches today.${next ? ` The next is ${formatDate(next)}, ${formatTime(next)}.` : ""}`,
       places: true,
+      exports: {
+        csv: "Download CSV · today",
+        print: "Print today",
+        csvShort: "CSV · today",
+        printShort: "Print today",
+      },
     });
   }
 
@@ -202,7 +225,7 @@ export function shareTabs(t: TournamentFixtures, now = new Date()): ShareTab[] {
       label: g.name,
       title: g.name,
       line: lineOf(g),
-      today: false,
+      mixed: false,
       days: daysOf(
         g.matches.map((m) => ({ m, g })),
         today,
@@ -210,9 +233,95 @@ export function shareTabs(t: TournamentFixtures, now = new Date()): ShareTab[] {
       live: g.matches.filter((m) => m.status === "LIVE").map((m) => liveOf(m, g)),
       empty: `Fixtures aren't out yet${g.startsOn ? `. It starts ${formatCalendarDate(g.startsOn)}.` : "."}`,
       places: placesOf(g).length > 1,
+      exports: {
+        csv: "Download CSV · this game",
+        print: "Print this game",
+        csvShort: "CSV · this game",
+        printShort: "Print this game",
+      },
     });
   }
   return tabs;
+}
+
+/** Everyone who can be found, by name. */
+export function sharePlayers(t: TournamentFixtures): SharePlayer[] {
+  const games = [...t.games].sort(
+    (x, y) => TAB_ORDER.indexOf(x.sport) - TAB_ORDER.indexOf(y.sport),
+  );
+  return playersOf(games).map((p) => {
+    // Their games in tab order, each with their partner's name.
+    const partners = new Map<FixtureGame, Set<string>>();
+    for (const g of games) {
+      for (const { m } of p.items.filter((it) => it.g === g)) {
+        const side = m.peopleA.some((x) => x.id === p.id) ? m.peopleA : m.peopleB;
+        const with_ = partners.get(g) ?? new Set<string>();
+        for (const x of side) if (x.id !== p.id) with_.add(x.name);
+        partners.set(g, with_);
+      }
+    }
+    const list = [...partners.entries()];
+    return {
+      key: p.key,
+      name: p.name,
+      games: list.map(([g]) => tagOf(g).text).join(" · "),
+      line: list
+        .map(([g, w]) => tagOf(g).text + (w.size ? ` with ${[...w].join(" and ")}` : ""))
+        .join(" · "),
+      matches: p.items.map((it) => it.m.id),
+      more:
+        t.status !== "ENDED" &&
+        p.items.some(({ m, g }) => {
+          const me = [...m.peopleA, ...m.peopleB].find((x) => x.id === p.id);
+          if (me?.out || !m.counts) return false;
+          // In a group: the knockout waits until every group match is played.
+          if (m.stage === "GROUP") return g.matches.some((x) => x.seedOpen);
+          return m.status !== "DONE" && m.status !== "WALKOVER" && m.round !== "Final";
+        }),
+    };
+  });
+}
+
+/** One player's page: the same shape as a tab, put together from the game tabs' rows. */
+export function playerTab(p: SharePlayer, tabs: ShareTab[]): ShareTab {
+  const games = tabs.filter((t) => !t.mixed);
+  const rows = new Map(
+    games.flatMap((t) => t.days).flatMap((d) => d.rows.map((r) => [r.id, { d, r }])),
+  );
+  const days = new Map<string, ShareDay>();
+  for (const id of p.matches) {
+    const it = rows.get(id);
+    if (!it) continue;
+    const day = days.get(it.d.key) ?? { ...it.d, rows: [] };
+    day.rows.push(it.r);
+    days.set(it.d.key, day);
+  }
+  const mine = new Set(p.matches);
+  return {
+    key: p.key,
+    label: p.name,
+    title: p.name,
+    line: p.line,
+    mixed: true,
+    days: [...days.values()],
+    live: games.flatMap((t) => t.live).filter((m) => mine.has(m.id)),
+    empty: "",
+    places: true,
+    exports: {
+      csv: `Download CSV · ${p.name}`,
+      print: `Print ${p.name}'s matches`,
+      csvShort: `CSV · ${p.name}`,
+      printShort: "Print matches",
+    },
+  };
+}
+
+/** What's found for the letters typed: names that start with them, ignoring capitals and accents. */
+export function findPlayers(players: SharePlayer[], typed: string): SharePlayer[] {
+  const plain = (s: string) =>
+    s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ");
+  const q = plain(typed.trim());
+  return q ? players.filter((p) => plain(p.name).startsWith(q)) : [];
 }
 
 /** The tab to open: the one in the address, else Today when something plays, else the first game. */

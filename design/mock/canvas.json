@@ -604,7 +604,7 @@
 "x": 0,
 "y": 3580,
 "w": 1440,
-"h": 1700,
+"h": 1730,
 "title": "View-only link · tabs per game",
 "expand": "fill",
 "page": "site"
@@ -624,6 +624,14 @@
 "h": 2420,
 "title": "View-only link · phone",
 "page": "site-m"
+},
+"Share-Print-Player.dc.html": {
+"x": 2394,
+"y": 3580,
+"w": 794,
+"h": 1123,
+"title": "View-only link · print, one player",
+"page": "site"
 }
 },
 "order": [
@@ -695,7 +703,8 @@
 "M-Admin-NoShow.dc.html",
 "Share-Fixtures.dc.html",
 "Share-Print.dc.html",
-"M-Share-Fixtures.dc.html"
+"M-Share-Fixtures.dc.html",
+"Share-Print-Player.dc.html"
 ],
 "notes": {
 "t-later": {

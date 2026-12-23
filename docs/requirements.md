@@ -351,9 +351,14 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
     - Cricket while "Coming soon" is left out. Data: one additive column, the tournament's share code.
     - **Tabs per game (23 Dec, Mihir):** one long list of every game was too much. Mocks: Share-Fixtures, M-Share-Fixtures, Share-Print.
       - **Today** first (every game playing today, by time), then a tab per game. The link opens on Today when something plays, otherwise on the first game with matches; `?game=table-tennis-doubles` opens one game, so its address can be shared. Once the tournament has ended there's no Today tab.
-      - Inside a game: its line (format, pairs, match length, places), day buttons for the days it plays on, **Live now**, then the matches by day. No search and no counts on the tabs.
+      - Inside a game: its line (format, pairs, match length, places), day buttons for the days it plays on, **Live now**, then the matches by day. No counts on the tabs.
       - **Export per tab:** Download CSV and Print give the open tab only: that game, or today. A print is one clean A4 list of all the game's days, whatever day is picked, and a saved PDF gets the game's name. The footer still downloads every game.
       - A match with an open no-show shows "Waiting for the organiser" here too (§9).
+    - **Find a player (23 Dec, Mihir):** a search box above the tabs shows one person's matches **across every game**. Mocks: the same, plus Share-Print-Player.
+      - Typing lists the names that start with it, each with the games they play. It searches only the names the page shows ("Rahul", "Raj N."), so a surname, email or phone finds nobody. People are listed once they have a match.
+      - A pick replaces the tabs with their matches by day, live ones on top, and their partner in each game. The x or "< All games" brings back the tab and day as they were. `?player=rahul` opens someone's matches, so it can be shared.
+      - Only matches they're in are shown. While they're still in a knockout, a line says later rounds show once they're decided.
+      - Download CSV and Print give only their matches, named after them.
   - **Any scorer can score any match (21 Dec, Mihir):** "any scorer can see any scorer's match and start by themselves", because scorers sort out among themselves who scores on the day and changing the scorer in Manage was too slow. Built as:
     - **Who:** anyone in the scorer pool or assigned to a match, and admins, never someone playing in the match. Players still never score.
     - **My matches** adds **Other matches today** under the scorer's own: today's matches of other scorers and ones with no scorer, live first, each with "Scorer: [Name]" or "No scorer yet" and **Start match**, or for a live one "[Name] is scoring" and **Take over**. "Any scorer can start one, and it moves to your list."

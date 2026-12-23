@@ -1,4 +1,4 @@
-// The tournament drawn on the Share-Fixtures, M-Share-Fixtures and Share-Print mocks, row for row,
+// The tournament drawn on the Share-Fixtures, M-Share-Fixtures and Share-Print(-Player) mocks, row for row,
 // so the page and its PDFs can be compared with them. Only the round names follow the app
 // ("R16 1", where the mock says "Round 1").
 import { db } from "../../src/lib/db";
@@ -46,10 +46,10 @@ const GAMES: Raw[] = [
     sport: "CARROM",
     type: "SINGLES",
     rows: [
-      "28|6:00|Bharat|Pruthvi|R16 1|Carrom 3|DONE|0-1",
-      "28|6:30|Devang|Kaushik|R16 2|Carrom 3|UPCOMING",
+      "28|6:30|Bharat|Pruthvi|R16 1|Carrom 3|DONE|0-1",
+      "28|7:30|Devang|Kaushik|R16 2|Carrom 3|UPCOMING",
       "29|6:00|Tushar|Sheel|R16 3|Carrom 3|UPCOMING",
-      "29|6:30|Manoj|Kapil|R16 4|Carrom 3|UPCOMING",
+      "29|7:00|Manoj|Kapil|R16 4|Carrom 3|UPCOMING",
       "31|6:30|>SF 1|>SF 2|Final|Carrom 3|WAITING",
     ],
   },
@@ -59,12 +59,12 @@ const GAMES: Raw[] = [
     rows: [
       "28|6:00|Vikas & Priyank|Pranjal & Prince|R16 1|Carrom 1|DONE|0-1",
       "28|6:00|Jay & Nirav|Rajesh & Dhruman|R16 2|Carrom 2|DONE|1-0",
-      "28|6:30|Rahul & Tejas|Rutvik & Mohit|R16 3|Carrom 1|LIVE|/ 0-0",
-      "28|6:30|Satyam & Kamlesh|Ankit & Harsh|R16 4|Carrom 2|UPCOMING",
-      "28|7:00|Raj & Akshay|Niraj & Siddharth|R16 5|Carrom 1|UPCOMING",
-      "28|7:00|Kishan & Kaif|Uzma & Karishma|R16 6|Carrom 2|UPCOMING",
-      "29|6:00|Dipali & Rutvi|Pranjal & Prince|QF 1|Carrom 1|UPCOMING",
+      "28|6:30|Kishan & Kaif|Rutvik & Mohit|R16 3|Carrom 1|LIVE|/ 0-0",
+      "28|7:30|Rahul & Tejas|Uzma & Karishma|R16 4|Carrom 1|UPCOMING",
+      "28|7:30|Raj & Akshay|Niraj & Siddharth|R16 5|Carrom 2|UPCOMING",
+      "28|8:00|Satyam & Kamlesh|Ankit & Harsh|R16 6|Carrom 1|UPCOMING",
       "29|6:00|Dhvani & Rutu|Jay & Nirav|QF 2|Carrom 2|UPCOMING",
+      "29|7:00|Dipali & Rutvi|Pranjal & Prince|QF 1|Carrom 1|UPCOMING",
       "30|6:00|>QF 1|>QF 2|SF 1|Carrom 1|WAITING",
       "31|6:00|>SF 1|>SF 2|Final|Carrom 1|WAITING",
     ],
@@ -73,10 +73,10 @@ const GAMES: Raw[] = [
     sport: "FOOSBALL",
     type: "DOUBLES",
     rows: [
-      "29|6:00|Rahul & Kandarp|Pranjal & Dhrimil|QF 1|Foosball 1|UPCOMING",
-      "29|6:30|Jay & Tilak|Raj & Akshay|QF 2|Foosball 1|UPCOMING",
-      "29|7:00|Niraj & Siddharth|Amit & Prince|QF 3|Foosball 1|UPCOMING",
-      "29|7:30|Dipali & Rutvi|Mihir & Priyank|QF 4|Foosball 1|UPCOMING",
+      "29|8:00|Rahul & Kandarp|Pranjal & Dhrimil|QF 1|Foosball 1|UPCOMING",
+      "29|8:30|Jay & Tilak|Raj & Akshay|QF 2|Foosball 1|UPCOMING",
+      "29|9:00|Niraj & Siddharth|Amit & Prince|QF 3|Foosball 1|UPCOMING",
+      "29|9:30|Dipali & Rutvi|Mihir & Priyank|QF 4|Foosball 1|UPCOMING",
       "30|7:00|>QF 1|>QF 2|SF 1|Foosball 1|WAITING",
       "30|7:30|>QF 3|>QF 4|SF 2|Foosball 1|WAITING",
       "31|8:00|>SF 1|>SF 2|Final|Foosball 1|WAITING",

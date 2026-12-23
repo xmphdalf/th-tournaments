@@ -16,13 +16,14 @@ function source(name: string, link: string): string {
     .map((line) => {
       if (!/^\s+(tts|ttd|cs|cd|fd): \['/.test(line)) return line;
       let n = 0;
-      line = line
-        .replace(/\|Round 1\|/g, () => `|R16 ${++n}|`)
-        // The sample gives this match to B with A's score.
-        .replace("|done|1–0|b", "|done|0–1|b");
+      line = line.replace(/\|Round 1\|/g, () => `|R16 ${++n}|`);
       return /^\s+tts/.test(line) ? line.replace("|Final|", "|Final · best of 5|") : line;
     })
     .join("\n");
+  if (name === "Share-Print-Player")
+    t = t
+      .replace("TT doubles · Round 1", "TT doubles · R16 2")
+      .replace("Carrom doubles · Round 1", "Carrom doubles · R16 4");
   if (name === "Share-Print") {
     let n = 0;
     t = t.replace(/'Round 1'/g, () => `'R16 ${++n}'`);

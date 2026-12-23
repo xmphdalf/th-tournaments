@@ -8,17 +8,17 @@ import { cn } from "@/lib/cn";
 import { formatDateRange } from "@/lib/format";
 import { getTournamentFixtures } from "@/lib/queries/site";
 import { isShareCode } from "@/lib/share-link";
-import { firstTab, shareTabs } from "@/lib/share-view";
+import { firstTab, sharePlayers, shareTabs } from "@/lib/share-view";
 import { publicOrigin, withoutScheme } from "@/lib/site-origin";
 import { FixturesTabs } from "./fixtures-tabs";
 
 // The view-only link (requirements §13, 21 and 23 Dec). Mocks: Share-Fixtures, M-Share-Fixtures,
-// Share-Print. No sign-in and no links into the signed-in site. Only first names, times, places
+// Share-Print, Share-Print-Player. No sign-in and no links into the signed-in site. Only first names, times, places
 // and scores: never emails or phone numbers.
 
 type Props = {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ game?: string | string[] }>;
+  searchParams: Promise<{ game?: string | string[]; player?: string | string[] }>;
 };
 
 const load = (code: string) =>
@@ -35,10 +35,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function SharedFixturesPage({ params, searchParams }: Props) {
-  const [{ code }, { game }] = await Promise.all([params, searchParams]);
+  const [{ code }, { game, player }] = await Promise.all([params, searchParams]);
   const t = await load(code);
   if (!t) notFound();
   const tabs = shareTabs(t);
+  const players = sharePlayers(t);
   const dates = formatDateRange(t.startsOn, t.endsOn);
   const running = t.status === "RUNNING";
   const csvHref = `/share/${code}/fixtures.csv`;
@@ -88,9 +89,6 @@ export default async function SharedFixturesPage({ params, searchParams }: Props
               </span>
             </div>
           </div>
-          <p className="m-0 hidden text-[15px] text-muted md:block">
-            Fixtures and results, view only. Times are in IST. Scores update while a match is live.
-          </p>
         </section>
 
         {tabs.length === 0 ? (
@@ -98,6 +96,8 @@ export default async function SharedFixturesPage({ params, searchParams }: Props
         ) : (
           <FixturesTabs
             tabs={tabs}
+            players={players}
+            initialPlayer={typeof player === "string" ? player : ""}
             initial={firstTab(tabs, typeof game === "string" ? game : undefined)}
             csvHref={csvHref}
             tournament={{ name: t.name, dates, link: withoutScheme(link) }}

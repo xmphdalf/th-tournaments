@@ -123,6 +123,14 @@ async function small(
   return { t, game };
 }
 
+const search = (page: Page) => page.getByRole("combobox", { name: "Find a player" });
+const options = (page: Page) =>
+  page
+    .getByRole("option")
+    .evaluateAll((els) => els.map((e) => e.firstElementChild!.textContent!.trim()));
+const title = (page: Page) => page.locator("#tab-title").innerText();
+const query = (page: Page) => new URL(page.url()).search;
+
 async function suite() {
   console.log("Same as the design");
   for (const [mock, size] of [
@@ -143,6 +151,49 @@ async function suite() {
         },
         size,
       );
+
+  for (const [mock, size] of [
+    ["Share-Fixtures", { width: 1440, height: 1700 }],
+    ["M-Share-Fixtures", { width: 390, height: 2420 }],
+  ] as const) {
+    await test(
+      `${mock}, typing "ra"`,
+      async (page) => {
+        await drawMock(page, mock, "", { tab: "today", q: "ra" });
+        await page.addStyleTag({ content: FONT });
+        const want = await texts(page);
+        await open(page, "?game=today");
+        await search(page).fill("ra");
+        await page.locator("nav[aria-label=Games]").evaluate((n) => (n.scrollLeft = 0));
+        // The mock draws the list with the search box, before the tabs; so does the page.
+        assert.deepEqual(differences(want, await texts(page)), []);
+      },
+      size,
+    );
+    await test(
+      `${mock}, Rahul picked`,
+      async (page) => {
+        await drawMock(page, mock, "", { who: "Rahul" });
+        await page.addStyleTag({ content: FONT });
+        const want = await texts(page);
+        await open(page, "?player=rahul");
+        assert.deepEqual(differences(want, await texts(page)), []);
+        assert.equal(await search(page).inputValue(), "Rahul");
+      },
+      size,
+    );
+  }
+
+  await test("Share-Print-Player: Rahul's matches on A4", async (page) => {
+    await page.setViewportSize(A4);
+    await drawMock(page, "Share-Print-Player", `localhost:${PORT}/share/${CODE}`);
+    await page.addStyleTag({ content: FONT });
+    const want = await texts(page);
+    await page.clock.install({ time: new Date(BOARD_NOW) });
+    await open(page, "?player=rahul");
+    await onPaper(page);
+    assert.deepEqual(differences(want, await texts(page)), []);
+  });
 
   await test("Share-Print: Print this game is the A4 on the mock", async (page) => {
     await page.setViewportSize(A4);
@@ -261,6 +312,225 @@ async function suite() {
     assert.equal(await tab(page, "Table Tennis doubles").getAttribute("aria-current"), "page");
   });
 
+  console.log("Find a player");
+  await test("typing lists names that start with it, with their games", async (page) => {
+    await open(page);
+    await search(page).pressSequentially("ra");
+    assert.deepEqual(await options(page), ["Rahul", "Raj", "Rajesh"]);
+    await search(page).pressSequentially("je");
+    assert.deepEqual(await options(page), ["Rajesh"]);
+    await search(page).fill("RAHUL ");
+    assert.deepEqual(await options(page), ["Rahul"]);
+    assert.match(
+      await page.getByRole("option").innerText(),
+      /TT doubles · Carrom doubles · Foosball doubles/,
+    );
+  });
+
+  await test("a pick shows only their matches, across every game", async (page) => {
+    await open(page, `?game=${TABS.cs}`);
+    await search(page).fill("ra");
+    await page.getByRole("option", { name: /^Rahul/ }).click();
+    assert.equal(await title(page), "Rahul");
+    assert.equal(query(page), "?player=rahul");
+    assert.equal(await page.getByRole("navigation", { name: "Games" }).count(), 0, "no tabs");
+    assert.equal(await page.getByRole("group", { name: "Day" }).count(), 0, "no days");
+    assert.deepEqual(await headings(page), ["Live now", "Today · Mon 28 Dec", "Tue 29 Dec"]);
+    const rows = await list(page).locator(".min-h-\\[76px\\]:visible").allInnerTexts();
+    assert.equal(rows.length, 3);
+    assert.ok(rows.every((r) => /\bRahul\b/.test(r)));
+    assert.deepEqual(
+      rows.map((r) => /TT|Carrom|Foosball/.exec(r)![0]),
+      ["TT", "Carrom", "Foosball"],
+    );
+    await page.getByText("Later rounds show here once they're decided.").waitFor();
+  });
+
+  for (const how of ["Clear search", "< All games"])
+    await test(`"${how}" brings back the tab and day as they were`, async (page) => {
+      await open(page, `?game=${TABS.ttd}`);
+      await day(page, "Tue 29").click();
+      await search(page).fill("jay");
+      await page.getByRole("option").first().click();
+      assert.equal(await title(page), "Jay");
+      await page.getByRole("button", { name: how }).click();
+      assert.equal(await title(page), "Table Tennis doubles");
+      assert.equal(await day(page, "Tue 29").getAttribute("aria-pressed"), "true");
+      assert.equal(query(page), "?game=table-tennis-doubles");
+      assert.equal(await search(page).inputValue(), "");
+    });
+
+  await test("deleting the name brings everything back too", async (page) => {
+    await open(page, "?player=rahul");
+    await search(page).fill("");
+    assert.equal(await page.getByRole("navigation", { name: "Games" }).count(), 1);
+  });
+
+  await test("works from the keyboard, and says so to a screen reader", async (page) => {
+    await open(page);
+    await search(page).focus();
+    assert.equal(await search(page).getAttribute("aria-expanded"), "false");
+    await page.keyboard.type("ra");
+    assert.equal(await search(page).getAttribute("aria-expanded"), "true");
+    const marked = async () => {
+      const id = await search(page).getAttribute("aria-activedescendant");
+      return page.locator(`[id="${id}"]`).innerText();
+    };
+    assert.match(await marked(), /^Rahul/);
+    await page.keyboard.press("ArrowDown");
+    assert.match(await marked(), /^Raj\n/);
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    assert.match(await marked(), /^Rahul/, "stops at the top");
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
+    assert.match(await marked(), /^Rajesh/, "stops at the end");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.getByRole("option").count(), 0);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    assert.equal(await title(page), "Rajesh");
+    // The cursor is still in the box: the next name replaces this one.
+    await page.keyboard.type("dip");
+    assert.equal(await search(page).inputValue(), "dip");
+    await page.keyboard.press("Enter");
+    assert.equal(await title(page), "Dipali");
+  });
+
+  await test("the keyboard keeps its place on the way back", async (page) => {
+    await open(page, `?player=rahul`);
+    const at = () => page.evaluate(() => document.activeElement!.textContent);
+    await page.getByRole("button", { name: "< All games" }).focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await at(), "Today");
+    await search(page).fill("rahul");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter"); // Clear search
+    assert.equal(await search(page).evaluate((e) => e === document.activeElement), true);
+    // Escape closes the list; a click opens it again.
+    await page.keyboard.type("ra");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.getByRole("option").count(), 0);
+    await search(page).click();
+    assert.equal(await page.getByRole("option").count(), 3);
+  });
+
+  await test("from one player straight to another", async (page) => {
+    await open(page, "?player=rahul");
+    await search(page).click(); // selects the name, so typing replaces it
+    await page.keyboard.type("dip");
+    assert.equal(await title(page), "Rahul", "stays until someone is picked");
+    await page.keyboard.press("Enter");
+    assert.equal(await title(page), "Dipali");
+    assert.equal(query(page), "?player=dipali");
+    // Letters left unpicked don't replace the name on the page.
+    await search(page).click();
+    await page.keyboard.type("zz");
+    await page.locator("#tour").click();
+    assert.equal(await search(page).inputValue(), "Dipali");
+  });
+
+  await test("nobody by that name says so, whatever is typed", async (page) => {
+    await open(page);
+    for (const q of ["xyz", "(", "\\", "<b>", "%"]) {
+      await search(page).fill(q);
+      const says = `No player called "${q}". Try their first name.`;
+      await page.locator("p:visible", { hasText: says }).waitFor();
+      assert.equal(await page.getByRole("status").textContent(), says, "said to a screen reader");
+      assert.equal(await search(page).getAttribute("aria-expanded"), "false");
+      await page.keyboard.press("Enter");
+      assert.equal(await tab(page, "Today").getAttribute("aria-current"), "page");
+    }
+    await search(page).fill("   ");
+    assert.equal(
+      await page.getByRole("status").textContent(),
+      "",
+      "spaces alone search for nobody",
+    );
+  });
+
+  await test("a surname, email or phone finds nobody", async (page) => {
+    await open(page);
+    for (const q of ["Surnamesen", "rahul@techholding.co", "98765"]) {
+      await search(page).fill(q);
+      assert.equal(await page.getByRole("option").count(), 0, q);
+    }
+  });
+
+  await test("their link opens on them; one for nobody opens the tabs", async (page) => {
+    await open(page, "?player=jay");
+    assert.equal(await title(page), "Jay");
+    await page.reload();
+    assert.equal(await title(page), "Jay");
+    for (const q of ["?player=nope", "?player=", "?player=jay&player=raj", "?player=%3Cb%3E"]) {
+      await open(page, q);
+      assert.equal(await tab(page, "Today").getAttribute("aria-current"), "page", q);
+    }
+  });
+
+  await test("their CSV and PDF have only their matches, and their name", async (page) => {
+    await open(page, "?player=rahul");
+    const f = await save(page, "Download CSV · Rahul");
+    assert.equal(f.name, "th-khel-mahakumbh-dec-2026-rahul-fixtures.csv");
+    assert.deepEqual(
+      rowsOf(f.csv).map((r) => r.split(",")[0]),
+      ["Table Tennis doubles", "Carrom doubles", "Foosball doubles"],
+    );
+    assert.equal((await pdf(page)).pages, 1);
+    await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    assert.equal(await page.title(), "th-khel-mahakumbh-dec-2026-rahul-fixtures");
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    const res = await page.request.get(`${ORIGIN}/share/${CODE}/fixtures.csv?player=nobody`);
+    assert.equal(res.status(), 404);
+  });
+
+  for (const width of [320, 390, 768])
+    await test(
+      `the list and a player's page fit at ${width}px`,
+      async (page) => {
+        await open(page);
+        await search(page).fill("p"); // the longest list
+        const fits = async () =>
+          assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width);
+        await fits();
+        const box = (await page.getByRole("listbox").boundingBox())!;
+        assert.ok(box.x >= 0 && box.x + box.width <= width);
+        assert.ok(box.height <= 332, "a long list scrolls inside its box");
+        // The last name can be reached with the arrows, and is in view.
+        const all = await page.getByRole("option").count();
+        for (let i = 1; i < all; i++) await page.keyboard.press("ArrowDown");
+        const last = (await page.getByRole("option").last().boundingBox())!;
+        assert.ok(last.y + last.height <= box.y + box.height + 1, "the marked name is in view");
+        assert.equal(await page.evaluate(() => scrollY), 0, "the page itself didn't move");
+        await page.keyboard.press("Enter");
+        await fits();
+        const low = await page
+          .locator("main button:visible, main a:visible, main input:visible")
+          .evaluateAll((els) =>
+            els
+              .filter((e) => {
+                const more = parseFloat(getComputedStyle(e, "::before").top) || 0;
+                return e.getBoundingClientRect().height - 2 * Math.min(more, 0) < 44;
+              })
+              .map((e) => e.textContent),
+          );
+        assert.deepEqual(low, []);
+      },
+      { width, height: 844 },
+    );
+
+  await test("a phone's keyboard goes away after a pick", async () => {
+    const context = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await open(page);
+    await search(page).tap();
+    await page.keyboard.type("sat");
+    await page.getByRole("option").first().tap();
+    assert.equal(await title(page), "Satyam");
+    assert.equal(await search(page).evaluate((e) => e === document.activeElement), false);
+    await context.close();
+  });
+
   console.log("CSV");
   await test("a game's CSV has that game only", async (page) => {
     await open(page, `?game=${TABS.ttd}`);
@@ -358,6 +628,21 @@ async function suite() {
     await page.getByText("Round 2 · 9–8").waitFor({ timeout: 9000 });
     assert.equal(await day(page, "Tue 29").getAttribute("aria-pressed"), "true");
     assert.equal(await tab(page, "Table Tennis doubles").getAttribute("aria-current"), "page");
+    // On a player's page too, without losing the player or what's being typed.
+    await search(page).fill("dhru");
+    await page.keyboard.press("Enter");
+    await db.match.update({
+      where: { id: live.id },
+      data: { score: { ...score, current: { a: 10, b: 8 } } },
+    });
+    await search(page).click();
+    await page.keyboard.type("sat");
+    await page.getByText("Round 2 · 10–8").waitFor({ timeout: 9000 });
+    assert.equal(await title(page), "Dhruman");
+    assert.equal(await search(page).inputValue(), "sat");
+    assert.deepEqual(await options(page), ["Satyam"]);
+    await page.getByRole("button", { name: "< All games" }).click();
+    await day(page, "Tue 29").click();
     // It ends: the live card goes, the result and the next match fill in.
     await db.match.update({
       where: { id: live.id },
@@ -410,11 +695,21 @@ async function suite() {
       page.locator("b:visible", { hasText: n }).evaluate((e) => getComputedStyle(e).fontWeight);
     assert.deepEqual([await bold("Zed N."), await bold("Zed L.")], ["500", "700"]);
     assert.match((await save(page, "Download CSV · this game")).csv, /Zed N\.,Zed L\.,Done/);
+    // And found apart, by the initial too.
+    await search(page).fill("zed");
+    assert.deepEqual(await options(page), ["Zed L.", "Zed N."]);
+    await search(page).fill("zed n");
+    assert.deepEqual(await options(page), ["Zed N."]);
+    await page.keyboard.press("Enter");
+    assert.equal(query(page), "?player=zed-n");
+    // Out of the cup: no "later rounds" line.
+    assert.equal(await page.getByText("Later rounds").count(), 0);
   });
   await test("no games yet", async (page) => {
     await small("NoGamesYetCode00000001");
     await open(page, "", "NoGamesYetCode00000001");
     await page.getByText("No games are set up yet.").waitFor();
+    assert.equal(await search(page).count(), 0, "nobody to find");
     assert.equal(await page.getByRole("navigation", { name: "Games" }).count(), 0);
   });
   await test("fixtures not out: says when it starts, with nothing to export", async (page) => {
@@ -424,6 +719,7 @@ async function suite() {
     await open(page, "?game=table-tennis-singles", code);
     assert.match(await list(page).innerText(), /Fixtures aren't out yet\. It starts Mon 28 Dec\./);
     assert.equal(await page.getByText(/this game/).count(), 0);
+    assert.equal(await search(page).count(), 0, "nobody to find yet");
   });
   await test("before it starts: opens on the first game; Today says what's next", async (page) => {
     const code = "BeforeItStartsCode0001";
@@ -521,6 +817,24 @@ async function suite() {
     assert.match(await line.innerText(), /^Groups, then knockout · groups 1 round, knockout best/);
     await tab(page, "Carrom singles").click();
     assert.match(await line.innerText(), /^Everyone plays everyone, top 2 in a final · pick the/);
+    // A group match played, the final's places still open: a later round may come.
+    await db.match.updateMany({ where: { gameId: c.id }, data: { status: "DONE" } });
+    await addMatch(c.id, "CARROM", "29|6:00|>Group|>Group|Final|Carrom 1|WAITING", {
+      seedA: "1",
+      seedB: "2",
+    });
+    const later = page.getByText("Later rounds show here once they're decided.");
+    await open(page, "?player=cid", code);
+    await later.waitFor();
+    // Ada's game has no knockout places waiting, and a withdrawn player is out.
+    await open(page, "?player=ada", code);
+    assert.equal(await later.count(), 0);
+    await db.entry.updateMany({
+      where: { gameId: c.id },
+      data: { withdrawnAt: new Date(BOARD_NOW) },
+    });
+    await open(page, "?player=cid", code);
+    assert.equal(await later.count(), 0);
   });
   await test("a long game prints on more pages, with margins and no cut rows", async (page) => {
     const code = "LongGameShareCode00001";

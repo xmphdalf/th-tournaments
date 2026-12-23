@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { csvCell, fixturesCsv, fixturesFileName, pickFixtures } from "./fixtures-csv";
+import { csvCell, fixturesCsv, fixturesFileName, pickFixtures, pickPlayer } from "./fixtures-csv";
 import type { FixtureRow, TournamentFixtures } from "./queries/site";
 
 const row = (over: Partial<FixtureRow>): FixtureRow => ({
@@ -18,6 +18,11 @@ const row = (over: Partial<FixtureRow>): FixtureRow => ({
   winnerSide: null,
   knownA: true,
   knownB: true,
+  peopleA: [],
+  peopleB: [],
+  stage: "KNOCKOUT",
+  counts: true,
+  seedOpen: false,
   bestOf: 3,
   ...over,
 });
@@ -159,5 +164,39 @@ describe("one tab's CSV (view-only link, 23 Dec)", () => {
         .slice(1)
         .map((l) => l.split(",")[0]),
     ).toEqual(["Carrom doubles", "Table Tennis singles"]);
+  });
+});
+
+describe("one player's CSV (find a player, 23 Dec)", () => {
+  const p = (name: string) => [{ id: name, name, out: false }];
+  const at = (h: number) => new Date(Date.UTC(2026, 11, 28, h, 30));
+  const g = data([]).games[0]!;
+  const d = {
+    ...data([]),
+    games: [
+      {
+        ...g,
+        name: "Table Tennis singles",
+        matches: [row({ peopleA: p("Rahul"), scheduledAt: at(14) }), row({})],
+      },
+      {
+        ...g,
+        name: "Carrom doubles",
+        matches: [row({ peopleB: p("Rahul"), scheduledAt: at(12) })],
+      },
+    ],
+  };
+
+  it("has only their matches, across games, by time", () => {
+    expect(
+      lines(fixturesCsv(pickPlayer(d, "rahul")!))
+        .slice(1)
+        .map((l) => l.split(",")[0]),
+    ).toEqual(["Carrom doubles", "Table Tennis singles"]);
+  });
+
+  it("nobody by that name is null", () => {
+    expect(pickPlayer(d, "Rahul")).toBeNull();
+    expect(pickPlayer(d, "")).toBeNull();
   });
 });

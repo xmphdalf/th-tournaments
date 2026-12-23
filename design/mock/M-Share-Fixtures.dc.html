@@ -15,7 +15,7 @@ a{color:#3D50E1}a:hover{color:#2F3FC4}
 .tabs::-webkit-scrollbar{display:none}
 </style>
 </helmet>
-<div style="width: 390px; min-height: 2420px; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #1F2233; font-variant-numeric: tabular-nums">
+<div style="width: 390px; min-height: {{minH}}px; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #1F2233; font-variant-numeric: tabular-nums">
   <header style="height: 56px; padding: 0 8px 0 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #EEF0F4">
     <svg width="24" height="27" viewBox="250 50 888 980" aria-hidden="true"><path fill="#3D50E1" fill-rule="evenodd" clip-rule="evenodd" d="M1077.99 251.802L752.443 65.5684C716.158 44.8105 671.686 44.8105 635.401 65.5684L309.858 251.802C272.855 272.97 250 312.494 250 355.312V724.687C250 767.508 272.855 807.03 309.858 828.198L635.401 1014.43C671.686 1035.19 716.158 1035.19 752.443 1014.43L1077.99 828.198C1114.99 807.03 1137.84 767.508 1137.84 724.687V355.312C1137.84 312.494 1114.99 272.97 1077.99 251.802ZM893.687 788.168V570.093L796.024 587.389V788.168H893.687ZM591.82 466.643V291.136L494.158 343.354V788.168H591.82V593.055L893.694 539.528V466.653L591.82 466.643ZM893.687 435.396V304.195L796.024 356.535V435.396H893.687Z"></path></svg>
     <span style="font-size: 16px"><b style="font-weight: 800">TH</b> Tournaments</span>
@@ -32,11 +32,37 @@ a{color:#3D50E1}a:hover{color:#2F3FC4}
       </div>
     </section>
 
+    <div style="padding: 0 20px"><div style="position: relative; width: 100%">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5F6577" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; left: 14px; top: 15px"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+        <input type="text" role="combobox" aria-label="Find a player" aria-expanded="{{openText}}" aria-controls="players" aria-autocomplete="list" autocomplete="off" placeholder="Find a player" value="{{q}}" onChange="{{type}}" onKeyDown="{{keys}}" style="width: 100%; height: 48px; box-sizing: border-box; padding: 0 48px 0 42px; border-radius: 12px; border: 1px solid {{fieldBorder}}; background: #FFFFFF; color: #1F2233; font-family: inherit; font-size: 16px; font-weight: {{fieldWeight}}; outline: none; box-shadow: {{fieldRing}}">
+        <sc-if value="{{hasText}}" hint-placeholder-val="{{false}}">
+          <button type="button" aria-label="Clear search" onClick="{{clear}}" style="position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #4A5068; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        </sc-if>
+        <sc-if value="{{open}}" hint-placeholder-val="{{false}}">
+          <div id="players" role="listbox" aria-label="Players" style="position: absolute; z-index: 5; left: 0; right: 0; top: 54px; padding: 6px; border-radius: 14px; border: 1px solid #E4E6EE; background: #FFFFFF; box-shadow: 0 12px 32px rgba(31, 34, 51, 0.14); display: flex; flex-direction: column; gap: 2px">
+            <sc-for list="{{options}}" as="o" hint-placeholder-count="3">
+              <button type="button" role="option" aria-selected="{{o.on}}" onClick="{{o.pick}}" style="width: 100%; min-height: 56px; padding: 8px 10px; border: 0; border-radius: 10px; background: {{o.bg}}; color: #1F2233; font-family: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: center; gap: 3px">
+                <span style="font-size: 15px; font-weight: 600"><span style="color: #3D50E1">{{o.hit}}</span>{{o.rest}}</span>
+                <span style="font-size: 13px; line-height: 1.35; color: #5F6577">{{o.games}}</span>
+              </button>
+            </sc-for>
+            <sc-if value="{{noOne}}" hint-placeholder-val="{{false}}">
+              <p style="margin: 0; padding: 12px 10px; font-size: 14px; color: #5F6577">No player called "{{q}}". Try their first name.</p>
+            </sc-if>
+          </div>
+        </sc-if>
+      </div></div>
+
+    <sc-if value="{{onePlayer}}" hint-placeholder-val="{{false}}">
+      <div style="padding: 0 20px; margin-bottom: -10px"><button type="button" onClick="{{clear}}" style="height: 44px; padding: 0 8px; margin-left: -8px; border: 0; background: transparent; color: #3D50E1; font-family: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer">&lt; All games</button></div>
+    </sc-if>
+    <sc-if value="{{everyone}}" hint-placeholder-val="{{true}}">
     <nav aria-label="Games" class="tabs" style="display: flex; gap: 8px; overflow-x: auto; padding: 4px 20px; scrollbar-width: none">
       <sc-for list="{{tabs}}" as="t" hint-placeholder-count="6">
         <button type="button" onClick="{{t.pick}}" aria-current="{{t.current}}" style="flex: none; height: 44px; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; border-radius: 999px; border: 1px solid {{t.pillBorder}}; background: {{t.pillBg}}; color: {{t.pillColor}}; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap">{{t.label}}</button>
       </sc-for>
     </nav>
+    </sc-if>
 
     <section style="padding: 0 20px; display: flex; flex-direction: column; gap: 14px">
       <div>
@@ -89,6 +115,10 @@ a{color:#3D50E1}a:hover{color:#2F3FC4}
         </div>
       </sc-for>
 
+      <sc-if value="{{onePlayer}}" hint-placeholder-val="{{false}}">
+        <p style="margin: 0; font-size: 13px; color: #5F6577">Later rounds show here once they're decided.</p>
+      </sc-if>
+
       <sc-if value="{{empty}}" hint-placeholder-val="{{false}}">
         <p style="margin: 0; padding: 14px; border-radius: 14px; background: #F6F7FA; color: #5F6577; font-size: 14px">No matches here for this day.</p>
       </sc-if>
@@ -104,9 +134,9 @@ a{color:#3D50E1}a:hover{color:#2F3FC4}
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"tab":{"editor":"enum","options":["today","tts","ttd","cs","cd","fd"],"default":"today"},"$preview":{"width":390,"height":2420}}'>
+<script type="text/x-dc" data-dc-script data-props='{"tab":{"editor":"enum","options":["today","tts","ttd","cs","cd","fd"],"default":"today"},"q":{"editor":null,"default":""},"who":{"editor":null,"default":""},"minH":{"editor":null,"default":2420},"$preview":{"width":390,"height":2420}}'>
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { tab: null, day: 'all' }; }
+  constructor(p) { super(p); this.state = { tab: null, day: 'all', q: null, who: null, open: null, at: 0 }; }
   renderVals() {
     const GAMES = {
       tts: { name: 'Table Tennis singles', short: 'TT singles', tag: 'TT', line: 'Knockout · best of 3 rounds, final best of 5 · Table 2', tc: ['#FFF0E6', '#C2410C'] },
@@ -118,9 +148,9 @@ class Component extends DCLogic {
     const raw = {
       tts: ['Mon 28|6:00 pm|Pruthvi|Devang|Round 1|Table 2|done|2–1|a', 'Mon 28|6:30 pm|Kapil|Tushar|Round 1|Table 2|live|1–0|Round 2 · 6–4', 'Mon 28|7:00 pm|Kaushik|Bharat|Round 1|Table 2|up', 'Mon 28|7:30 pm|Harsh|Sheel|Round 1|Table 2|up', 'Tue 29|6:00 pm|Vikas|Niraj|Round 1|Table 2|up', 'Tue 29|6:30 pm|Amit|Manoj|Round 1|Table 2|up', 'Wed 30|6:00 pm|Winner of R1 1|Winner of R1 2|QF 1|Table 2|wait', 'Thu 31|7:30 pm|Winner of SF 1|Winner of SF 2|Final|Table 2|wait'],
       ttd: ['Mon 28|6:00 pm|Kandarp & Dhrimil|Piyush & Chirag|Round 1|Table 1|done|2–0|a', 'Mon 28|6:30 pm|Rahul & Satyam|Dhruman & Tilak|Round 1|Table 1|live|1–0|Round 2 · 7–5', 'Mon 28|7:00 pm|Jay & Samarth|Raj & Akshay|Round 1|Table 1|up', 'Tue 29|6:00 pm|Jainil & Prince|Kandarp & Dhrimil|QF 1|Table 1|up', 'Tue 29|6:30 pm|Pranjal & Siddharth|Winner of Round 1 · 2|QF 2|Table 1|wait', 'Tue 29|7:00 pm|Priyank & Ankush|Kishan & Kaif|QF 3|Table 1|up', 'Tue 29|7:30 pm|Dipali & Rutvi|Winner of Round 1 · 3|QF 4|Table 1|wait', 'Wed 30|6:00 pm|Winner of QF 1|Winner of QF 2|SF 1|Table 1|wait', 'Wed 30|6:30 pm|Winner of QF 3|Winner of QF 4|SF 2|Table 1|wait', 'Thu 31|7:00 pm|Winner of SF 1|Winner of SF 2|Final · best of 5|Table 1|wait'],
-      cs: ['Mon 28|6:00 pm|Bharat|Pruthvi|Round 1|Carrom 3|done|1–0|b', 'Mon 28|6:30 pm|Devang|Kaushik|Round 1|Carrom 3|up', 'Tue 29|6:00 pm|Tushar|Sheel|Round 1|Carrom 3|up', 'Tue 29|6:30 pm|Manoj|Kapil|Round 1|Carrom 3|up', 'Thu 31|6:30 pm|Winner of SF 1|Winner of SF 2|Final · best of 3|Carrom 3|wait'],
-      cd: ['Mon 28|6:00 pm|Vikas & Priyank|Pranjal & Prince|Round 1|Carrom 1|done|0–1|b', 'Mon 28|6:00 pm|Jay & Nirav|Rajesh & Dhruman|Round 1|Carrom 2|done|1–0|a', 'Mon 28|6:30 pm|Rahul & Tejas|Rutvik & Mohit|Round 1|Carrom 1|live|0–0|Round 1 in play', 'Mon 28|6:30 pm|Satyam & Kamlesh|Ankit & Harsh|Round 1|Carrom 2|up', 'Mon 28|7:00 pm|Raj & Akshay|Niraj & Siddharth|Round 1|Carrom 1|up', 'Mon 28|7:00 pm|Kishan & Kaif|Uzma & Karishma|Round 1|Carrom 2|up', 'Tue 29|6:00 pm|Dipali & Rutvi|Pranjal & Prince|QF 1|Carrom 1|up', 'Tue 29|6:00 pm|Dhvani & Rutu|Jay & Nirav|QF 2|Carrom 2|up', 'Wed 30|6:00 pm|Winner of QF 1|Winner of QF 2|SF 1|Carrom 1|wait', 'Thu 31|6:00 pm|Winner of SF 1|Winner of SF 2|Final · best of 3|Carrom 1|wait'],
-      fd: ['Tue 29|6:00 pm|Rahul & Kandarp|Pranjal & Dhrimil|QF 1|Foosball 1|up', 'Tue 29|6:30 pm|Jay & Tilak|Raj & Akshay|QF 2|Foosball 1|up', 'Tue 29|7:00 pm|Niraj & Siddharth|Amit & Prince|QF 3|Foosball 1|up', 'Tue 29|7:30 pm|Dipali & Rutvi|Mihir & Priyank|QF 4|Foosball 1|up', 'Wed 30|7:00 pm|Winner of QF 1|Winner of QF 2|SF 1|Foosball 1|wait', 'Wed 30|7:30 pm|Winner of QF 3|Winner of QF 4|SF 2|Foosball 1|wait', 'Thu 31|8:00 pm|Winner of SF 1|Winner of SF 2|Final|Foosball 1|wait']
+      cs: ['Mon 28|6:30 pm|Bharat|Pruthvi|Round 1|Carrom 3|done|0–1|b', 'Mon 28|7:30 pm|Devang|Kaushik|Round 1|Carrom 3|up', 'Tue 29|6:00 pm|Tushar|Sheel|Round 1|Carrom 3|up', 'Tue 29|7:00 pm|Manoj|Kapil|Round 1|Carrom 3|up', 'Thu 31|6:30 pm|Winner of SF 1|Winner of SF 2|Final · best of 3|Carrom 3|wait'],
+      cd: ['Mon 28|6:00 pm|Vikas & Priyank|Pranjal & Prince|Round 1|Carrom 1|done|0–1|b', 'Mon 28|6:00 pm|Jay & Nirav|Rajesh & Dhruman|Round 1|Carrom 2|done|1–0|a', 'Mon 28|6:30 pm|Kishan & Kaif|Rutvik & Mohit|Round 1|Carrom 1|live|0–0|Round 1 in play', 'Mon 28|7:30 pm|Rahul & Tejas|Uzma & Karishma|Round 1|Carrom 1|up', 'Mon 28|7:30 pm|Raj & Akshay|Niraj & Siddharth|Round 1|Carrom 2|up', 'Mon 28|8:00 pm|Satyam & Kamlesh|Ankit & Harsh|Round 1|Carrom 1|up', 'Tue 29|6:00 pm|Dhvani & Rutu|Jay & Nirav|QF 2|Carrom 2|up', 'Tue 29|7:00 pm|Dipali & Rutvi|Pranjal & Prince|QF 1|Carrom 1|up', 'Wed 30|6:00 pm|Winner of QF 1|Winner of QF 2|SF 1|Carrom 1|wait', 'Thu 31|6:00 pm|Winner of SF 1|Winner of SF 2|Final · best of 3|Carrom 1|wait'],
+      fd: ['Tue 29|8:00 pm|Rahul & Kandarp|Pranjal & Dhrimil|QF 1|Foosball 1|up', 'Tue 29|8:30 pm|Jay & Tilak|Raj & Akshay|QF 2|Foosball 1|up', 'Tue 29|9:00 pm|Niraj & Siddharth|Amit & Prince|QF 3|Foosball 1|up', 'Tue 29|9:30 pm|Dipali & Rutvi|Mihir & Priyank|QF 4|Foosball 1|up', 'Wed 30|7:00 pm|Winner of QF 1|Winner of QF 2|SF 1|Foosball 1|wait', 'Wed 30|7:30 pm|Winner of QF 3|Winner of QF 4|SF 2|Foosball 1|wait', 'Thu 31|8:00 pm|Winner of SF 1|Winner of SF 2|Final|Foosball 1|wait']
     };
     const CHIP = { done: ['Done', '#E8F6EC', '#1E6B30'], live: ['Live', '#FFECEC', '#B42323'], up: ['Upcoming', '#F6F7FA', '#4A5068'], wait: ['Waiting', '#F6F7FA', '#4A5068'] };
     const toMin = (t) => { const [h, m] = t.replace(' pm', '').split(':').map(Number); return (h % 12 + 12) * 60 + m; };
@@ -131,7 +161,35 @@ class Component extends DCLogic {
     }));
     const tab = this.state.tab ?? this.props.tab ?? 'today';
     const today = 'Mon 28';
-    const inTab = (m) => (tab === 'today' ? m.day === today : m.game === tab);
+    // Find a player: names from every game, then only that player's matches.
+    const who = this.state.who ?? this.props.who ?? '';
+    const q = this.state.q ?? (who || (this.props.q ?? ''));
+    const has = (side, n) => side.split(' & ').includes(n);
+    const people = {};
+    Object.keys(raw).forEach((k) => all.filter((m) => m.game === k).forEach((m) => [m.a, m.b].forEach((side) => {
+      if (side.startsWith('Winner')) return;
+      side.split(' & ').forEach((n) => { (people[n] = people[n] || {})[k] = side.split(' & ').filter((x) => x !== n)[0] || ''; });
+    })));
+    const gamesOf = (n, mates) => Object.keys(people[n]).map((k) => GAMES[k].short + (mates && people[n][k] ? ' with ' + people[n][k] : ''));
+    const typed = q.trim().toLowerCase();
+    const found = typed ? Object.keys(people).filter((n) => n.toLowerCase().startsWith(typed)).sort().slice(0, 6) : [];
+    const open = typed !== '' && q !== who && (this.state.open ?? true);
+    const choose = (n) => this.setState({ who: n, q: n, open: false, at: 0 });
+    const clear = () => this.setState({ who: '', q: '', open: false, at: 0 });
+    const at = Math.min(this.state.at, Math.max(found.length - 1, 0));
+    const options = found.map((n, i) => ({ hit: n.slice(0, typed.length), rest: n.slice(typed.length), games: gamesOf(n).join(' · '), on: i === at ? 'true' : 'false', bg: i === at ? '#F6F7FA' : '#FFFFFF', pick: () => choose(n) }));
+    const search = {
+      q, open, openText: open ? 'true' : 'false', options, noOne: found.length === 0, hasText: q !== '', clear,
+      fieldBorder: open ? '#3D50E1' : '#E4E6EE', fieldRing: open ? '0 0 0 3px #EEF0FC' : 'none', fieldWeight: who && q === who ? 600 : 400,
+      type: (e) => { const v = e.target.value; if (v === '') clear(); else this.setState({ q: v, open: true, at: 0 }); },
+      keys: (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); this.setState({ at: Math.max(0, Math.min(found.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1))) }); }
+        else if (e.key === 'Enter' && open && found[at]) { e.preventDefault(); choose(found[at]); }
+        else if (e.key === 'Escape') this.setState({ open: false });
+      },
+      onePlayer: who !== '', everyone: who === '', minH: this.props.minH ?? 2420
+    };
+    const inTab = (m) => (who ? has(m.a, who) || has(m.b, who) : tab === 'today' ? m.day === today : m.game === tab);
     const order = ['Mon 28', 'Tue 29', 'Wed 30', 'Thu 31'];
     const label = { 'Mon 28': 'Today · Mon 28 Dec', 'Tue 29': 'Tue 29 Dec', 'Wed 30': 'Wed 30 Dec', 'Thu 31': 'Thu 31 Dec' };
     const tabKeys = ['today', 'tts', 'ttd', 'cs', 'cd', 'fd'];
@@ -141,24 +199,25 @@ class Component extends DCLogic {
     });
     const tabDays = order.filter((d) => all.some((m) => inTab(m) && m.day === d));
     const day = tabDays.includes(this.state.day) ? this.state.day : 'all';
-    const dayOpts = tab === 'today' ? [] : ['all', ...tabDays];
+    const dayOpts = who || tab === 'today' ? [] : ['all', ...tabDays];
     const days = dayOpts.map((d) => { const on = d === day; return { label: d === 'all' ? 'All days' : d === today ? 'Today' : d, on: on ? 'true' : 'false', bg: on ? '#1F2233' : '#FFFFFF', color: on ? '#FFFFFF' : '#1F2233', border: on ? '#1F2233' : '#E4E6EE', pick: () => this.setState({ day: d }) }; });
     const shown = all.filter((m) => inTab(m) && (day === 'all' || m.day === day)).sort((x, y) => order.indexOf(x.day) - order.indexOf(y.day) || x.min - y.min);
     const row = (m) => {
       const c = CHIP[m.st]; const waitA = m.a.startsWith('Winner'); const waitB = m.b.startsWith('Winner');
-      return { ...m, chip: c[0], chipBg: c[1], chipColor: c[2], tag: tab === 'today' ? GAMES[m.game].short : '', tagBg: GAMES[m.game].tc[0], tagColor: GAMES[m.game].tc[1], wa: m.win === 'b' || waitA ? 500 : 700, wb: m.win === 'a' || waitB ? 500 : 700, nameColor: m.st === 'wait' ? '#4A5068' : '#1F2233', bg: 'transparent' };
+      return { ...m, chip: c[0], chipBg: c[1], chipColor: c[2], tag: who || tab === 'today' ? GAMES[m.game].short : '', tagBg: GAMES[m.game].tc[0], tagColor: GAMES[m.game].tc[1], wa: m.win === 'b' || waitA ? 500 : 700, wb: m.win === 'a' || waitB ? 500 : 700, nameColor: m.st === 'wait' ? '#4A5068' : '#1F2233', bg: 'transparent' };
     };
     const groups = order.filter((d) => shown.some((m) => m.day === d)).map((d) => ({ label: label[d], rows: shown.filter((m) => m.day === d).map(row) }));
     const live = all.filter((m) => inTab(m) && m.st === 'live').map((m) => { const [sa, sb] = m.score.split('–'); return { ...m, sa, sb, tagName: GAMES[m.game].short, tagBg: GAMES[m.game].tc[0], tagColor: GAMES[m.game].tc[1] }; });
-    const g = tab === 'today' ? null : GAMES[tab];
+    const g = who || tab === 'today' ? null : GAMES[tab];
     return {
       tabs, days, groups, live, empty: shown.length === 0, hasDays: days.length > 0,
-      csvShort: g ? 'CSV · this game' : 'CSV · today', printShort: g ? 'Print this game' : 'Print today',
+      csvShort: who ? 'CSV · ' + who : g ? 'CSV · this game' : 'CSV · today', printShort: who ? 'Print matches' : g ? 'Print this game' : 'Print today',
       hasLive: live.length > 0,
-      gameName: g ? g.name : 'Today · Mon 28 Dec',
-      gameLine: g ? g.line : 'Every game playing today, by time.',
-      csvLabel: g ? 'Download CSV · this game' : 'Download CSV · today',
-      printLabel: g ? 'Print this game' : 'Print today'
+      ...search,
+      gameName: who ? who : g ? g.name : 'Today · Mon 28 Dec',
+      gameLine: who ? gamesOf(who, true).join(' · ') : g ? g.line : 'Every game playing today, by time.',
+      csvLabel: who ? 'Download CSV · ' + who : g ? 'Download CSV · this game' : 'Download CSV · today',
+      printLabel: who ? 'Print ' + who + "'s matches" : g ? 'Print this game' : 'Print today'
     };
   }
 }

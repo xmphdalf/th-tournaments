@@ -24,7 +24,7 @@ import { computeStandings, type StandingsRow } from "@/lib/standings";
 
 // ───────────── names ─────────────
 
-type Member = { person: { name: string } };
+type Member = { personId?: string; person: { name: string } };
 type EntryRow = { id: string; members: Member[] } | null;
 
 /** "Dev", "Meera & Aditya": members' first names, as the mocks show them. */
@@ -120,7 +120,7 @@ export async function getCurrentTournament(now = new Date()) {
 // ───────────── shared match pieces ─────────────
 
 const entrySelect = {
-  select: { id: true, members: { select: { person: { select: { name: true } } } } },
+  select: { id: true, members: { select: { personId: true, person: { select: { name: true } } } } },
 } as const;
 
 const matchSelect = {
@@ -158,6 +158,7 @@ function picks(sport: Sport, rules: unknown): boolean {
 }
 
 type MatchBase = {
+  counts?: boolean;
   rules?: unknown;
   nextMatchId?: string | null;
   nextSide?: "A" | "B" | null;
@@ -776,6 +777,9 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
 
 // ───────────── shared fixtures ─────────────
 
+/** "Rahul", or "Raj N." when another person is also called Raj. `out`: withdrew or was replaced. */
+export type FixturePerson = { id: string; name: string; out: boolean };
+
 /** One match on the view-only link and in the CSV download (21 Dec). Names, times, places, scores. */
 export type FixtureRow = {
   id: string;
@@ -797,6 +801,14 @@ export type FixtureRow = {
   /** False while a side is still "Winner of QF 2". */
   knownA: boolean;
   knownB: boolean;
+  /** Who plays on each side, empty while it isn't known. The ids stay on the server. */
+  peopleA: FixturePerson[];
+  peopleB: FixturePerson[];
+  stage: "GROUP" | "KNOCKOUT";
+  /** False for a friendly, which leads nowhere. */
+  counts: boolean;
+  /** A knockout place still waiting for the groups to finish. */
+  seedOpen: boolean;
   bestOf: number;
 };
 
@@ -837,7 +849,15 @@ function fixtureOrder(x: MatchBase, y: MatchBase): number {
   );
 }
 
-function fixtureRow(m: MatchBase, sport: Sport, now: Date): FixtureRow {
+function peopleOf(entry: EntryRow, out: Set<string>): FixturePerson[] {
+  return (entry?.members ?? []).map((m) => ({
+    id: m.personId ?? "",
+    name: firstName(m.person.name),
+    out: out.has(entry!.id),
+  }));
+}
+
+function fixtureRow(m: MatchBase, sport: Sport, now: Date, out: Set<string>): FixtureRow {
   const row = matchRow(m, now);
   const score = scoreOf(m.score);
   const [ga, gb] = gamesWon(score);
@@ -875,6 +895,13 @@ function fixtureRow(m: MatchBase, sport: Sport, now: Date): FixtureRow {
     winnerSide,
     knownA: m.entryAId !== null,
     knownB: m.entryBId !== null,
+    peopleA: peopleOf(m.entryA, out),
+    peopleB: peopleOf(m.entryB, out),
+    stage: m.stage,
+    counts: m.counts !== false,
+    seedOpen:
+      m.stage === "KNOCKOUT" &&
+      ((m.seedA !== null && m.entryAId === null) || (m.seedB !== null && m.entryBId === null)),
     bestOf: m.bestOf,
   };
 }
@@ -907,6 +934,11 @@ export async function getTournamentFixtures(
           rules: true,
           startsOn: true,
           matches: { select: matchSelect },
+          // Only the ones out of the game: withdrawn, or someone took their place.
+          entries: {
+            where: { OR: [{ withdrawnAt: { not: null } }, { replacedBy: { isNot: null } }] },
+            select: { id: true },
+          },
         },
       },
     },
@@ -932,7 +964,7 @@ export async function getTournamentFixtures(
       playLine: g.sport === "CRICKET" ? "" : playLine(g.sport, rulesOf(g.sport, g.rules), g.format),
       matches: (g.matches as MatchBase[])
         .sort(fixtureOrder)
-        .map((m) => fixtureRow(m, g.sport, now)),
+        .map((m) => fixtureRow(m, g.sport, now, new Set(g.entries.map((e) => e.id)))),
     }));
   return {
     id: t.id,

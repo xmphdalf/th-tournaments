@@ -61,14 +61,56 @@ export type FixtureItem = { m: FixtureRow; g: FixtureGame };
  */
 export function playingToday(games: FixtureGame[], now = new Date()): FixtureItem[] {
   const today = istDayKey(now);
-  const at = (d: Date | null) => d?.getTime() ?? Infinity;
   return games
     .flatMap((g) => g.matches.map((m) => ({ m, g })))
     .filter(({ m }) => m.status === "LIVE" || (m.scheduledAt && istDayKey(m.scheduledAt) === today))
-    .sort((x, y) => {
-      const [a, b] = [at(x.m.scheduledAt), at(y.m.scheduledAt)];
-      return a === b ? 0 : a - b;
+    .sort(byTime);
+}
+
+const byTime = (x: FixtureItem, y: FixtureItem) => {
+  const at = (d: Date | null) => d?.getTime() ?? Infinity;
+  const [a, b] = [at(x.m.scheduledAt), at(y.m.scheduledAt)];
+  return a === b ? 0 : a - b;
+};
+
+export type FixturePlayer = {
+  /** In the address and file names: "rahul", "raj-n". */
+  key: string;
+  name: string;
+  id: string;
+  /** All their matches, across every game, by time. */
+  items: FixtureItem[];
+};
+
+/**
+ * Everyone with a match, by name, each with all their matches (find a player, 23 Dec). A round
+ * they haven't reached yet isn't theirs until they're in it.
+ */
+export function playersOf(games: FixtureGame[]): FixturePlayer[] {
+  const people = new Map<string, { name: string; items: FixtureItem[] }>();
+  for (const g of games)
+    for (const m of g.matches)
+      for (const p of [...m.peopleA, ...m.peopleB]) {
+        const one = people.get(p.id) ?? { name: p.name, items: [] };
+        one.items.push({ m, g });
+        people.set(p.id, one);
+      }
+  const used = new Map<string, number>();
+  return [...people.entries()]
+    .sort(([x, a], [y, b]) => a.name.localeCompare(b.name, "en") || (x < y ? -1 : 1))
+    .map(([id, { name, items }]) => {
+      const base = slug(name) || "player";
+      // Two people whose full names are the same still get a page each.
+      const n = (used.get(base) ?? 0) + 1;
+      used.set(base, n);
+      return { id, name, key: n > 1 ? `${base}-${n}` : base, items: items.sort(byTime) };
     });
+}
+
+/** One player's matches, one entry per match so the file reads by time. Null: nobody by that key. */
+export function pickPlayer(data: TournamentFixtures, key: string): TournamentFixtures | null {
+  const p = playersOf(data.games).find((x) => x.key === key);
+  return p ? { ...data, games: p.items.map(({ m, g }) => ({ ...g, matches: [m] })) } : null;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FixtureGame, FixtureRow, TournamentFixtures } from "./queries/site";
-import { firstTab, shareTabs } from "./share-view";
+import { findPlayers, firstTab, playerTab, sharePlayers, shareTabs } from "./share-view";
 
 const now = new Date("2026-12-28T13:00:00Z"); // 6:30 pm IST, Mon 28 Dec
 const row = (over: Partial<FixtureRow>): FixtureRow => ({
@@ -18,6 +18,11 @@ const row = (over: Partial<FixtureRow>): FixtureRow => ({
   winnerSide: null,
   knownA: true,
   knownB: true,
+  peopleA: [],
+  peopleB: [],
+  stage: "KNOCKOUT",
+  counts: true,
+  seedOpen: false,
   bestOf: 3,
   ...over,
 });
@@ -198,5 +203,118 @@ describe("view-only link tabs", () => {
     const [today] = shareTabs(tour([game({ matches: [early] })]), now);
     expect(today!.live).toHaveLength(1);
     expect(today!.days.map((d) => d.title)).toEqual(["Tue 29 Dec"]);
+  });
+});
+
+describe("find a player", () => {
+  const p = (name: string, id = name) => ({ id, name, out: false });
+  const at = (day: number, h: number) => new Date(Date.UTC(2026, 11, day, h, 30));
+  const tt = game({
+    matches: [
+      row({
+        id: "tt1",
+        status: "LIVE",
+        score: "1–0",
+        liveNow: "Round 2 · 7–5",
+        peopleA: [p("Rahul"), p("Satyam")],
+        peopleB: [p("Dhruman"), p("Tilak")],
+        scheduledAt: at(28, 13),
+      }),
+      row({ id: "tt9", status: "WAITING", knownA: false, knownB: false, scheduledAt: at(30, 13) }),
+    ],
+  });
+  const cd = carrom([
+    row({ id: "cd2", peopleA: [p("Uzma")], peopleB: [p("Rahul"), p("Tejas")], scheduledAt: null }),
+    row({
+      id: "cd1",
+      peopleA: [p("Rajesh")],
+      peopleB: [p("Rahul"), p("Tejas")],
+      scheduledAt: at(28, 12),
+    }),
+  ]);
+  const t = tour([cd, tt]);
+  const players = sharePlayers(t);
+  const rahul = players.find((x) => x.key === "rahul")!;
+
+  it("lists everyone once, by name, with their games and partners", () => {
+    expect(players.map((x) => x.name)).toEqual([
+      "Dhruman",
+      "Rahul",
+      "Rajesh",
+      "Satyam",
+      "Tejas",
+      "Tilak",
+      "Uzma",
+    ]);
+    expect(rahul.games).toBe("TT doubles · Carrom doubles");
+    expect(rahul.line).toBe("TT doubles with Satyam · Carrom doubles with Tejas");
+    expect(players.find((x) => x.key === "uzma")!.line).toBe("Carrom doubles");
+  });
+
+  it("shows only their matches, across games, by time, with no time last", () => {
+    const tab = playerTab(rahul, shareTabs(t, now));
+    expect(tab.days.map((d) => [d.title, d.rows.map((r) => r.id)])).toEqual([
+      ["Today · Mon 28 Dec", ["cd1", "tt1"]],
+      ["Time to be set", ["cd2"]],
+    ]);
+    expect(tab.live.map((m) => m.id)).toEqual(["tt1"]);
+    expect(tab.mixed).toBe(true);
+    expect(tab.exports.print).toBe("Print Rahul's matches");
+  });
+
+  it("finds by the start of the name, ignoring capitals, spaces and accents", () => {
+    const names = (q: string) => findPlayers(players, q).map((x) => x.name);
+    expect(names("ra")).toEqual(["Rahul", "Rajesh"]);
+    expect(names("  RAH ")).toEqual(["Rahul"]);
+    expect(names("hul")).toEqual([]);
+    expect(names(" ")).toEqual([]);
+    const [zoe] = sharePlayers(tour([game({ matches: [row({ peopleA: [p("Zoë")] })] })]));
+    expect(findPlayers([zoe!], "zoe")).toHaveLength(1);
+  });
+
+  it("keeps two people apart: shared first names, and even the same full name", () => {
+    const two = tour([
+      game({
+        matches: [
+          row({ id: "a", peopleA: [p("Raj N.", "1")], peopleB: [p("Raj L.", "2")] }),
+          row({ id: "b", peopleA: [p("Amit", "3")], peopleB: [p("Amit", "4")] }),
+          row({ id: "c", peopleA: [p("Amit", "4")], peopleB: [p("राज", "5")] }),
+        ],
+      }),
+    ]);
+    expect(sharePlayers(two).map((x) => [x.key, x.matches])).toEqual([
+      ["amit", ["b"]],
+      ["amit-2", ["b", "c"]],
+      ["raj-l", ["a"]],
+      ["raj-n", ["a"]],
+      ["player", ["c"]],
+    ]);
+  });
+
+  it("says later rounds can come only while they can", () => {
+    const more = (over: Partial<FixtureRow>, g: Partial<FixtureGame> = {}, ended = false) =>
+      sharePlayers(
+        tour([game({ ...g, matches: [row({ peopleA: [p("Rahul")], ...over })] })], {
+          status: ended ? "ENDED" : "RUNNING",
+        }),
+      )[0]!.more;
+    expect(more({})).toBe(true);
+    expect(more({ status: "WAITING" })).toBe(true);
+    expect(more({ status: "DONE" })).toBe(false);
+    expect(more({ round: "Final" })).toBe(false);
+    expect(more({}, {}, true)).toBe(false);
+  });
+
+  it("from a group, until the knockout is filled in, and never for a friendly", () => {
+    const seed = row({ id: "sf", status: "WAITING", seedOpen: true });
+    const more = (mine: Partial<FixtureRow>, rest: FixtureRow[], out = false) =>
+      sharePlayers(
+        tour([game({ matches: [row({ peopleA: [{ ...p("Rahul"), out }], ...mine }), ...rest] })]),
+      )[0]!.more;
+    // Their own group matches are played, others' aren't: they may still go through.
+    expect(more({ stage: "GROUP", status: "DONE" }, [seed])).toBe(true);
+    expect(more({ stage: "GROUP", status: "DONE" }, [seed], true)).toBe(false);
+    expect(more({ stage: "GROUP" }, [])).toBe(false);
+    expect(more({ counts: false, round: "Friendly" }, [])).toBe(false);
   });
 });

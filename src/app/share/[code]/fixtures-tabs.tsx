@@ -8,15 +8,19 @@ import { cn } from "@/lib/cn";
 import { slug } from "@/lib/fixtures-csv";
 import { formatDate, formatTime } from "@/lib/format";
 import {
+  playerTab,
   statusWord,
   type ShareLive,
+  type SharePlayer,
   type ShareRow,
   type ShareTab,
   type ShareTag,
 } from "@/lib/share-view";
+import { PlayerSearch } from "./player-search";
 
-// Mocks: Share-Fixtures (desktop), M-Share-Fixtures (phone), Share-Print (A4).
-// The server makes every word (src/lib/share-view.ts); here only the tab and the day change,
+// Mocks: Share-Fixtures (desktop), M-Share-Fixtures (phone), Share-Print and
+// Share-Print-Player (A4).
+// The server makes every word (src/lib/share-view.ts); here only the tab, the day and the player change,
 // so switching is instant and a live refresh keeps the open tab.
 
 type Tournament = { name: string; dates: string; link: string };
@@ -39,19 +43,27 @@ const CHIP: Record<MatchStatus, string> = {
 
 export function FixturesTabs({
   tabs,
+  players,
   initial,
+  initialPlayer,
   csvHref,
   tournament,
 }: {
   tabs: ShareTab[];
+  players: SharePlayer[];
   initial: string;
+  /** The player in the address, or "". */
+  initialPlayer: string;
   /** "/share/<code>/fixtures.csv" */
   csvHref: string;
   tournament: Tournament;
 }) {
   const [key, setKey] = useState(initial);
   const [day, setDay] = useState("all");
-  const tab = tabs.find((t) => t.key === key) ?? tabs[0]!;
+  const [who, setWho] = useState(initialPlayer);
+  const player = players.find((p) => p.key === who);
+  const everyone = !player;
+  const tab = player ? playerTab(player, tabs) : (tabs.find((t) => t.key === key) ?? tabs[0]!);
   const nav = useRef<HTMLElement>(null);
 
   // Bring the open tab into view in its row, never moving the page.
@@ -59,7 +71,7 @@ export function FixturesTabs({
     const row = nav.current;
     const on = row?.querySelector<HTMLElement>("[aria-current]");
     if (row && on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
-  }, [key]);
+  }, [key, everyone]);
 
   const open = (next: string) => {
     setKey(next);
@@ -68,41 +80,78 @@ export function FixturesTabs({
     window.history.replaceState(null, "", `?game=${next}`);
   };
 
-  const oneDay = tab.days.some((d) => d.key === day) ? day : "all";
+  // One player across every game, or back to the tab and day as they were.
+  const find = (next: SharePlayer | null) => {
+    setWho(next?.key ?? "");
+    window.history.replaceState(null, "", next ? `?player=${next.key}` : `?game=${key}`);
+  };
+
+  // "< All games" goes away when pressed: from there, carry on at the open tab.
+  const back = useRef(false);
+  useEffect(() => {
+    if (!everyone || !back.current) return;
+    back.current = false;
+    nav.current?.querySelector<HTMLElement>("[aria-current]")?.focus({ preventScroll: true });
+  }, [everyone]);
+
+  const oneDay = !tab.mixed && tab.days.some((d) => d.key === day) ? day : "all";
   const days = oneDay === "all" ? tab.days : tab.days.filter((d) => d.key === oneDay);
-  const part = tab.today ? "today" : "this game";
-  const csv = `${csvHref}?game=${tab.key}`;
+  const csv = `${csvHref}?${player ? "player" : "game"}=${tab.key}`;
   const hasRows = tab.days.length > 0;
 
   return (
     <>
-      <nav
-        ref={nav}
-        aria-label="Games"
-        className="relative -mx-5 flex [scrollbar-width:none] gap-2 overflow-x-auto px-5 py-1 md:mx-0 md:-mb-2 md:flex-wrap md:gap-0 md:border-b md:border-border md:p-0 print:hidden [&::-webkit-scrollbar]:hidden"
-      >
-        {tabs.map((t) => {
-          const on = t.key === tab.key;
-          return (
-            <button
-              key={t.key}
-              type="button"
-              aria-current={on ? "page" : undefined}
-              onClick={() => open(t.key)}
-              className={cn(
-                "inline-flex h-11 flex-none cursor-pointer items-center rounded-full border px-3.5 text-[14px] font-semibold whitespace-nowrap normal-nums",
-                "md:h-12 md:rounded-none md:border-0 md:bg-transparent md:px-[11px] md:text-[14.5px]",
-                "focus-visible:outline-2 focus-visible:outline-offset-2 md:focus-visible:-outline-offset-2 focus-visible:outline-brand",
-                on
-                  ? "border-brand bg-brand text-white md:font-bold md:text-ink md:shadow-[inset_0_-3px_0_var(--color-brand)]"
-                  : "border-border bg-white text-ink md:font-medium md:text-muted",
-              )}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </nav>
+      {/* Sits under the title: 10px on a desktop, where the page's gap is 28. */}
+      <div className="md:-mt-[18px] md:flex md:flex-wrap md:items-center md:gap-x-6 md:gap-y-3 print:hidden">
+        <p className="m-0 hidden text-[15px] text-muted md:block md:flex-[1_1_420px]">
+          Fixtures and results, view only. Times are in IST. Scores update while a match is live.
+        </p>
+        {players.length > 0 && <PlayerSearch players={players} picked={player} onPick={find} />}
+      </div>
+
+      {player && (
+        <div className="-mb-2.5 md:-mb-4 print:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              back.current = true;
+              find(null);
+            }}
+            className="-ml-2 h-11 cursor-pointer rounded-lg px-2 text-[14.5px] font-semibold text-brand hover:text-brand-dark"
+          >
+            {"< All games"}
+          </button>
+        </div>
+      )}
+      {!player && (
+        <nav
+          ref={nav}
+          aria-label="Games"
+          className="relative -mx-5 flex [scrollbar-width:none] gap-2 overflow-x-auto px-5 py-1 md:mx-0 md:-mb-2 md:flex-wrap md:gap-0 md:border-b md:border-border md:p-0 print:hidden [&::-webkit-scrollbar]:hidden"
+        >
+          {tabs.map((t) => {
+            const on = t.key === tab.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                aria-current={on ? "page" : undefined}
+                onClick={() => open(t.key)}
+                className={cn(
+                  "inline-flex h-11 flex-none cursor-pointer items-center rounded-full border px-3.5 text-[14px] font-semibold whitespace-nowrap normal-nums",
+                  "md:h-12 md:rounded-none md:border-0 md:bg-transparent md:px-[11px] md:text-[14.5px]",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 md:focus-visible:-outline-offset-2 focus-visible:outline-brand",
+                  on
+                    ? "border-brand bg-brand text-white md:font-bold md:text-ink md:shadow-[inset_0_-3px_0_var(--color-brand)]"
+                    : "border-border bg-white text-ink md:font-medium md:text-muted",
+                )}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       <section
         aria-labelledby="tab-title"
@@ -123,17 +172,17 @@ export function FixturesTabs({
             <div className="hidden flex-wrap gap-2.5 md:flex">
               <a href={csv} download className={EXPORT}>
                 <DownloadIcon />
-                {`Download CSV · ${part}`}
+                {tab.exports.csv}
               </a>
               <button type="button" onClick={() => window.print()} className={EXPORT}>
                 <PrintIcon />
-                {`Print ${part}`}
+                {tab.exports.print}
               </button>
             </div>
           )}
         </div>
 
-        {!tab.today && hasRows && (
+        {!tab.mixed && hasRows && (
           <div
             role="group"
             aria-label="Day"
@@ -168,7 +217,7 @@ export function FixturesTabs({
             </h3>
             <div className="grid gap-2.5 md:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] md:gap-3">
               {tab.live.map((m) => (
-                <LiveCard key={m.id} m={m} />
+                <LiveCard key={m.id} m={m} named={player !== undefined} />
               ))}
             </div>
           </div>
@@ -180,10 +229,16 @@ export function FixturesTabs({
               {d.title}
             </h3>
             {d.rows.map((r) => (
-              <Row key={r.id} r={r} mixed={tab.today} />
+              <Row key={r.id} r={r} mixed={tab.mixed} />
             ))}
           </div>
         ))}
+
+        {player?.more && (
+          <p className="m-0 text-[13px] text-muted md:text-[14px]">
+            {"Later rounds show here once they're decided."}
+          </p>
+        )}
 
         {!hasRows && (
           <p className="m-0 rounded-[14px] bg-surface p-3.5 text-[14px] text-muted md:rounded-2xl md:p-4 md:text-[15px]">
@@ -195,11 +250,11 @@ export function FixturesTabs({
           <div className="mt-1.5 grid grid-cols-2 gap-2.5 md:hidden">
             <a href={csv} download className={EXPORT_PHONE}>
               <DownloadIcon />
-              {`CSV · ${part}`}
+              {tab.exports.csvShort}
             </a>
             <button type="button" onClick={() => window.print()} className={EXPORT_PHONE}>
               <PrintIcon />
-              {`Print ${part}`}
+              {tab.exports.printShort}
             </button>
           </div>
         )}
@@ -231,11 +286,17 @@ function Tag({ tag, row, className }: { tag: ShareTag; row?: boolean; className?
   );
 }
 
-function LiveCard({ m }: { m: ShareLive }) {
+/** `named`: a player's live match says its game on a desktop too. */
+function LiveCard({ m, named }: { m: ShareLive; named: boolean }) {
   return (
     <div className="flex flex-col gap-1.5 rounded-2xl border-[1.5px] border-live px-4 py-3.5 md:gap-2 md:px-[18px] md:py-4">
       <span className="flex items-center gap-2 text-[12.5px] text-muted md:text-[13px]">
         <Tag tag={m.tag} className="md:hidden" />
+        {named && (
+          <span className="hidden md:contents">
+            <Tag tag={m.tag} row />
+          </span>
+        )}
         {m.where}
       </span>
       {[
@@ -418,8 +479,8 @@ function PrintRow({ r, tab }: { r: ShareRow; tab: ShareTab }) {
     <div
       className={cn(
         "grid break-inside-avoid items-baseline gap-2.5 border-t border-border py-2 text-[13px]",
-        // Today adds the game's name, and a game on two tables its place.
-        tab.today
+        // Today and a player add the game's name, and a game on two tables its place.
+        tab.mixed
           ? "grid-cols-[62px_minmax(0,1fr)_232px_76px]"
           : tab.places
             ? "grid-cols-[62px_minmax(0,1fr)_190px_76px]"
@@ -434,7 +495,7 @@ function PrintRow({ r, tab }: { r: ShareRow; tab: ShareTab }) {
         {r.note && <span className="block text-[11.5px] text-muted-2">{r.note}</span>}
       </span>
       <span className="text-muted-2">
-        {[tab.today && r.tag.text, r.round, tab.places && r.venue].filter(Boolean).join(" · ")}
+        {[tab.mixed && r.tag.text, r.round, tab.places && r.venue].filter(Boolean).join(" · ")}
       </span>
       <span className="text-right font-semibold">
         {decided ? `${statusWord(r.status)} ${r.score}`.trim() : ""}
