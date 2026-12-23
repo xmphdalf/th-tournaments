@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { formatDateRange } from "@/lib/format";
 import { getTournamentFixtures } from "@/lib/queries/site";
 import { isShareCode } from "@/lib/share-link";
-import { firstTab, sharePlayers, shareTabs } from "@/lib/share-view";
+import { firstTab, noFixturesText, sharePlayers, shareTabs } from "@/lib/share-view";
 import { publicOrigin, withoutScheme } from "@/lib/site-origin";
 import { FixturesTabs } from "./fixtures-tabs";
 
@@ -92,7 +92,9 @@ export default async function SharedFixturesPage({ params, searchParams }: Props
         </section>
 
         {tabs.length === 0 ? (
-          <p className="m-0 text-[15px] text-muted">No games are set up yet.</p>
+          <p className="m-0 rounded-[14px] bg-surface p-3.5 text-[14px] text-muted md:rounded-2xl md:p-4 md:text-[15px]">
+            {noFixturesText(t)}
+          </p>
         ) : (
           <FixturesTabs
             tabs={tabs}
@@ -109,14 +111,16 @@ export default async function SharedFixturesPage({ params, searchParams }: Props
             Playing or scoring? Sign in with your work account to see your matches and the
             standings.
           </span>{" "}
-          <a
-            href={csvHref}
-            download
-            className="relative inline-block font-semibold no-underline before:absolute before:inset-x-0 before:-inset-y-3.5"
-          >
-            <span className="md:hidden">All games (CSV)</span>
-            <span className="hidden md:inline">Download all games (CSV)</span>
-          </a>
+          {tabs.length > 0 && (
+            <a
+              href={csvHref}
+              download
+              className="relative inline-block font-semibold no-underline before:absolute before:inset-x-0 before:-inset-y-3.5"
+            >
+              <span className="md:hidden">All games (CSV)</span>
+              <span className="hidden md:inline">Download all games (CSV)</span>
+            </a>
+          )}
         </footer>
       </main>
     </>

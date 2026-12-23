@@ -174,7 +174,6 @@ const placesOf = (g: FixtureGame) =>
   );
 
 function lineOf(g: FixtureGame): string {
-  if (g.matches.length === 0) return "";
   return [
     g.format ? FORMAT[g.format] : "",
     g.entryType === "DOUBLES" ? `${g.entries} ${g.entries === 1 ? "pair" : "pairs"}` : "",
@@ -185,12 +184,15 @@ function lineOf(g: FixtureGame): string {
     .join(" · ");
 }
 
-/** The tabs, in order. "Today" goes once the tournament has ended. */
+/**
+ * The tabs, in order: only games with fixtures, so nobody opens an empty one. None at all until
+ * the first fixtures are out. "Today" goes once the tournament has ended.
+ */
 export function shareTabs(t: TournamentFixtures, now = new Date()): ShareTab[] {
   const today = istDayKey(now);
-  const games = [...t.games].sort(
-    (x, y) => TAB_ORDER.indexOf(x.sport) - TAB_ORDER.indexOf(y.sport),
-  );
+  const games = t.games
+    .filter((g) => g.matches.length > 0)
+    .sort((x, y) => TAB_ORDER.indexOf(x.sport) - TAB_ORDER.indexOf(y.sport));
   if (games.length === 0) return [];
   const tabs: ShareTab[] = [];
 
@@ -231,7 +233,7 @@ export function shareTabs(t: TournamentFixtures, now = new Date()): ShareTab[] {
         today,
       ),
       live: g.matches.filter((m) => m.status === "LIVE").map((m) => liveOf(m, g)),
-      empty: `Fixtures aren't out yet${g.startsOn ? `. It starts ${formatCalendarDate(g.startsOn)}.` : "."}`,
+      empty: "",
       places: placesOf(g).length > 1,
       exports: {
         csv: "Download CSV · this game",
@@ -322,6 +324,14 @@ export function findPlayers(players: SharePlayer[], typed: string): SharePlayer[
     s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ");
   const q = plain(typed.trim());
   return q ? players.filter((p) => plain(p.name).startsWith(q)) : [];
+}
+
+/** Said in place of the tabs while no game has fixtures. */
+export function noFixturesText(t: TournamentFixtures, now = new Date()): string {
+  if (t.games.length === 0) return "No games are set up yet.";
+  // startsOn is a calendar date (midnight UTC), so its own day is read, not the Indian one.
+  const starts = t.startsOn.toISOString().slice(0, 10) >= istDayKey(now);
+  return `Fixtures aren't out yet.${starts ? ` It starts ${formatCalendarDate(t.startsOn)}.` : ""}`;
 }
 
 /** The tab to open: the one in the address, else Today when something plays, else the first game. */

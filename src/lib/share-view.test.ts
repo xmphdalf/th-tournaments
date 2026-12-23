@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { FixtureGame, FixtureRow, TournamentFixtures } from "./queries/site";
-import { findPlayers, firstTab, playerTab, sharePlayers, shareTabs } from "./share-view";
+import {
+  findPlayers,
+  firstTab,
+  noFixturesText,
+  playerTab,
+  sharePlayers,
+  shareTabs,
+} from "./share-view";
 
 const now = new Date("2026-12-28T13:00:00Z"); // 6:30 pm IST, Mon 28 Dec
 const row = (over: Partial<FixtureRow>): FixtureRow => ({
@@ -180,10 +187,24 @@ describe("view-only link tabs", () => {
     );
   });
 
-  it("a game with no fixtures says when it starts", () => {
-    const [, tt] = shareTabs(tour([game({ matches: [], startsOn: new Date("2026-12-28") })]), now);
-    expect(tt!.line).toBe("");
-    expect(tt!.empty).toBe("Fixtures aren't out yet. It starts Mon 28 Dec.");
+  it("a game gets a tab once it has fixtures", () => {
+    const none = game({ name: "Foosball singles", sport: "FOOSBALL", matches: [] });
+    expect(shareTabs(tour([none, game({})]), now).map((t) => t.label)).toEqual([
+      "Today",
+      "Table Tennis doubles",
+    ]);
+    // Its old address opens the usual tab instead.
+    expect(firstTab(shareTabs(tour([none, game({})]), now), "foosball-singles")).toBe("today");
+  });
+
+  it("no fixtures anywhere: no tabs, one line saying when it starts", () => {
+    const t = tour([game({ matches: [] })]);
+    const before = new Date("2026-12-23T08:00:00Z");
+    expect(shareTabs(t, before)).toEqual([]);
+    expect(noFixturesText(t, before)).toBe("Fixtures aren't out yet. It starts Mon 28 Dec.");
+    // 7 pm UTC on the 28th is already the 29th in India: it has started.
+    expect(noFixturesText(t, new Date("2026-12-28T19:00:00Z"))).toBe("Fixtures aren't out yet.");
+    expect(noFixturesText(tour([]), before)).toBe("No games are set up yet.");
   });
 
   it("marks the winner by side, even when both sides read the same", () => {

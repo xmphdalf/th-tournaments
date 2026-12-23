@@ -712,14 +712,28 @@ async function suite() {
     assert.equal(await search(page).count(), 0, "nobody to find");
     assert.equal(await page.getByRole("navigation", { name: "Games" }).count(), 0);
   });
-  await test("fixtures not out: says when it starts, with nothing to export", async (page) => {
+  await test("fixtures not out: one line saying when it starts, no tabs, nothing to export", async (page) => {
     const code = "FixturesNotOutCode0001";
     const { game } = await small(code);
     await game({ status: "NOT_SET_UP", format: null });
     await open(page, "?game=table-tennis-singles", code);
-    assert.match(await list(page).innerText(), /Fixtures aren't out yet\. It starts Mon 28 Dec\./);
+    await page.getByText("Fixtures aren't out yet. It starts Mon 28 Dec.").waitFor();
+    assert.equal(await page.getByRole("navigation", { name: "Games" }).count(), 0);
+    assert.equal(await page.getByRole("link", { name: /CSV/ }).count(), 0);
     assert.equal(await page.getByText(/this game/).count(), 0);
     assert.equal(await search(page).count(), 0, "nobody to find yet");
+  });
+  await test("a game without fixtures has no tab", async (page) => {
+    const code = "OneGameReadyCode000001";
+    const { game } = await small(code);
+    const g = await game();
+    await addMatch(g.id, "TABLE_TENNIS", "28|6:00|Ada|Bea|Final|Table 1|UPCOMING");
+    await game({ entryType: "DOUBLES", status: "NOT_SET_UP", format: null });
+    for (const q of ["", "?game=table-tennis-doubles"]) {
+      await open(page, q, code);
+      const tabs = page.getByRole("navigation", { name: "Games" }).getByRole("button");
+      assert.deepEqual(await tabs.allInnerTexts(), ["Today", "Table Tennis singles"]);
+    }
   });
   await test("before it starts: opens on the first game; Today says what's next", async (page) => {
     const code = "BeforeItStartsCode0001";

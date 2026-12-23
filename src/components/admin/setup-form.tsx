@@ -435,7 +435,11 @@ export function SetupForm(props: {
                 onBlur={() => setLengthText(String(matchMinutes))}
                 aria-invalid={lengthBad}
                 aria-describedby="length-hint"
-                className={cn(INPUT, "w-full pr-12")}
+                // The browser's own up and down arrows would sit on top of "min".
+                className={cn(
+                  INPUT,
+                  "w-full [appearance:textfield] pr-12 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+                )}
               />
               <span
                 aria-hidden
