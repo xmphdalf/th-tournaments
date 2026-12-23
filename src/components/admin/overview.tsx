@@ -2,8 +2,9 @@ import Link from "next/link";
 import { Chip } from "@/components/ui/chip";
 import { cn } from "@/lib/cn";
 import { db } from "@/lib/db";
-import { formatDateRange, tournamentStatus } from "@/lib/format";
+import { formatCalendarDate, formatDateRange, tournamentStatus } from "@/lib/format";
 import { closingLabel, signupState } from "@/lib/signup/rules";
+import { VisibilityPicker } from "./visibility";
 import { tournamentOverview, type Attention, type GameRow } from "./data";
 
 const ATTENTION: Record<Attention["kind"], { box: string; dot: string; action: string }> = {
@@ -155,6 +156,8 @@ export async function TournamentOverview({
       startsOn: true,
       endsOn: true,
       endedAt: true,
+      isPublic: true,
+      shareCode: true,
       _count: { select: { registrations: true } },
     },
   });
@@ -164,6 +167,7 @@ export async function TournamentOverview({
   const editHref = `/admin/tournaments/${tournament.id}/edit`;
   // Once it has ended, the next tournament can be made (requirements §2).
   const ended = tournamentStatus(tournament) === "ENDED";
+  const early = signup && tournamentStatus(signup) === "UPCOMING" ? signup : null;
   return (
     <main className="mx-auto flex max-w-[1280px] flex-col gap-6 px-5 pt-5 pb-8 leading-[normal] text-ink md:gap-9 md:px-8 md:pt-10 md:pb-20">
       <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
@@ -225,6 +229,28 @@ export async function TournamentOverview({
           )}
         </div>
       </div>
+
+      {/* Only before the first day: from then on everyone who signs in sees it (23 Dec). */}
+      {early && (
+        <div className="-mt-2 flex flex-col gap-2 md:-mt-5 md:flex-row md:items-center md:gap-3.5">
+          <VisibilityPicker
+            tournamentId={tournament.id}
+            isPublic={early.isPublic}
+            noteId="visibility-note"
+          />
+          <p id="visibility-note" className="m-0 text-[13px] leading-[1.45] text-muted md:text-sm">
+            {early.isPublic
+              ? "Everyone who signs in sees it on the site."
+              : `Only admins see it on the site. It goes public by itself on ${formatCalendarDate(tournament.startsOn)}.`}
+            {!early.isPublic &&
+              early.shareCode &&
+              " The share link is on, so anyone with that link still sees the fixtures."}
+            {!early.isPublic &&
+              signupOpen &&
+              " Sign-ups are open, so everyone who signs in still sees its name, dates and games."}
+          </p>
+        </div>
+      )}
 
       {signup?.signupCode && (
         <Link

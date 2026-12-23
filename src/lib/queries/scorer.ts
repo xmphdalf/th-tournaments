@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { gameName } from "@/lib/games";
 import { istDayKey } from "@/lib/format";
 import { toReducerEvent } from "@/lib/match-events";
+import { canReadMatch, visibilitySelect } from "@/lib/visibility";
 import { reduce, type MatchEvent, type MatchInfo, type Sport } from "@/lib/scoring/reduce";
 
 /** Data for the scorer screens (stream B). Server only. */
@@ -49,7 +50,14 @@ const matchSelect = {
   winnerEntryId: true,
   entryAId: true,
   entryBId: true,
-  game: { select: { sport: true, entryType: true, defaultScoringMode: true } },
+  game: {
+    select: {
+      sport: true,
+      entryType: true,
+      defaultScoringMode: true,
+      tournament: { select: visibilitySelect },
+    },
+  },
   entryA: entrySelect,
   entryB: entrySelect,
   feeders: { select: { label: true, nextSide: true, status: true, winnerEntryId: true } },
@@ -151,7 +159,11 @@ function istDay(key: string): { gte: Date; lt: Date } {
 }
 
 /** My matches: live first, then up next (today's first), then the ones done today. */
-export async function getScorerHome(personId: string, now = new Date()): Promise<ScorerHome> {
+export async function getScorerHome(
+  viewer: { personId: string; isAdmin: boolean },
+  now = new Date(),
+): Promise<ScorerHome> {
+  const { personId } = viewer;
   const rows = await db.match.findMany({
     where: {
       scorerId: personId,
@@ -227,6 +239,8 @@ export async function getScorerHome(personId: string, now = new Date()): Promise
     orderBy: [{ scheduledAt: "asc" }, { slot: "asc" }],
   });
   for (const m of others) {
+    // Started before a private tournament is shown (a rehearsal): only its own scorer has it.
+    if (!canReadMatch(viewer, m, now)) continue;
     const scorer = m.scorer ? firstName(m.scorer.name) : null;
     const reported = !!m.noShowAt;
     home.others.push(
@@ -264,9 +278,12 @@ export type ScorerMatch = {
   playerIds: string[];
 } & LiveScore;
 
-export async function getScorerMatch(matchId: string): Promise<ScorerMatch | null> {
+export async function getScorerMatch(
+  matchId: string,
+  viewer: { personId: string | null; isAdmin: boolean },
+): Promise<ScorerMatch | null> {
   const m = await loadMatch(matchId);
-  if (!m || m.game.sport === "CRICKET") return null;
+  if (!m || m.game.sport === "CRICKET" || !canReadMatch(viewer, m)) return null;
   const info: MatchInfo = {
     sport: m.game.sport as Sport,
     bestOf: m.bestOf,

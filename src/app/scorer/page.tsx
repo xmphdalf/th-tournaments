@@ -8,7 +8,7 @@ import { getScorerHome } from "@/lib/queries/scorer";
 // Mocks: design/mock/Scorer-Home.dc.html (phone), W-Scorer-Home.dc.html (web).
 export default async function ScorerPage() {
   const viewer = await requirePerson();
-  const home = await getScorerHome(viewer.personId);
+  const home = await getScorerHome(viewer);
   const firstName = viewer.name.split(/\s+/)[0];
   const mine = home.live.length + home.upNext.length + home.doneToday.length;
   const empty = !mine && !home.others.length;

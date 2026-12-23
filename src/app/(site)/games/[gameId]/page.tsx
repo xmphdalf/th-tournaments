@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ScrollRow } from "@/components/ui/scroll-row";
 import { SportTile } from "@/components/ui/sport";
 import { cn } from "@/lib/cn";
+import { requireSession } from "@/lib/guards";
 import { formatCalendarDate, formatDate, agree } from "@/lib/format";
 import { getGamePage, type GamePage, type TableRow } from "@/lib/queries/site";
 import type { TieBreak } from "@/lib/standings";
@@ -39,7 +40,7 @@ export default async function GamePageRoute({
 }) {
   const { gameId } = await params;
   const { round, view: viewParam } = await searchParams;
-  const g = await getGamePage(gameId);
+  const g = await getGamePage(gameId, await requireSession());
   if (!g) notFound();
   // Bracket (or Table) is the default view; Groups and Rules come from ?view=.
   const view =

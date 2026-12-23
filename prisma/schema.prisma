@@ -138,6 +138,9 @@ model Tournament {
   /// View-only link (21 Dec): /share/<shareCode> shows the fixtures and results without
   /// signing in. Null: off. "New link" replaces it, so the old link stops working.
   shareCode       String?    @unique
+  /// Shown on the site before its first day (23 Dec). From that day it's public either way:
+  /// src/lib/visibility.ts decides.
+  isPublic        Boolean    @default(false)
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 

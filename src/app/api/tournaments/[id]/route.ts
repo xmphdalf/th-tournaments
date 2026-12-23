@@ -1,11 +1,16 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { canSeeTournament, forViewer } from "@/lib/visibility";
 import { api, body, ApiError } from "@/lib/backend/http";
 import { loadTournament } from "@/lib/backend/tournaments";
 import { lockTournament } from "@/lib/backend/fixtures";
 type Context = { params: Promise<{ id: string }> };
 export const GET = (request: Request, ctx: Context) =>
-  api(request, "viewer", async () => Response.json(await loadTournament((await ctx.params).id)));
+  api(request, "viewer", async (viewer) => {
+    const t = await loadTournament((await ctx.params).id);
+    if (!canSeeTournament(viewer, t)) throw new ApiError(404, "Tournament not found.");
+    return Response.json(forViewer(viewer, t));
+  });
 export const PATCH = (request: Request, ctx: Context) =>
   api(request, "admin", async () => {
     const id = (await ctx.params).id;

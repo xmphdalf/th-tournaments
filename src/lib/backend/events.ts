@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { ApiError } from "./http";
 import { appendMatchEvent, EventCommand, EventInput } from "@/lib/match-events";
 import { canScoreMatch, holdsMatch, type Viewer } from "@/lib/permissions";
+import { canReadMatch, visibilitySelect } from "@/lib/visibility";
 import { ScoringError } from "@/lib/scoring/reduce";
 
 function parse(raw: unknown) {
@@ -36,12 +37,14 @@ export async function appendEvent(
           status: true,
           score: true,
           winnerEntryId: true,
+          game: { select: { tournament: { select: visibilitySelect } } },
           entryA: { select: { members: { select: { personId: true } } } },
           entryB: { select: { members: { select: { personId: true } } } },
           events: { orderBy: { seq: "asc" }, select: { seq: true, byId: true, payload: true } },
         },
       });
-      if (!match) throw new ApiError(404, "Match not found.");
+      // While it's private, only its own scorer and admins know of it (23 Dec).
+      if (!match || !canReadMatch(viewer, match)) throw new ApiError(404, "Match not found.");
       const playerIds = [...(match.entryA?.members ?? []), ...(match.entryB?.members ?? [])].map(
         (m) => m.personId,
       );
@@ -121,12 +124,13 @@ export async function takeOverMatch(
       select: {
         status: true,
         scorerId: true,
-        game: { select: { sport: true, tournament: { select: { endedAt: true } } } },
+        game: { select: { sport: true, tournament: { select: visibilitySelect } } },
         entryA: { select: { members: { select: { personId: true } } } },
         entryB: { select: { members: { select: { personId: true } } } },
       },
     });
-    if (!match || match.game.sport === "CRICKET") throw new ApiError(404, "Match not found.");
+    if (!match || match.game.sport === "CRICKET" || !canReadMatch(viewer, match))
+      throw new ApiError(404, "Match not found.");
     const playerIds = [...(match.entryA?.members ?? []), ...(match.entryB?.members ?? [])].map(
       (m) => m.personId,
     );

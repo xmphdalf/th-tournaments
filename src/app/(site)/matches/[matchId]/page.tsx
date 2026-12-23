@@ -6,6 +6,7 @@ import { AppHeader } from "@/components/shell/app-header";
 import { MatchChip } from "@/components/ui/chip";
 import { calendarLinks, type CalendarLinks } from "@/lib/calendar-links";
 import { cn } from "@/lib/cn";
+import { requireSession } from "@/lib/guards";
 import { getMatchPage, type MatchPage } from "@/lib/queries/site";
 
 // Mocks: design/mock/Match-Live.dc.html (live, upcoming, done, walkover states),
@@ -15,7 +16,7 @@ const TONE = { ink: "text-ink", live: "text-live-dark", muted: "text-muted" } as
 
 export default async function MatchPageRoute({ params }: { params: Promise<{ matchId: string }> }) {
   const { matchId } = await params;
-  const m = await getMatchPage(matchId);
+  const m = await getMatchPage(matchId, await requireSession());
   if (!m) notFound();
   const carrom = m.sport === "CARROM";
   const backHref = `/games/${m.gameId}`;

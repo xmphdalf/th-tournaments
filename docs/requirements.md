@@ -35,6 +35,7 @@ Tournament  (e.g. "TH Office Games · Dec 2026", 30 Nov – 18 Dec 2026)
 ```
 
 - Only **one tournament runs at a time**. Admins can create the next one once the current one has ended. Until then the button shows "New tournament · after 18 Dec" and is disabled.
+- Before its first day a tournament is **Private** (only admins see it on the site) until an admin makes it **Public**; on its first day it's public by itself (23 Dec, §13).
 - Past tournaments stay viewable, read-only on the site. Admins can still fix their results (decided 8 Dec, §13).
 - A *game* (event) is one sport with one entry type, such as TT singles. One sport can have several events.
 - The tournament lists its **sports** (Table Tennis, Carrom, Foosball, Pickleball). Each sport's set-up picks its games: **Singles, Doubles or both** for Table Tennis, Carrom and Foosball; Pickleball is doubles, so that game is added straight away. The other kind can be added later from the tournament page ("+ Add Table Tennis doubles"). Decided 8 Dec, §13.
@@ -359,6 +360,13 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
       - A pick replaces the tabs with their matches by day, live ones on top, and their partner in each game. The x or "< All games" brings back the tab and day as they were. `?player=rahul` opens someone's matches, so it can be shared.
       - Only matches they're in are shown. While they're still in a knockout, a line says later rounds show once they're decided.
       - Download CSV and Print give only their matches, named after them.
+  - **The next tournament on the site, Private or Public (23 Dec, Mihir):** people who sign in can check the next tournament in the same view as a running one, once an admin shows it.
+    - **Visibility** on the tournament page in Manage, until the first day: **Private** (every new tournament) or **Public**. It saves at once and can be changed back. On the first day (midnight IST) it goes public by itself. Reset tournament makes it Private again, so a new draw isn't shown early.
+    - **Public:** Home shows the tournament with "Coming soon", each sport with "Starts [day of its first match]", and "Your matches" with Add to calendar. Game and match pages open as usual. A sport without fixtures is left out while another has them. While sign-ups are open and there are no fixtures yet, the sign-up view stays.
+    - **Private:** nobody but admins gets it from Home, a game or match address, the API or a synced calendar. Admins see the full view with a "Private" chip. A scorer still gets the matches assigned to them, and no others. One ended before its first day never shows under Past tournaments.
+    - The **share link** keeps its own switch: when it's on, anyone with it sees the fixtures while the tournament is Private, and Manage says so. **Sign-ups** work as before: while they're open, everyone who signs in sees its name, dates and games on Home, and Manage says so.
+    - A game that isn't set up and that nobody signed up for isn't mentioned on the site (Home's sport line, the Singles/Doubles switch).
+    - The API gives the share and sign-up codes to admins only. Data: one additive column, `Tournament.isPublic`; `src/lib/visibility.ts` is the one rule.
   - **Any scorer can score any match (21 Dec, Mihir):** "any scorer can see any scorer's match and start by themselves", because scorers sort out among themselves who scores on the day and changing the scorer in Manage was too slow. Built as:
     - **Who:** anyone in the scorer pool or assigned to a match, and admins, never someone playing in the match. Players still never score.
     - **My matches** adds **Other matches today** under the scorer's own: today's matches of other scorers and ones with no scorer, live first, each with "Scorer: [Name]" or "No scorer yet" and **Start match**, or for a live one "[Name] is scoring" and **Take over**. "Any scorer can start one, and it moves to your list."

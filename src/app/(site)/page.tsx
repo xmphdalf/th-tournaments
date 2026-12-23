@@ -24,18 +24,18 @@ export default async function HomePage({
 }) {
   const viewer = await requireSession();
   const { t: pastId } = await searchParams;
-  const home = await getHome(
-    viewer.personId,
-    new Date(),
-    typeof pastId === "string" ? pastId : undefined,
-  );
+  const home = await getHome(viewer, new Date(), typeof pastId === "string" ? pastId : undefined);
   // Sign-ups open for the next tournament (M-Signup-Home). A past tournament's page shows none.
   const signup =
     home.tournament?.status === "ENDED" ? null : await getHomeSignup(viewer.personId, viewer.email);
   const next = home.mine[0];
   const nextCalendar = next?.calendar ? await calendarLinks(next.id, next.calendar) : null;
-  const t = home.tournament;
+  // Still signing up and no fixtures yet: the sign-up view says more than an empty tournament.
+  const signingUp =
+    signup !== null && home.tournament?.id === signup.id && signup.status === "UPCOMING";
+  const t = signingUp && !home.hasFixtures ? null : home.tournament;
   const ended = t?.status === "ENDED";
+  const running = t?.status === "RUNNING";
 
   return (
     <>
@@ -98,12 +98,20 @@ export default async function HomePage({
               </h1>
               <div className="mt-2 flex items-center gap-2.5 md:contents">
                 <Chip
-                  tone={ended ? "neutral" : "done"}
+                  tone={running ? "done" : "neutral"}
                   dot={!ended}
                   className="h-6 gap-1.5 px-[9px] text-[12px] md:h-[26px] md:px-2.5 md:text-[12.5px]"
                 >
-                  {ended ? "Ended" : "Running"}
+                  {ended ? "Ended" : running ? "Running" : "Coming soon"}
                 </Chip>
+                {!t.onSite && (
+                  <Chip
+                    tone="tint"
+                    className="h-6 px-[9px] text-[12px] md:h-[26px] md:px-2.5 md:text-[12.5px]"
+                  >
+                    Private
+                  </Chip>
+                )}
                 <span className="hidden flex-1 md:block" />
                 <span className="text-[13px] text-muted md:text-[14px]">
                   {formatDateRange(t.startsOn, t.endsOn)}

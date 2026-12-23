@@ -11,7 +11,7 @@ import { getScorerMatch } from "@/lib/queries/scorer";
 export default async function NoShowPage({ params }: { params: Promise<{ matchId: string }> }) {
   const { matchId } = await params;
   const viewer = await requireSession();
-  const m = await getScorerMatch(matchId);
+  const m = await getScorerMatch(matchId, viewer);
   if (!m) notFound();
   if (!canScoreMatch(viewer, m)) redirect("/scorer");
   if (m.status !== "UPCOMING" && m.status !== "WAITING") redirect(`/scorer/matches/${m.id}`);

@@ -9,9 +9,9 @@ type Context = { params: Promise<{ matchId: string }> };
  * and Outlook (requirements §13, "Add to calendar"). Any signed-in person, like the match page.
  */
 export const GET = (request: Request, ctx: Context) =>
-  api(request, "viewer", async () => {
+  api(request, "viewer", async (viewer) => {
     const { matchId } = await ctx.params;
-    const page = await getMatchPage(matchId);
+    const page = await getMatchPage(matchId, viewer);
     if (!page) throw new ApiError(404, "Match not found.");
     // A page left open after the match moved on: show the match, not an error.
     if (!page.calendar)

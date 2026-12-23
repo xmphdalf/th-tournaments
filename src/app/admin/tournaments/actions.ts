@@ -407,3 +407,27 @@ export async function shareLinkAction(_prev: ShareState, formData: FormData): Pr
   revalidatePath(`/admin/tournaments/${tournamentId}/edit`);
   redirect(`/admin/tournaments/${tournamentId}/edit#share-link`);
 }
+
+/** Private or Public before the first day (23 Dec). Saves at once; can be changed back. */
+export async function setVisibilityAction(
+  tournamentId: string,
+  isPublic: boolean,
+): Promise<{ error: string } | undefined> {
+  try {
+    requireAdmin(await getViewer());
+    const v = z
+      .object({ id: z.string().min(1).max(64), isPublic: z.boolean() })
+      .parse({ id: tournamentId, isPublic });
+    const saved = await db.tournament.updateMany({
+      where: { id: v.id },
+      data: { isPublic: v.isPublic },
+    });
+    if (!saved.count) return { error: "This tournament isn't there any more." };
+  } catch (error) {
+    if (error instanceof Forbidden) return { error: error.message };
+    if (error instanceof z.ZodError) return { error: "That didn't work." };
+    throw error;
+  }
+  revalidatePath("/admin");
+  revalidatePath("/");
+}

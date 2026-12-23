@@ -135,5 +135,7 @@ export async function resetTournament(
     where: { id: { in: ids } },
     data: { status: "NOT_SET_UP", format: null },
   });
+  // Back to just after it was made: the new draw isn't shown until an admin says so.
+  await tx.tournament.update({ where: { id }, data: { isPublic: false } });
   return setUp;
 }

@@ -15,6 +15,7 @@ import {
 } from "@/lib/format";
 import { SPORT_NAME, SPORT_ORDER, gameName } from "@/lib/games";
 import { firstName } from "@/components/admin/names";
+import { canSeeTournament, isOnSite, visibilitySelect } from "@/lib/visibility";
 import { refreshNameContext } from "@/lib/name-context";
 import { matchRulesOf, playLine, rulesOf, rulesText } from "@/lib/scoring/rules";
 import type { CarromRound, Score } from "@/lib/scoring/reduce";
@@ -97,7 +98,12 @@ export type TournamentSummary = {
   status: "UPCOMING" | "RUNNING" | "ENDED";
   /** Sports ticked on the tournament, games chosen or not (#53). */
   sports: Sport[];
+  /** False while only admins see it (src/lib/visibility.ts). */
+  onSite: boolean;
 };
+
+/** Who asks: admins also see a tournament that is still private. */
+export type SiteViewer = { isAdmin: boolean };
 
 async function tournaments(now: Date): Promise<TournamentSummary[]> {
   const rows = await db.tournament.findMany({ orderBy: { startsOn: "desc" } });
@@ -109,6 +115,7 @@ async function tournaments(now: Date): Promise<TournamentSummary[]> {
     endsOn: t.endsOn,
     status: tournamentStatus(t, now),
     sports: t.sports,
+    onSite: isOnSite(t, now),
   }));
 }
 
@@ -332,6 +339,8 @@ export type Home = {
   live: LiveRow[];
   mine: MyMatch[];
   past: TournamentSummary[];
+  /** Some game has its matches. */
+  hasFixtures: boolean;
 };
 
 const ROUND_WORD: Record<string, { short: string; long: string }> = {
@@ -377,19 +386,34 @@ function gameStage(
 }
 
 /**
- * Home: the running tournament, or with `pastId` an ended one, read-only (requirements §2:
+ * Home: the running tournament, else the next one if this person may see it (23 Dec), or with `pastId` an ended one, read-only (requirements §2:
  * past tournaments stay viewable). A past one has no live or "your matches".
  */
 export async function getHome(
-  personId: string | null,
+  viewer: SiteViewer & { personId: string | null },
   now = new Date(),
   pastId?: string,
 ): Promise<Home> {
-  const all = await tournaments(now);
+  const { personId } = viewer;
+  const all = (await tournaments(now)).filter((t) => t.onSite || viewer.isAdmin);
   const viewing = pastId ? all.find((t) => t.id === pastId && t.status === "ENDED") : undefined;
-  const tournament = viewing ?? all.find((t) => t.status === "RUNNING") ?? null;
+  const tournament =
+    viewing ??
+    all.find((t) => t.status === "RUNNING") ??
+    all.filter((t) => t.status === "UPCOMING").at(-1) ?? // latest first, so the last is the next one
+    null;
+  const upcoming = tournament?.status === "UPCOMING";
   const past = all.filter((t) => t.status === "ENDED" && t.id !== viewing?.id);
-  if (!tournament) return { tournament, cricketSoon: false, sports: [], live: [], mine: [], past };
+  if (!tournament)
+    return {
+      tournament,
+      cricketSoon: false,
+      sports: [],
+      live: [],
+      mine: [],
+      past,
+      hasFixtures: false,
+    };
 
   const games = await db.game.findMany({
     where: { tournamentId: tournament.id },
@@ -401,14 +425,20 @@ export async function getHome(
       format: true,
       startsOn: true,
       matches: { select: matchSelect },
+      _count: { select: { registrations: true } },
     },
   });
+  const hasFixtures = games.some((g) => g.sport !== "CRICKET" && g.matches.length > 0);
   const entryOrder: EntryType[] = ["SINGLES", "DOUBLES", "TEAM"];
   games.sort((x, y) => entryOrder.indexOf(x.entryType) - entryOrder.indexOf(y.entryType));
 
   const sports: SportCard[] = [];
   for (const sport of SPORT_ORDER) {
-    const gs = games.filter((g) => g.sport === sport);
+    const all = games.filter((g) => g.sport === sport);
+    const gs = all.filter((g) => !nobodyIn(g) || all.every(nobodyIn));
+    // Before it starts, a sport shows once it has fixtures (or while none has).
+    if (upcoming && hasFixtures && sport !== "CRICKET" && !gs.some((g) => g.matches.length))
+      continue;
     if (!gs.length) {
       // Ticked, but singles or doubles isn't picked yet (#53).
       if (tournament.sports.includes(sport)) {
@@ -426,14 +456,16 @@ export async function getHome(
     const soon = gs.every((g) => g.status === "COMING_SOON");
     const status = soon
       ? "Coming soon"
-      : gs.length === 1
-        ? `${ENTRY_WORD[gs[0]!.entryType]} · ${gameStage(gs[0]!, true)}`
-        : gs
-            .map((g, i) => {
-              const entry = ENTRY_WORD[g.entryType];
-              return `${i ? entry.toLowerCase() : entry} ${gameStage(g, false)}`;
-            })
-            .join(" · ");
+      : upcoming
+        ? `Starts ${startOf(gs, tournament.startsOn)}`
+        : gs.length === 1
+          ? `${ENTRY_WORD[gs[0]!.entryType]} · ${gameStage(gs[0]!, true)}`
+          : gs
+              .map((g, i) => {
+                const entry = ENTRY_WORD[g.entryType];
+                return `${i ? entry.toLowerCase() : entry} ${gameStage(g, false)}`;
+              })
+              .join(" · ");
     const target = gs.find((g) => g.status !== "NOT_SET_UP") ?? gs[0]!;
     sports.push({
       sport,
@@ -524,7 +556,25 @@ export async function getHome(
     live,
     mine,
     past,
+    hasFixtures,
   };
+}
+
+/** Not set up and nobody signed up for it: there's nothing to say about it yet. */
+const nobodyIn = (g: { status: string; _count: { registrations: number } }) =>
+  g.status === "NOT_SET_UP" && g._count.registrations === 0;
+
+/** "Mon 28 Dec": a sport's first match, or the day it's meant to start. */
+function startOf(
+  games: { startsOn: Date | null; matches: { scheduledAt: Date | null }[] }[],
+  tournamentStart: Date,
+): string {
+  const times = games.flatMap((g) => g.matches.flatMap((m) => m.scheduledAt?.getTime() ?? []));
+  if (times.length) return formatDate(new Date(Math.min(...times)));
+  const days = games.flatMap((g) => g.startsOn?.getTime() ?? []);
+  // A game keeps its dates when the tournament moves later, so never say a day before it.
+  const first = days.length ? Math.min(...days) : 0;
+  return formatCalendarDate(new Date(Math.max(first, tournamentStart.getTime())));
 }
 
 // ───────────── game ─────────────
@@ -639,7 +689,12 @@ function nextWords(m: MatchBase, next: MatchBase | undefined): string | null {
   return name ? `Winner plays ${name} in ${where}` : `Winner goes to ${where}`;
 }
 
-export async function getGamePage(gameId: string, now = new Date()): Promise<GamePage | null> {
+/** Null too while the tournament is private and the viewer isn't an admin. */
+export async function getGamePage(
+  gameId: string,
+  viewer: SiteViewer,
+  now = new Date(),
+): Promise<GamePage | null> {
   const g = await db.game.findUnique({
     where: { id: gameId },
     select: {
@@ -650,14 +705,14 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
       format: true,
       startsOn: true,
       rules: true,
-      tournament: { select: { id: true, name: true, startsOn: true, endsOn: true, endedAt: true } },
+      tournament: { select: { id: true, name: true, endsOn: true, ...visibilitySelect } },
       entries: {
         select: { group: true, withdrawnAt: true, replacesId: true, ...entrySelect.select },
       },
       matches: { select: matchSelect },
     },
   });
-  if (!g || g.sport === "CRICKET") return null;
+  if (!g || g.sport === "CRICKET" || !canSeeTournament(viewer, g.tournament, now)) return null;
 
   const siblings = await db.game.findMany({
     where: { tournamentId: g.tournament.id, sport: g.sport },
@@ -666,26 +721,28 @@ export async function getGamePage(gameId: string, now = new Date()): Promise<Gam
       entryType: true,
       status: true,
       startsOn: true,
-      _count: { select: { entries: { where: { replacedBy: null } } } },
+      _count: { select: { entries: { where: { replacedBy: null } }, registrations: true } },
     },
     orderBy: { entryType: "asc" },
   });
   const countWord = (t: EntryType, n: number) =>
     t === "DOUBLES" ? `${n} pair${n === 1 ? "" : "s"}` : `${n} player${n === 1 ? "" : "s"}`;
-  const events = siblings.map((s) => {
-    const current = s.id === g.id;
-    const detail =
-      s.status === "NOT_SET_UP"
-        ? s.startsOn
-          ? `from ${formatCalendarDate(s.startsOn)}`
-          : "not set up"
-        : countWord(s.entryType, s._count.entries);
-    return {
-      label: current ? ENTRY_WORD[s.entryType] : `${ENTRY_WORD[s.entryType]} · ${detail}`,
-      href: `/games/${s.id}`,
-      current,
-    };
-  });
+  const events = siblings
+    .filter((s) => s.id === g.id || !nobodyIn(s))
+    .map((s) => {
+      const current = s.id === g.id;
+      const detail =
+        s.status === "NOT_SET_UP"
+          ? s.startsOn
+            ? `from ${formatCalendarDate(s.startsOn)}`
+            : "not set up"
+          : countWord(s.entryType, s._count.entries);
+      return {
+        label: current ? ENTRY_WORD[s.entryType] : `${ENTRY_WORD[s.entryType]} · ${detail}`,
+        href: `/games/${s.id}`,
+        current,
+      };
+    });
 
   const replaced = new Set(g.entries.map((e) => e.replacesId).filter(Boolean));
   const current = g.entries.filter((e) => !replaced.has(e.id));
@@ -1057,13 +1114,26 @@ function calendarFor(
   };
 }
 
-export async function getMatchPage(matchId: string, now = new Date()): Promise<MatchPage | null> {
+/** Null too while the tournament is private and the viewer isn't an admin. */
+export async function getMatchPage(
+  matchId: string,
+  viewer: SiteViewer,
+  now = new Date(),
+): Promise<MatchPage | null> {
   const m = await db.match.findUnique({
     where: { id: matchId },
     select: {
       ...matchSelect,
       rules: true,
-      game: { select: { id: true, sport: true, entryType: true, matchMinutes: true } },
+      game: {
+        select: {
+          id: true,
+          sport: true,
+          entryType: true,
+          matchMinutes: true,
+          tournament: { select: visibilitySelect },
+        },
+      },
       scorer: { select: { name: true } },
       nextMatch: {
         select: {
@@ -1087,7 +1157,8 @@ export async function getMatchPage(matchId: string, now = new Date()): Promise<M
       },
     },
   });
-  if (!m || m.game.sport === "CRICKET") return null;
+  if (!m || m.game.sport === "CRICKET" || !canSeeTournament(viewer, m.game.tournament, now))
+    return null;
   const base = m as unknown as MatchBase;
   const sport = m.game.sport;
   const score = scoreOf(m.score);

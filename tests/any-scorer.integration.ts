@@ -54,7 +54,7 @@ async function run() {
     const m = await make(1);
 
     // Tejas sees Harsh's match today and may start it; it becomes his.
-    const home = await getScorerHome(tejas.id);
+    const home = await getScorerHome({ personId: tejas.id, isAdmin: false });
     assert.equal(home.others.length, 1);
     assert.equal(home.others[0]?.scorer, "Harsh");
     assert.equal(home.others[0]?.startable, true);
@@ -65,7 +65,7 @@ async function run() {
     await assert.rejects(appendEvent(m.id, as(bea, false), { type: "START", mode: "SIMPLE" }), {
       status: 403,
     });
-    assert.equal((await getScorerHome(ada.id)).others.length, 0);
+    assert.equal((await getScorerHome({ personId: ada.id, isAdmin: false })).others.length, 0);
 
     // Two scorers press Start together: one wins, the other is told who started it.
     const starts = await Promise.allSettled([
@@ -90,7 +90,7 @@ async function run() {
         message: new RegExp(`^${winner.name.split(" ")[0]} is scoring this match now`),
       });
     // Harsh sees it under Other matches as live, no longer in his own list.
-    const harshHome = await getScorerHome(harsh.id);
+    const harshHome = await getScorerHome({ personId: harsh.id, isAdmin: false });
     assert.equal(harshHome.live.length + harshHome.upNext.length, 0);
     assert.equal(harshHome.others[0]?.live, true);
     assert.equal(harshHome.others[0]?.scorer, winner.name.split(" ")[0]);

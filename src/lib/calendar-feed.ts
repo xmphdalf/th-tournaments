@@ -8,6 +8,7 @@ import { entryName, sourceText } from "@/components/admin/names";
 import { refreshNameContext } from "@/lib/name-context";
 import { db } from "@/lib/db";
 import { gameName } from "@/lib/games";
+import { canSeeTournament, visibilitySelect } from "@/lib/visibility";
 import { matchDetails, type CalendarEvent } from "./calendar";
 
 const newKey = () => randomBytes(24).toString("base64url");
@@ -41,7 +42,7 @@ export async function feedFor(key: string, origin: string, now = new Date()) {
   await refreshNameContext(); // calendar apps call without signing in: "Raj N." here too
   const person = await db.person.findUnique({
     where: { calendarToken: key },
-    select: { id: true, name: true },
+    select: { id: true, name: true, isAdmin: true },
   });
   if (!person) return null;
   // Their matches from a month back on: played or scored, with a time.
@@ -51,7 +52,7 @@ export async function feedFor(key: string, origin: string, now = new Date()) {
     withdrawnAt: null,
     replacedBy: null,
   };
-  const matches = await db.match.findMany({
+  const found = await db.match.findMany({
     where: {
       scheduledAt: { gte: since },
       OR: [{ scorerId: person.id }, { entryA: playing }, { entryB: playing }],
@@ -70,10 +71,21 @@ export async function feedFor(key: string, origin: string, now = new Date()) {
       entryA: named,
       entryB: named,
       feeders: { select: { label: true, nextSide: true, status: true, winnerEntryId: true } },
-      game: { select: { sport: true, entryType: true, matchMinutes: true } },
+      game: {
+        select: {
+          sport: true,
+          entryType: true,
+          matchMinutes: true,
+          tournament: { select: visibilitySelect },
+        },
+      },
     },
     orderBy: { scheduledAt: "asc" },
   });
+  // While it's private, players don't get their matches yet; a scorer still gets theirs.
+  const matches = found.filter(
+    (m) => m.scorerId === person.id || canSeeTournament(person, m.game.tournament, now),
+  );
   const events: CalendarEvent[] = matches.map((m) => {
     const side = (s: "A" | "B") => {
       const e = s === "A" ? m.entryA : m.entryB;
@@ -87,6 +99,8 @@ export async function feedFor(key: string, origin: string, now = new Date()) {
     );
     const game = gameName(m.game.sport, m.game.entryType);
     const label = m.stage === "KNOCKOUT" ? m.label : null;
+    // While it's private its match page is closed to its scorer, but the scoring page isn't.
+    const page = canSeeTournament(person, m.game.tournament, now) ? "matches" : "scorer/matches";
     return {
       uid: `${m.id}@th-tournaments`,
       title: [
@@ -100,7 +114,7 @@ export async function feedFor(key: string, origin: string, now = new Date()) {
       start: m.scheduledAt!,
       minutes: m.game.matchMinutes,
       location: m.venue,
-      details: matchDetails(`${origin}/matches/${m.id}`),
+      details: matchDetails(`${origin}/${page}/${m.id}`),
     };
   });
   return { name: `TH Tournaments · ${person.name.split(" ")[0]}`, events };

@@ -8,6 +8,7 @@ import { formatDateRange, tournamentStatus } from "@/lib/format";
 import { PLAYABLE_SPORTS, type PlayableSport } from "@/lib/games";
 import { EVENT_GAMES } from "@/lib/import/plan";
 import { DOUBLES, type EventKey } from "@/lib/import/registrations";
+import { isOnSite, visibilitySelect } from "@/lib/visibility";
 import { registrationEvents, registrationEventsSelect, type FormEvent } from "./events";
 import {
   eventName,
@@ -255,15 +256,17 @@ function incomingFor(
 
 /** Their registration in the latest earlier tournament, and who they paired with there. */
 async function lastTime(personId: string, exceptId: string) {
-  const reg = await db.registration.findFirst({
+  const regs = await db.registration.findMany({
     where: { personId, tournamentId: { not: exceptId } },
     orderBy: { tournament: { startsOn: "desc" } },
     select: {
       tournamentId: true,
       ...registrationEventsSelect,
-      tournament: { select: { name: true } },
+      tournament: { select: { name: true, ...visibilitySelect } },
     },
   });
+  // Not one they never saw on the site, such as a rehearsal ended before its first day.
+  const reg = regs.find((r) => isOnSite(r.tournament));
   if (!reg) return null;
   const people = await peopleIn(reg.tournamentId);
   const pairs = pairsByEvent(people);

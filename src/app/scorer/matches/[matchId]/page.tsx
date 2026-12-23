@@ -28,7 +28,7 @@ export default async function ScorerMatchPage({
 }) {
   const { matchId } = await params;
   const viewer = await requireSession();
-  const m = await getScorerMatch(matchId);
+  const m = await getScorerMatch(matchId, viewer);
   if (!m) notFound();
   if (!canScoreMatch(viewer, m)) redirect("/scorer");
 
