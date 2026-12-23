@@ -32,3 +32,6 @@ jobs:
       - run: npm test
       - run: npx prisma migrate deploy
       - run: npm run test:backend
+      # The view-only link in a real browser: same as the mocks, PDFs, CSVs and every state.
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run test:share-page

@@ -189,8 +189,7 @@ const WORD: Record<RuleSport, string> = {
 
 function bestOfText(b: BestOf, short: boolean, groups = true): string {
   const one = (n: number) => (n === 1 ? "1 round" : `best of ${n}`);
-  if (b.group === b.knockout && b.knockout === b.semi && b.semi === b.final)
-    return `best of ${b.group}`;
+  if (b.group === b.knockout && b.knockout === b.semi && b.semi === b.final) return one(b.group);
   // Knockout rows, folding equal neighbours: "1 round, semis and final best of 3".
   const ko =
     b.knockout === b.semi && b.semi === b.final
@@ -248,6 +247,30 @@ export function rulesText(
         short: `${toShort} · ${bestOfText(r.bestOf, true)} · foul −1`,
       };
   }
+}
+
+/**
+ * How long matches are, for the view-only link's game line (23 Dec): "best of 3 rounds, final best
+ * of 5", "pick the winner · 1 round, semis and final best of 3", "best of 3, decider to 8".
+ */
+export function playLine(
+  sport: RuleSport,
+  r: GameRules,
+  format?: keyof typeof STAGES | null,
+): string {
+  const stages = format ? STAGES[format] : STAGES.GROUPS_THEN_KNOCKOUT;
+  const { group, final } = r.bestOf;
+  const one = (n: number) => (n === 1 ? "1 round" : `best of ${n}`);
+  // Only the stages the format has: a league has no knockout, and no "groups" to name.
+  const best = stages.includes("knockout")
+    ? bestOfText(r.bestOf, false, stages.includes("group"))
+    : stages.includes("final") && final !== group
+      ? `${one(group)}, final ${one(final)}`
+      : one(group);
+  if (sport === "FOOSBALL")
+    return /best of/.test(best) ? `${best}, decider to ${r.deciderCap}` : best;
+  if (sport === "CARROM") return r.pickWinner ? `pick the winner · ${best}` : best;
+  return best.replace(/^(best of \d+)/, "$1 rounds");
 }
 
 /** Pick-the-winner rounds are recorded 1–0 (10 Dec): every round must be exactly that. */

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fixtures · TH Khel Mahakumbh · desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3D50E1}a:hover{color:#2F3FC4}
+.tabs::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="min-height: 1700px; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #1F2233; font-variant-numeric: tabular-nums">
+  <header style="border-bottom: 1px solid #EEF0F4">
+    <div style="max-width: 1104px; margin: 0 auto; height: 72px; padding: 0 32px; display: flex; align-items: center; gap: 10px; box-sizing: border-box">
+      <svg width="28" height="31" viewBox="250 50 888 980" aria-hidden="true"><path fill="#3D50E1" fill-rule="evenodd" clip-rule="evenodd" d="M1077.99 251.802L752.443 65.5684C716.158 44.8105 671.686 44.8105 635.401 65.5684L309.858 251.802C272.855 272.97 250 312.494 250 355.312V724.687C250 767.508 272.855 807.03 309.858 828.198L635.401 1014.43C671.686 1035.19 716.158 1035.19 752.443 1014.43L1077.99 828.198C1114.99 807.03 1137.84 767.508 1137.84 724.687V355.312C1137.84 312.494 1114.99 272.97 1077.99 251.802ZM893.687 788.168V570.093L796.024 587.389V788.168H893.687ZM591.82 466.643V291.136L494.158 343.354V788.168H591.82V593.055L893.694 539.528V466.653L591.82 466.643ZM893.687 435.396V304.195L796.024 356.535V435.396H893.687Z"></path></svg>
+      <span style="font-size: 17px"><b style="font-weight: 800">TH</b> Tournaments</span>
+      <span style="flex: 1"></span>
+      <a href="#" style="height: 44px; display: inline-flex; align-items: center; padding: 0 6px; font-size: 14px; font-weight: 600; text-decoration: none">Sign in</a>
+    </div>
+  </header>
+
+  <main style="max-width: 1104px; margin: 0 auto; padding: 40px 32px 80px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+        <h1 style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em">TH Khel Mahakumbh · Dec 2026</h1>
+        <span style="height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 999px; background: #E8F6EC; color: #1E6B30; font-size: 12.5px; font-weight: 700"><span style="width: 6px; height: 6px; border-radius: 50%; background: #1E6B30"></span>Running</span>
+        <span style="flex: 1"></span>
+        <span style="font-size: 14px; color: #5F6577">28 Dec – 31 Dec</span>
+      </div>
+      <p style="margin: 0; font-size: 15px; color: #5F6577">Fixtures and results, view only. Times are in IST. Scores update while a match is live.</p>
+    </section>
+
+    <nav aria-label="Games" class="tabs" style="display: flex; gap: 0; overflow-x: auto; border-bottom: 1px solid #E4E6EE; margin-bottom: -8px">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="6">
+        <button type="button" onClick="{{t.pick}}" aria-current="{{t.current}}" style="flex: none; height: 48px; display: inline-flex; align-items: center; gap: 7px; padding: 0 11px; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 14.5px; font-weight: {{t.weight}}; color: {{t.color}}; box-shadow: {{t.line}}">
+          <span>{{t.label}}</span>
+        </button>
+      </sc-for>
+    </nav>
+
+    <section style="display: flex; flex-direction: column; gap: 18px">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px">
+        <div style="flex: 1 1 360px; min-width: 0">
+          <h2 style="margin: 0; font-size: 22px; font-weight: 700">{{gameName}}</h2>
+          <p style="margin: 4px 0 0; font-size: 14px; color: #5F6577">{{gameLine}}</p>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <a href="#" style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 12px; border: 1px solid #E4E6EE; color: #1F2233; font-size: 14px; font-weight: 600; text-decoration: none">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>{{csvLabel}}</a>
+          <a href="#" style="height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 12px; border: 1px solid #E4E6EE; color: #1F2233; font-size: 14px; font-weight: 600; text-decoration: none">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z"></path></svg>{{printLabel}}</a>
+        </div>
+      </div>
+
+      <sc-if value="{{hasDays}}" hint-placeholder-val="{{true}}">
+        <div role="group" aria-label="Day" style="display: flex; flex-wrap: wrap; gap: 6px">
+          <sc-for list="{{days}}" as="d" hint-placeholder-count="5">
+            <button type="button" onClick="{{d.pick}}" aria-pressed="{{d.on}}" style="height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid {{d.border}}; background: {{d.bg}}; color: {{d.color}}; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{d.label}}</button>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{hasLive}}" hint-placeholder-val="{{true}}">
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 13px; font-weight: 700; color: #B42323; display: inline-flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #E03131"></span>Live now</span>
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px">
+            <sc-for list="{{live}}" as="m" hint-placeholder-count="1">
+              <div style="border: 1.5px solid #E03131; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
+                <span style="font-size: 13px; color: #5F6577">{{m.round}} · {{m.venue}}</span>
+                <span style="display: flex; justify-content: space-between; gap: 12px; font-size: 16px"><b style="font-weight: 600">{{m.a}}</b><b style="font-weight: 800; font-size: 20px">{{m.sa}}</b></span>
+                <span style="display: flex; justify-content: space-between; gap: 12px; font-size: 16px"><b style="font-weight: 600">{{m.b}}</b><b style="font-weight: 800; font-size: 20px">{{m.sb}}</b></span>
+                <span style="font-size: 13px; color: #B42323; font-weight: 600">{{m.liveNote}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <div style="display: flex; flex-direction: column">
+          <h3 style="margin: 12px 0 4px; font-size: 15px; font-weight: 700; color: #4A5068">{{g.label}}</h3>
+          <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
+            <div style="display: grid; grid-template-columns: 88px minmax(0, 1fr) 130px 110px 170px; align-items: center; gap: 12px; min-height: 60px; padding: 8px 10px; margin: 0 -10px; border-top: 1px solid #EEF0F4; border-radius: 10px; background: {{r.bg}}">
+              <span style="font-size: 14px; color: #5F6577">{{r.time}}</span>
+              <span style="min-width: 0; display: flex; align-items: center; gap: 10px">
+                <sc-if value="{{r.tag}}" hint-placeholder-val="{{false}}">
+                  <span style="flex: none; height: 22px; padding: 0 8px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; background: {{r.tagBg}}; color: {{r.tagColor}}">{{r.tag}}</span>
+                </sc-if>
+                <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; color: {{r.nameColor}}"><b style="font-weight: {{r.wa}}">{{r.a}}</b> <span style="color: #5F6577">vs</span> <b style="font-weight: {{r.wb}}">{{r.b}}</b></span>
+              </span>
+              <span style="font-size: 14px; color: #5F6577">{{r.round}}</span>
+              <span style="font-size: 14px; color: #5F6577">{{r.venue}}</span>
+              <span style="display: flex; align-items: center; justify-content: flex-end; gap: 8px">
+                <span style="font-size: 15px; font-weight: 700">{{r.score}}</span>
+                <span style="height: 24px; padding: 0 9px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; background: {{r.chipBg}}; color: {{r.chipColor}}">{{r.chip}}</span>
+              </span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+
+      <sc-if value="{{empty}}" hint-placeholder-val="{{false}}">
+        <p style="margin: 0; padding: 16px; border-radius: 16px; background: #F6F7FA; color: #5F6577; font-size: 15px">No matches here for this day.</p>
+      </sc-if>
+    </section>
+
+    <footer style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; border-top: 1px solid #EEF0F4; padding-top: 20px; font-size: 14px; color: #5F6577">
+      <span style="flex: 1 1 420px">Playing or scoring? Sign in with your work account to see your matches and the standings.</span>
+      <a href="#" style="font-weight: 600; text-decoration: none">Download all games (CSV)</a>
+    </footer>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tab":{"editor":"enum","options":["today","tts","ttd","cs","cd","fd"],"default":"ttd"},"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: null, day: 'all' }; }
+  renderVals() {
+    const GAMES = {
+      tts: { name: 'Table Tennis singles', short: 'TT singles', tag: 'TT', line: 'Knockout · best of 3 rounds, final best of 5 · Table 2', tc: ['#FFF0E6', '#C2410C'] },
+      ttd: { name: 'Table Tennis doubles', short: 'TT doubles', tag: 'TT', line: 'Knockout · 11 pairs · best of 3 rounds, final best of 5 · Table 1', tc: ['#FFF0E6', '#C2410C'] },
+      cs: { name: 'Carrom singles', short: 'Carrom singles', tag: 'Carrom', line: 'Knockout · pick the winner · 1 round, semis and final best of 3 · Carrom 3', tc: ['#F6ECFA', '#7A2A8F'] },
+      cd: { name: 'Carrom doubles', short: 'Carrom doubles', tag: 'Carrom', line: 'Knockout · 14 pairs · pick the winner · 1 round, semis and final best of 3 · Carrom 1, Carrom 2', tc: ['#F6ECFA', '#7A2A8F'] },
+      fd: { name: 'Foosball doubles', short: 'Foosball doubles', tag: 'Foosball', line: 'Knockout · 8 pairs · best of 3, decider to 8 · Foosball 1', tc: ['#E5F5F8', '#0A6170'] }
+    };
+    const raw = {
+      tts: ['Mon 28|6:00 pm|Pruthvi|Devang|Round 1|Table 2|done|2–1|a', 'Mon 28|6:30 pm|Kapil|Tushar|Round 1|Table 2|live|1–0|Round 2 · 6–4', 'Mon 28|7:00 pm|Kaushik|Bharat|Round 1|Table 2|up', 'Mon 28|7:30 pm|Harsh|Sheel|Round 1|Table 2|up', 'Tue 29|6:00 pm|Vikas|Niraj|Round 1|Table 2|up', 'Tue 29|6:30 pm|Amit|Manoj|Round 1|Table 2|up', 'Wed 30|6:00 pm|Winner of R1 1|Winner of R1 2|QF 1|Table 2|wait', 'Thu 31|7:30 pm|Winner of SF 1|Winner of SF 2|Final|Table 2|wait'],
+      ttd: ['Mon 28|6:00 pm|Kandarp & Dhrimil|Piyush & Chirag|Round 1|Table 1|done|2–0|a', 'Mon 28|6:30 pm|Rahul & Satyam|Dhruman & Tilak|Round 1|Table 1|live|1–0|Round 2 · 7–5', 'Mon 28|7:00 pm|Jay & Samarth|Raj & Akshay|Round 1|Table 1|up', 'Tue 29|6:00 pm|Jainil & Prince|Kandarp & Dhrimil|QF 1|Table 1|up', 'Tue 29|6:30 pm|Pranjal & Siddharth|Winner of Round 1 · 2|QF 2|Table 1|wait', 'Tue 29|7:00 pm|Priyank & Ankush|Kishan & Kaif|QF 3|Table 1|up', 'Tue 29|7:30 pm|Dipali & Rutvi|Winner of Round 1 · 3|QF 4|Table 1|wait', 'Wed 30|6:00 pm|Winner of QF 1|Winner of QF 2|SF 1|Table 1|wait', 'Wed 30|6:30 pm|Winner of QF 3|Winner of QF 4|SF 2|Table 1|wait', 'Thu 31|7:00 pm|Winner of SF 1|Winner of SF 2|Final · best of 5|Table 1|wait'],
+      cs: ['Mon 28|6:00 pm|Bharat|Pruthvi|Round 1|Carrom 3|done|1–0|b', 'Mon 28|6:30 pm|Devang|Kaushik|Round 1|Carrom 3|up', 'Tue 29|6:00 pm|Tushar|Sheel|Round 1|Carrom 3|up', 'Tue 29|6:30 pm|Manoj|Kapil|Round 1|Carrom 3|up', 'Thu 31|6:30 pm|Winner of SF 1|Winner of SF 2|Final · best of 3|Carrom 3|wait'],
+      cd: ['Mon 28|6:00 pm|Vikas & Priyank|Pranjal & Prince|Round 1|Carrom 1|done|0–1|b', 'Mon 28|6:00 pm|Jay & Nirav|Rajesh & Dhruman|Round 1|Carrom 2|done|1–0|a', 'Mon 28|6:30 pm|Rahul & Tejas|Rutvik & Mohit|Round 1|Carrom 1|live|0–0|Round 1 in play', 'Mon 28|6:30 pm|Satyam & Kamlesh|Ankit & Harsh|Round 1|Carrom 2|up', 'Mon 28|7:00 pm|Raj & Akshay|Niraj & Siddharth|Round 1|Carrom 1|up', 'Mon 28|7:00 pm|Kishan & Kaif|Uzma & Karishma|Round 1|Carrom 2|up', 'Tue 29|6:00 pm|Dipali & Rutvi|Pranjal & Prince|QF 1|Carrom 1|up', 'Tue 29|6:00 pm|Dhvani & Rutu|Jay & Nirav|QF 2|Carrom 2|up', 'Wed 30|6:00 pm|Winner of QF 1|Winner of QF 2|SF 1|Carrom 1|wait', 'Thu 31|6:00 pm|Winner of SF 1|Winner of SF 2|Final · best of 3|Carrom 1|wait'],
+      fd: ['Tue 29|6:00 pm|Rahul & Kandarp|Pranjal & Dhrimil|QF 1|Foosball 1|up', 'Tue 29|6:30 pm|Jay & Tilak|Raj & Akshay|QF 2|Foosball 1|up', 'Tue 29|7:00 pm|Niraj & Siddharth|Amit & Prince|QF 3|Foosball 1|up', 'Tue 29|7:30 pm|Dipali & Rutvi|Mihir & Priyank|QF 4|Foosball 1|up', 'Wed 30|7:00 pm|Winner of QF 1|Winner of QF 2|SF 1|Foosball 1|wait', 'Wed 30|7:30 pm|Winner of QF 3|Winner of QF 4|SF 2|Foosball 1|wait', 'Thu 31|8:00 pm|Winner of SF 1|Winner of SF 2|Final|Foosball 1|wait']
+    };
+    const CHIP = { done: ['Done', '#E8F6EC', '#1E6B30'], live: ['Live', '#FFECEC', '#B42323'], up: ['Upcoming', '#F6F7FA', '#4A5068'], wait: ['Waiting', '#F6F7FA', '#4A5068'] };
+    const toMin = (t) => { const [h, m] = t.replace(' pm', '').split(':').map(Number); return (h % 12 + 12) * 60 + m; };
+    const all = [];
+    Object.keys(raw).forEach((k) => raw[k].forEach((s) => {
+      const [day, time, a, b, round, venue, st, score, extra] = s.split('|');
+      all.push({ game: k, day, time, a, b, round, venue, st, score: st === 'done' || st === 'live' ? score : '', win: st === 'done' ? extra : '', liveNote: st === 'live' ? extra : '', min: toMin(time) });
+    }));
+    const tab = this.state.tab ?? this.props.tab ?? 'ttd';
+    const today = 'Mon 28';
+    const inTab = (m) => (tab === 'today' ? m.day === today : m.game === tab);
+    const order = ['Mon 28', 'Tue 29', 'Wed 30', 'Thu 31'];
+    const label = { 'Mon 28': 'Today · Mon 28 Dec', 'Tue 29': 'Tue 29 Dec', 'Wed 30': 'Wed 30 Dec', 'Thu 31': 'Thu 31 Dec' };
+    const tabKeys = ['today', 'tts', 'ttd', 'cs', 'cd', 'fd'];
+    const tabs = tabKeys.map((k) => {
+      const on = k === tab;
+      return { label: k === 'today' ? 'Today' : GAMES[k].name, current: on ? 'page' : 'false', weight: on ? 700 : 500, color: on ? '#1F2233' : '#5F6577', line: on ? 'inset 0 -3px 0 #3D50E1' : 'none', pick: () => this.setState({ tab: k, day: 'all' }) };
+    });
+    const tabDays = order.filter((d) => all.some((m) => inTab(m) && m.day === d));
+    const day = tabDays.includes(this.state.day) ? this.state.day : 'all';
+    const dayOpts = tab === 'today' ? [] : ['all', ...tabDays];
+    const days = dayOpts.map((d) => { const on = d === day; return { label: d === 'all' ? 'All days' : d === today ? 'Today' : d, on: on ? 'true' : 'false', bg: on ? '#1F2233' : '#FFFFFF', color: on ? '#FFFFFF' : '#1F2233', border: on ? '#1F2233' : '#E4E6EE', pick: () => this.setState({ day: d }) }; });
+    const shown = all.filter((m) => inTab(m) && (day === 'all' || m.day === day)).sort((x, y) => order.indexOf(x.day) - order.indexOf(y.day) || x.min - y.min);
+    const row = (m) => {
+      const c = CHIP[m.st]; const waitA = m.a.startsWith('Winner'); const waitB = m.b.startsWith('Winner');
+      return { ...m, chip: c[0], chipBg: c[1], chipColor: c[2], tag: tab === 'today' ? GAMES[m.game].short : '', tagBg: GAMES[m.game].tc[0], tagColor: GAMES[m.game].tc[1], wa: m.win === 'b' || waitA ? 500 : 700, wb: m.win === 'a' || waitB ? 500 : 700, nameColor: m.st === 'wait' ? '#4A5068' : '#1F2233', bg: 'transparent' };
+    };
+    const groups = order.filter((d) => shown.some((m) => m.day === d)).map((d) => ({ label: label[d], rows: shown.filter((m) => m.day === d).map(row) }));
+    const live = all.filter((m) => inTab(m) && m.st === 'live').map((m) => { const [sa, sb] = m.score.split('–'); return { ...m, sa, sb }; });
+    const g = tab === 'today' ? null : GAMES[tab];
+    return {
+      tabs, days, groups, live, empty: shown.length === 0, hasDays: days.length > 0,
+      hasLive: live.length > 0,
+      gameName: g ? g.name : 'Today · Mon 28 Dec',
+      gameLine: g ? g.line : 'Every game playing today, by time.',
+      csvLabel: g ? 'Download CSV · this game' : 'Download CSV · today',
+      printLabel: g ? 'Print this game' : 'Print today'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { csvCell, fixturesCsv, fixturesFileName } from "./fixtures-csv";
+import { csvCell, fixturesCsv, fixturesFileName, pickFixtures } from "./fixtures-csv";
 import type { FixtureRow, TournamentFixtures } from "./queries/site";
 
 const row = (over: Partial<FixtureRow>): FixtureRow => ({
@@ -15,6 +15,10 @@ const row = (over: Partial<FixtureRow>): FixtureRow => ({
   score: null,
   liveNow: null,
   winner: null,
+  winnerSide: null,
+  knownA: true,
+  knownB: true,
+  bestOf: 3,
   ...over,
 });
 
@@ -34,6 +38,8 @@ const data = (matches: FixtureRow[]): TournamentFixtures => ({
       status: "RUNNING",
       format: "KNOCKOUT",
       startsOn: null,
+      entries: 2,
+      playLine: "best of 3 rounds, final best of 5",
       matches,
     },
   ],
@@ -107,5 +113,51 @@ describe("fixtures CSV", () => {
       "th-office-games-dec-2026-fixtures.csv",
     );
     expect(fixturesFileName("···")).toBe("tournament-fixtures.csv");
+  });
+});
+
+describe("one tab's CSV (view-only link, 23 Dec)", () => {
+  const d = data([
+    row({ id: "today" }),
+    row({ id: "later", scheduledAt: new Date("2026-12-29T12:30:00Z") }),
+    row({ id: "unset", scheduledAt: null }),
+  ]);
+  const both = {
+    ...d,
+    games: [...d.games, { ...d.games[0]!, id: "g2", name: "Carrom doubles", matches: [row({})] }],
+  };
+
+  it("picks one game by its slug, and says when there's none", () => {
+    expect(pickFixtures(both, "carrom-doubles")!.games.map((g) => g.name)).toEqual([
+      "Carrom doubles",
+    ]);
+    expect(pickFixtures(both, "chess")).toBeNull();
+  });
+
+  it("today is every game's matches on the IST day", () => {
+    // 19:00 UTC on 27 Dec is already 28 Dec in India.
+    const t = pickFixtures(both, "today", new Date("2026-12-27T19:00:00Z"))!;
+    expect(t.games.map((g) => g.matches.length)).toEqual([1, 1]);
+  });
+
+  it("names the file after the game", () => {
+    expect(fixturesFileName("TH Khel Mahakumbh 2026", "carrom-doubles")).toBe(
+      "th-khel-mahakumbh-2026-carrom-doubles-fixtures.csv",
+    );
+  });
+
+  it("today reads by time across games", () => {
+    const at = (h: number) => new Date(Date.UTC(2026, 11, 28, h, 30));
+    const g = d.games[0]!;
+    const games = [
+      { ...g, name: "Table Tennis singles", matches: [row({ a: "Late", scheduledAt: at(14) })] },
+      { ...g, name: "Carrom doubles", matches: [row({ a: "Early", scheduledAt: at(12) })] },
+    ];
+    const csv = fixturesCsv(pickFixtures({ ...d, games }, "today", at(10))!);
+    expect(
+      lines(csv)
+        .slice(1)
+        .map((l) => l.split(",")[0]),
+    ).toEqual(["Carrom doubles", "Table Tennis singles"]);
   });
 });

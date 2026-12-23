@@ -1,0 +1,202 @@
+import { describe, expect, it } from "vitest";
+import type { FixtureGame, FixtureRow, TournamentFixtures } from "./queries/site";
+import { firstTab, shareTabs } from "./share-view";
+
+const now = new Date("2026-12-28T13:00:00Z"); // 6:30 pm IST, Mon 28 Dec
+const row = (over: Partial<FixtureRow>): FixtureRow => ({
+  id: "m",
+  a: "Rahul & Satyam",
+  b: "Dhruman & Tilak",
+  round: "R1 1",
+  venue: "Table 1",
+  scheduledAt: new Date("2026-12-28T12:30:00Z"),
+  status: "UPCOMING",
+  statusText: "Upcoming",
+  score: null,
+  liveNow: null,
+  winner: null,
+  winnerSide: null,
+  knownA: true,
+  knownB: true,
+  bestOf: 3,
+  ...over,
+});
+const game = (over: Partial<FixtureGame>): FixtureGame => ({
+  id: "g",
+  name: "Table Tennis doubles",
+  sport: "TABLE_TENNIS",
+  entryType: "DOUBLES",
+  status: "RUNNING",
+  format: "KNOCKOUT",
+  startsOn: null,
+  entries: 11,
+  playLine: "best of 3 rounds, final best of 5",
+  matches: [row({})],
+  ...over,
+});
+const tour = (games: FixtureGame[], over: Partial<TournamentFixtures> = {}) => ({
+  id: "t",
+  name: "TH Khel Mahakumbh 2026",
+  startsOn: new Date("2026-12-28"),
+  endsOn: new Date("2026-12-31"),
+  status: "RUNNING" as const,
+  anyLive: false,
+  games,
+  ...over,
+});
+const carrom = (matches: FixtureRow[]) =>
+  game({
+    name: "Carrom doubles",
+    sport: "CARROM",
+    entries: 14,
+    playLine: "pick the winner · 1 round, semis and final best of 3",
+    matches,
+  });
+
+describe("view-only link tabs", () => {
+  it("Today first, then a tab per game in the mock's order", () => {
+    const foos = game({ name: "Foosball doubles", sport: "FOOSBALL" });
+    expect(shareTabs(tour([foos, carrom([row({})]), game({})]), now).map((t) => t.label)).toEqual([
+      "Today",
+      "Table Tennis doubles",
+      "Carrom doubles",
+      "Foosball doubles",
+    ]);
+  });
+
+  it("the game line names pairs, match length and every place once", () => {
+    const [, tt, c] = shareTabs(
+      tour([game({}), carrom([row({ venue: "Carrom 2" }), row({ venue: "Carrom 1" })])]),
+      now,
+    );
+    expect(tt!.line).toBe("Knockout · 11 pairs · best of 3 rounds, final best of 5 · Table 1");
+    expect(tt!.places).toBe(false);
+    expect(c!.line).toBe(
+      "Knockout · 14 pairs · pick the winner · 1 round, semis and final best of 3 · Carrom 1, Carrom 2",
+    );
+    expect(c!.places).toBe(true);
+  });
+
+  it("splits a game by day, with short day buttons", () => {
+    const [today, tt] = shareTabs(
+      tour([
+        game({
+          matches: [
+            row({}),
+            row({ scheduledAt: new Date("2026-12-29T12:30:00Z") }),
+            row({ scheduledAt: null }),
+          ],
+        }),
+      ]),
+      now,
+    );
+    expect(tt!.days.map((d) => [d.chip, d.title])).toEqual([
+      ["Today", "Today · Mon 28 Dec"],
+      ["Tue 29", "Tue 29 Dec"],
+      ["No time yet", "Time to be set"],
+    ]);
+    expect(today!.days.flatMap((d) => d.rows)).toHaveLength(1);
+  });
+
+  it("bold is for known sides that haven't lost", () => {
+    const [, tt] = shareTabs(
+      tour([
+        game({
+          matches: [
+            row({
+              status: "DONE",
+              statusText: "Done · 2–0",
+              score: "2–0",
+              winner: "Rahul & Satyam",
+              winnerSide: "A",
+            }),
+            row({ status: "WAITING", b: "Winner of R1 2", knownB: false }),
+            row({
+              status: "WALKOVER",
+              statusText: "Walkover · Dhruman & Tilak withdrew",
+              winner: "Rahul & Satyam",
+              winnerSide: "A",
+            }),
+            row({ status: "WALKOVER", statusText: "Walkover · Neither turned up" }),
+            row({ statusText: "Upcoming · Waiting for the organiser" }),
+            row({ round: "Final", bestOf: 5 }),
+          ],
+        }),
+      ]),
+      now,
+    );
+    const rows = tt!.days[0]!.rows;
+    expect(rows.map((r) => [r.boldA, r.boldB])).toEqual([
+      [true, false],
+      [true, false],
+      [true, false],
+      [false, false],
+      [true, true],
+      [true, true],
+    ]);
+    expect(rows.map((r) => r.note)).toEqual([
+      "",
+      "",
+      "Dhruman & Tilak withdrew",
+      "Neither turned up",
+      "Waiting for the organiser",
+      "",
+    ]);
+    expect(rows[5]!.round).toBe("Final · best of 5");
+  });
+
+  it("live cards split the score and say the round in play", () => {
+    const live = { status: "LIVE" as const, score: "1–0" };
+    const [today, tt, c] = shareTabs(
+      tour([
+        game({ matches: [row({ ...live, liveNow: "Round 2 · 7–5" })] }),
+        carrom([row({ ...live, score: "0–0", liveNow: "Round 1" })]),
+      ]),
+      now,
+    );
+    expect(tt!.live[0]).toMatchObject({ scoreA: "1", scoreB: "0", now: "Round 2 · 7–5" });
+    expect(c!.live[0]).toMatchObject({ scoreA: "0", scoreB: "0", now: "Round 1 in play" });
+    expect(today!.live.map((m) => m.tag.text)).toEqual(["TT doubles", "Carrom doubles"]);
+  });
+
+  it("before it starts: Today says what's next, and the first game opens", () => {
+    const tabs = shareTabs(tour([game({})]), new Date("2026-12-23T05:00:00Z"));
+    expect(tabs[0]!.empty).toBe("No matches today. The next is Mon 28 Dec, 6:00 pm.");
+    expect(firstTab(tabs)).toBe("table-tennis-doubles");
+  });
+
+  it("opens the tab in the address, else Today, and has no Today once ended", () => {
+    const tabs = shareTabs(tour([game({}), carrom([row({})])]), now);
+    expect(firstTab(tabs)).toBe("today");
+    expect(firstTab(tabs, "carrom-doubles")).toBe("carrom-doubles");
+    expect(firstTab(tabs, "nope")).toBe("today");
+    expect(shareTabs(tour([game({})], { status: "ENDED" }), now)[0]!.label).toBe(
+      "Table Tennis doubles",
+    );
+  });
+
+  it("a game with no fixtures says when it starts", () => {
+    const [, tt] = shareTabs(tour([game({ matches: [], startsOn: new Date("2026-12-28") })]), now);
+    expect(tt!.line).toBe("");
+    expect(tt!.empty).toBe("Fixtures aren't out yet. It starts Mon 28 Dec.");
+  });
+
+  it("marks the winner by side, even when both sides read the same", () => {
+    const raj = {
+      status: "DONE" as const,
+      a: "Raj",
+      b: "Raj",
+      winner: "Raj",
+      winnerSide: "B" as const,
+    };
+    const [, tt] = shareTabs(tour([game({ matches: [row(raj)] })]), now);
+    expect([tt!.days[0]!.rows[0]!.boldA, tt!.days[0]!.rows[0]!.boldB]).toEqual([false, true]);
+  });
+
+  it("a live match is in Today's list, whichever day it was set for", () => {
+    const early = row({ status: "LIVE", scheduledAt: new Date("2026-12-29T12:30:00Z") });
+    const [today] = shareTabs(tour([game({ matches: [early] })]), now);
+    expect(today!.live).toHaveLength(1);
+    expect(today!.days.map((d) => d.title)).toEqual(["Tue 29 Dec"]);
+  });
+});

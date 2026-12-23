@@ -599,6 +599,31 @@
 "h": 1240,
 "title": "Admin · no-show decision",
 "page": "admin-m"
+},
+"Share-Fixtures.dc.html": {
+"x": 0,
+"y": 3580,
+"w": 1440,
+"h": 1700,
+"title": "View-only link · tabs per game",
+"expand": "fill",
+"page": "site"
+},
+"Share-Print.dc.html": {
+"x": 1520,
+"y": 3580,
+"w": 794,
+"h": 1123,
+"title": "View-only link · print, A4",
+"page": "site"
+},
+"M-Share-Fixtures.dc.html": {
+"x": 0,
+"y": 1380,
+"w": 390,
+"h": 2420,
+"title": "View-only link · phone",
+"page": "site-m"
 }
 },
 "order": [
@@ -667,7 +692,10 @@
 "Admin-EditTournament.dc.html",
 "Admin-NoShow.dc.html",
 "M-Admin-EditTournament.dc.html",
-"M-Admin-NoShow.dc.html"
+"M-Admin-NoShow.dc.html",
+"Share-Fixtures.dc.html",
+"Share-Print.dc.html",
+"M-Share-Fixtures.dc.html"
 ],
 "notes": {
 "t-later": {

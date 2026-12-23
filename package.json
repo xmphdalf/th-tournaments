@@ -23,7 +23,8 @@
     "account:create": "node --import tsx scripts/provision-account.ts",
     "cricket:import": "node --disable-warning=ExperimentalWarning --import tsx scripts/import-cricket-history.ts",
     "db:deploy": "prisma migrate deploy",
-    "release": "npm run db:deploy && npm run account:create -- --bootstrap && npm run cricket:import -- --from-env --apply"
+    "release": "npm run db:deploy && npm run account:create -- --bootstrap && npm run cricket:import -- --from-env --apply",
+    "test:share-page": "node --import tsx tests/share-page.browser.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -45,6 +46,7 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^10.16.0",
     "eslint-config-next": "^16.5.0",
+    "playwright-core": "^1.66.1",
     "prettier": "^3.10.2",
     "prisma": "^7.10.1",
     "tailwindcss": "^4.3.5",

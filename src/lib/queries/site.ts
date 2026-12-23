@@ -14,7 +14,9 @@ import {
   tournamentStatus,
 } from "@/lib/format";
 import { SPORT_NAME, SPORT_ORDER, gameName } from "@/lib/games";
-import { matchRulesOf, rulesOf, rulesText } from "@/lib/scoring/rules";
+import { firstName } from "@/components/admin/names";
+import { refreshNameContext } from "@/lib/name-context";
+import { matchRulesOf, playLine, rulesOf, rulesText } from "@/lib/scoring/rules";
 import type { CarromRound, Score } from "@/lib/scoring/reduce";
 import { computeStandings, type StandingsRow } from "@/lib/standings";
 
@@ -24,8 +26,6 @@ import { computeStandings, type StandingsRow } from "@/lib/standings";
 
 type Member = { person: { name: string } };
 type EntryRow = { id: string; members: Member[] } | null;
-
-const firstName = (name: string) => name.split(/\s+/)[0] ?? name;
 
 /** "Dev", "Meera & Aditya": members' first names, as the mocks show them. */
 export function entryName(entry: EntryRow): string | null {
@@ -793,6 +793,11 @@ export type FixtureRow = {
   /** A live match's round in play and its points: "Round 2 · 7–5" ("Round 2" for pick-the-winner carrom). */
   liveNow: string | null;
   winner: string | null;
+  winnerSide: "A" | "B" | null;
+  /** False while a side is still "Winner of QF 2". */
+  knownA: boolean;
+  knownB: boolean;
+  bestOf: number;
 };
 
 export type FixtureGame = {
@@ -804,6 +809,10 @@ export type FixtureGame = {
   status: string;
   format: string | null;
   startsOn: Date | null;
+  /** Players or pairs in the draw. */
+  entries: number;
+  /** "best of 3 rounds, final best of 5", "pick the winner · 1 round, …" (the link's game line). */
+  playLine: string;
   matches: FixtureRow[];
 };
 
@@ -839,14 +848,13 @@ function fixtureRow(m: MatchBase, sport: Sport, now: Date): FixtureRow {
     const roundNo = score.current ? score.games.length + 1 : Math.max(score.games.length, 1);
     liveNow = picks(sport, m.rules) ? `Round ${roundNo}` : `Round ${roundNo} · ${cur.a}–${cur.b}`;
   }
-  const winner =
-    isFinished(m.status) && m.winnerEntryId
-      ? m.winnerEntryId === m.entryAId
-        ? row.a
-        : m.winnerEntryId === m.entryBId
-          ? row.b
-          : null
-      : null;
+  const winnerSide = !isFinished(m.status)
+    ? null
+    : m.winnerEntryId && m.winnerEntryId === m.entryAId
+      ? "A"
+      : m.winnerEntryId && m.winnerEntryId === m.entryBId
+        ? "B"
+        : null;
   return {
     id: m.id,
     a: row.a,
@@ -855,10 +863,19 @@ function fixtureRow(m: MatchBase, sport: Sport, now: Date): FixtureRow {
     venue: m.venue,
     scheduledAt: m.scheduledAt,
     status: m.status,
-    statusText: m.status === "WALKOVER" ? `Walkover · ${walkoverWords(m)}` : row.statusText,
+    statusText:
+      m.status === "WALKOVER"
+        ? `Walkover · ${walkoverWords(m)}`
+        : m.status === "UPCOMING" && m.noShowAt
+          ? "Upcoming · Waiting for the organiser" // §9: until the admin decides a no-show
+          : row.statusText,
     score: m.status === "LIVE" || m.status === "DONE" ? `${ga}–${gb}` : null,
     liveNow,
-    winner,
+    winner: winnerSide && (winnerSide === "A" ? row.a : row.b),
+    winnerSide,
+    knownA: m.entryAId !== null,
+    knownB: m.entryBId !== null,
+    bestOf: m.bestOf,
   };
 }
 
@@ -871,6 +888,7 @@ export async function getTournamentFixtures(
   where: { id: string } | { shareCode: string },
   now = new Date(),
 ): Promise<TournamentFixtures | null> {
+  await refreshNameContext(); // the link is opened without signing in: "Raj N." here too
   const t = await db.tournament.findUnique({
     where,
     select: {
@@ -886,6 +904,7 @@ export async function getTournamentFixtures(
           entryType: true,
           status: true,
           format: true,
+          rules: true,
           startsOn: true,
           matches: { select: matchSelect },
         },
@@ -909,6 +928,8 @@ export async function getTournamentFixtures(
       status: g.status,
       format: g.format,
       startsOn: g.startsOn,
+      entries: new Set(g.matches.flatMap((m) => [m.entryAId, m.entryBId]).filter(Boolean)).size,
+      playLine: g.sport === "CRICKET" ? "" : playLine(g.sport, rulesOf(g.sport, g.rules), g.format),
       matches: (g.matches as MatchBase[])
         .sort(fixtureOrder)
         .map((m) => fixtureRow(m, g.sport, now)),

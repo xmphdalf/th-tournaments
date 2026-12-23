@@ -3,7 +3,7 @@
  * Same facts as the view-only link: first names, times and places in IST, and results.
  */
 import { formatDate, formatTime, istDayKey } from "@/lib/format";
-import type { TournamentFixtures } from "@/lib/queries/site";
+import type { FixtureGame, FixtureRow, TournamentFixtures } from "@/lib/queries/site";
 
 const STATUS: Record<string, string> = {
   LIVE: "Live",
@@ -38,15 +38,57 @@ export function csvCell(value: string | null | undefined): string {
   return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
-/** "th-office-games-dec-2026-fixtures.csv" */
-export function fixturesFileName(name: string): string {
-  const slug = name
+/** "Table Tennis doubles" → "table-tennis-doubles". */
+export function slug(name: string): string {
+  return name
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
-  return `${slug || "tournament"}-fixtures.csv`;
+}
+
+/** "th-office-games-dec-2026-fixtures.csv", or "…-table-tennis-doubles-fixtures.csv" for a part. */
+export function fixturesFileName(name: string, part?: string): string {
+  return `${[slug(name) || "tournament", part].filter(Boolean).join("-")}-fixtures.csv`;
+}
+
+export type FixtureItem = { m: FixtureRow; g: FixtureGame };
+
+/**
+ * Every game's matches today (IST), by time. A live match is always one of them, whichever day it
+ * was set for: it can start early, or run past midnight.
+ */
+export function playingToday(games: FixtureGame[], now = new Date()): FixtureItem[] {
+  const today = istDayKey(now);
+  const at = (d: Date | null) => d?.getTime() ?? Infinity;
+  return games
+    .flatMap((g) => g.matches.map((m) => ({ m, g })))
+    .filter(({ m }) => m.status === "LIVE" || (m.scheduledAt && istDayKey(m.scheduledAt) === today))
+    .sort((x, y) => {
+      const [a, b] = [at(x.m.scheduledAt), at(y.m.scheduledAt)];
+      return a === b ? 0 : a - b;
+    });
+}
+
+/**
+ * One tab's fixtures on the view-only link (23 Dec): one game by its slug, or "today" (every game's
+ * matches today, IST). Null when there's no such game.
+ */
+export function pickFixtures(
+  data: TournamentFixtures,
+  part: string,
+  now = new Date(),
+): TournamentFixtures | null {
+  if (part === "today") {
+    // One entry per match, so the file reads by time, as the tab does.
+    return {
+      ...data,
+      games: playingToday(data.games, now).map(({ m, g }) => ({ ...g, matches: [m] })),
+    };
+  }
+  const games = data.games.filter((g) => slug(g.name) === part);
+  return games.length ? { ...data, games } : null;
 }
 
 export function fixturesCsv(data: TournamentFixtures): string {

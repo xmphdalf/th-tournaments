@@ -29,6 +29,7 @@ import {
   rulesSchema,
   rulesText,
   setupRulesOf,
+  playLine,
 } from "./rules";
 
 const SPORTS = ["TABLE_TENNIS", "PICKLEBALL", "FOOSBALL", "CARROM"] as const;
@@ -251,7 +252,12 @@ describe("carrom: pick the winner and semi-finals (10 Dec)", () => {
   });
 
   it("an edited result is 1–0 per round", () => {
-    expect(pickRoundsOk([{ a: 1, b: 0 }, { a: 0, b: 1 }])).toBe(true);
+    expect(
+      pickRoundsOk([
+        { a: 1, b: 0 },
+        { a: 0, b: 1 },
+      ]),
+    ).toBe(true);
     expect(pickRoundsOk([{ a: 7, b: 0 }])).toBe(false);
     expect(pickRoundsOk([{ a: 1, b: 1 }])).toBe(false);
   });
@@ -303,5 +309,39 @@ describe("carrom: pick the winner and semi-finals (10 Dec)", () => {
         ev(2, { type: "POINT", side: "A" }),
       ]),
     ).toThrow();
+  });
+});
+
+describe("playLine: the view-only link's game line", () => {
+  const line = (
+    sport: Parameters<typeof newGameRules>[0],
+    format: Parameters<typeof playLine>[2],
+  ) => playLine(sport, newGameRules(sport), format);
+
+  it("says how long matches are, per sport", () => {
+    expect(line("TABLE_TENNIS", "KNOCKOUT")).toBe("best of 3 rounds, final best of 5");
+    expect(line("CARROM", "KNOCKOUT")).toBe("pick the winner · 1 round, semis and final best of 3");
+    expect(line("FOOSBALL", "KNOCKOUT")).toBe("best of 3, decider to 8");
+  });
+
+  it("leaves out picking the winner when carrom counts points", () => {
+    expect(playLine("CARROM", defaultRules("CARROM"), "KNOCKOUT")).toBe("best of 3");
+  });
+
+  it("names the groups when the game has them", () => {
+    expect(line("TABLE_TENNIS", "GROUPS_THEN_KNOCKOUT")).toMatch(/^groups 1 round, knockout /);
+  });
+
+  it("names only the stages the format has", () => {
+    expect(line("TABLE_TENNIS", "ROUND_ROBIN")).toBe("1 round");
+    expect(line("TABLE_TENNIS", "GROUPS")).toBe("1 round");
+    expect(line("TABLE_TENNIS", "ROUND_ROBIN_THEN_FINAL")).toBe("1 round, final best of 5");
+    expect(line("CARROM", "ROUND_ROBIN_THEN_FINAL")).toBe("pick the winner · best of 3");
+  });
+
+  it("says 1 round, never best of 1", () => {
+    const bestOf = { group: 1, knockout: 1, semi: 1, final: 1 };
+    for (const sport of ["TABLE_TENNIS", "FOOSBALL", "PICKLEBALL"] as const)
+      expect(playLine(sport, { ...newGameRules(sport), bestOf }, "KNOCKOUT")).toBe("1 round");
   });
 });
