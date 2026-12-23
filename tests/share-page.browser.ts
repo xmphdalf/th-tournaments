@@ -14,8 +14,9 @@ import { differences, drawMock, texts } from "./share-page/mock";
 const PORT = Number(process.env.SHARE_TEST_PORT ?? 3117);
 const ORIGIN = `http://localhost:${PORT}`;
 const url = (code = CODE, query = "") => `${ORIGIN}/share/${code}${query}`;
-// One font on both sides, so only the layout is compared.
-const FONT = "*{font-family:Inter,Arial,sans-serif!important} nextjs-portal{display:none}";
+// One font on both sides, so only the layout is compared. Not Inter: the app downloads its own copy
+// under that name, but the mock would only have it where it's installed (not on CI).
+const FONT = "*{font-family:Arial,sans-serif!important} nextjs-portal{display:none}";
 const TABS = {
   today: "today",
   tts: "table-tennis-singles",
