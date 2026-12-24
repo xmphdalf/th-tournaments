@@ -19,11 +19,11 @@ export function devLoginEnabled(): boolean {
 
 /** Seeded accounts (prisma/seed.ts). `viewer` has no Person row: signed in, not registered. */
 export const DEV_USERS = {
-  viewer: { email: "sneha@techholding.co", name: "Sneha Nambiar" }, // Viewer, not enrolled
-  player: { email: "isha@techholding.co", name: "Isha Verma" }, // Player: live match, carrom match coming up
-  scorer: { email: "neha@techholding.co", name: "Neha Joshi" }, // Scorer + Player, has matches
-  admin: { email: "kaushik@techholding.co", name: "Kaushik Shah" }, // Admin + Player
-  ritu: { email: "ritu@techholding.co", name: "Ritu Kapoor" }, // In the scorer pool, no matches yet
+  viewer: { email: "sneha@example.com", name: "Sneha Nambiar" }, // Viewer, not enrolled
+  player: { email: "isha@example.com", name: "Isha Verma" }, // Player: live match, carrom match coming up
+  scorer: { email: "neha@example.com", name: "Neha Joshi" }, // Scorer + Player, has matches
+  admin: { email: "kaushik@example.com", name: "Kaushik Shah" }, // Admin + Player
+  ritu: { email: "ritu@example.com", name: "Ritu Kapoor" }, // In the scorer pool, no matches yet
 } as const;
 
 export type DevRole = keyof typeof DEV_USERS;

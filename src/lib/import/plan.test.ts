@@ -6,14 +6,14 @@ const HEADER =
 
 const csv = [
   HEADER,
-  '2026/11/20 10:00:00 AM GMT+5:30,Rohan Kumar,rohan@techholding.co,M,900,"Table Tennis (Doubles), Foosball",Kabir,,,No',
-  "2026/11/20 10:05:00 AM GMT+5:30,Kabir Bose,kabir@techholding.co,M,901,Table Tennis (Doubles),Rohan,,,",
-  "2026/11/20 10:06:00 AM GMT+5:30,Dev Mehta,dev@techholding.co,M,902,Table Tennis (Doubles),,,,Yes",
-  "2026/11/20 11:00:00 AM GMT+5:30,Priya Nair,priya@techholding.co,F,903,Carrom (Singles),,,,",
+  '2026/11/20 10:00:00 AM GMT+5:30,Rohan Kumar,rohan@example.com,M,900,"Table Tennis (Doubles), Foosball",Kabir,,,No',
+  "2026/11/20 10:05:00 AM GMT+5:30,Kabir Bose,kabir@example.com,M,901,Table Tennis (Doubles),Rohan,,,",
+  "2026/11/20 10:06:00 AM GMT+5:30,Dev Mehta,dev@example.com,M,902,Table Tennis (Doubles),,,,Yes",
+  "2026/11/20 11:00:00 AM GMT+5:30,Priya Nair,priya@example.com,F,903,Carrom (Singles),,,,",
   "2026/11/20 09:00:00 AM GMT+5:30,Harsh Patel,harsh.p@gmail.com,M,904,Foosball,,,,",
-  "not a date,No Time,notime@techholding.co,M,905,Foosball,,,,",
-  "2026/11/20 09:00:00 AM GMT+5:30,,noname@techholding.co,M,906,Foosball,,,,",
-  "2026/11/22 09:00:00 AM GMT+5:30,Priya Nair,PRIYA@techholding.co,F,903,Carrom (Singles),,,,",
+  "not a date,No Time,notime@example.com,M,905,Foosball,,,,",
+  "2026/11/20 09:00:00 AM GMT+5:30,,noname@example.com,M,906,Foosball,,,,",
+  "2026/11/22 09:00:00 AM GMT+5:30,Priya Nair,PRIYA@example.com,F,903,Carrom (Singles),,,,",
 ].join("\n");
 
 describe("parseSubmittedAt", () => {
@@ -28,31 +28,31 @@ describe("parseSubmittedAt", () => {
 });
 
 describe("planImport", () => {
-  const plan = planImport(csv, "techholding.co");
+  const plan = planImport(csv, "example.com");
 
   it("keeps one person per email and the latest submission", () => {
     expect(plan.responses).toBe(8);
     expect(plan.people.map((p) => p.email).sort()).toEqual([
-      "dev@techholding.co",
+      "dev@example.com",
       "harsh.p@gmail.com",
-      "kabir@techholding.co",
-      "priya@techholding.co",
-      "rohan@techholding.co",
+      "kabir@example.com",
+      "priya@example.com",
+      "rohan@example.com",
     ]);
     expect(
-      plan.people.find((p) => p.email === "priya@techholding.co")?.submittedAt.toISOString(),
+      plan.people.find((p) => p.email === "priya@example.com")?.submittedAt.toISOString(),
     ).toBe("2026-11-22T03:30:00.000Z");
   });
 
   it("lists bad rows instead of failing the file", () => {
     expect(plan.badRows).toEqual([
-      { email: "notime@techholding.co", name: "No Time (row 7)", reason: "No valid timestamp" },
-      { email: "noname@techholding.co", name: "noname@techholding.co (row 8)", reason: "No name" },
+      { email: "notime@example.com", name: "No Time (row 7)", reason: "No valid timestamp" },
+      { email: "noname@example.com", name: "noname@example.com (row 8)", reason: "No name" },
     ]);
   });
 
   it("carries the ticked games with the partner as typed", () => {
-    const rohan = plan.people.find((p) => p.email === "rohan@techholding.co");
+    const rohan = plan.people.find((p) => p.email === "rohan@example.com");
     expect(rohan?.games).toEqual([
       { event: "TT_DOUBLES", partnerText: "Kabir" },
       { event: "FOOSBALL_SINGLES", partnerText: null },

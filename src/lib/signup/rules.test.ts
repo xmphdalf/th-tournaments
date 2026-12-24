@@ -18,7 +18,7 @@ import {
 const person = (id: string, name: string, events: SignupPerson["events"]): SignupPerson => ({
   id,
   name,
-  email: `${id}@techholding.co`,
+  email: `${id}@example.com`,
   aliases: [],
   events,
 });
@@ -72,18 +72,18 @@ describe("codes and links", () => {
   });
 });
 
-describe("Slack message", () => {
+describe("group chat message", () => {
   it("names the tournament, sports, link and closing time", () => {
     expect(
       announcement({
-        name: "TH Khel Mahakumbh 2026",
+        name: "Winter Games 2026",
         dates: "28 – 31 Dec",
         sports: ["TABLE_TENNIS", "CARROM"],
-        link: "https://th.example/join/abc234",
+        link: "https://play.example/join/abc234",
         closesAt: new Date("2026-12-27T12:30:00Z"),
       }),
     ).toBe(
-      "TH Khel Mahakumbh 2026 is on, 28 to 31 Dec. Table Tennis and Carrom. Sign up on one page, it takes a minute: https://th.example/join/abc234. Sign-ups close Sun 27 Dec, 6 pm.",
+      "Winter Games 2026 is on, 28 to 31 Dec. Table Tennis and Carrom. Sign up on one page, it takes a minute: https://play.example/join/abc234. Sign-ups close Sun 27 Dec, 6 pm.",
     );
   });
 });
@@ -97,21 +97,17 @@ describe("events and names", () => {
     ]);
     expect(eventsFor(["FOOSBALL"])).toEqual(["FOOSBALL_SINGLES", "FOOSBALL_DOUBLES"]);
     expect(firstName("Rohan Mehta")).toBe("Rohan");
-    expect(firstName("rohan@techholding.co")).toBe("rohan");
+    expect(firstName("rohan@example.com")).toBe("rohan");
   });
 });
 
 describe("pairs and game status", () => {
   const ada = person("ada", "Ada Shah", [
-    { event: "TT_DOUBLES", partnerText: "bea@techholding.co" },
+    { event: "TT_DOUBLES", partnerText: "bea@example.com" },
     { event: "TT_SINGLES", partnerText: null },
   ]);
-  const bea = person("bea", "Bea Rao", [
-    { event: "TT_DOUBLES", partnerText: "ada@techholding.co" },
-  ]);
-  const cid = person("cid", "Cid Jain", [
-    { event: "TT_DOUBLES", partnerText: "bea@techholding.co" },
-  ]);
+  const bea = person("bea", "Bea Rao", [{ event: "TT_DOUBLES", partnerText: "ada@example.com" }]);
+  const cid = person("cid", "Cid Jain", [{ event: "TT_DOUBLES", partnerText: "bea@example.com" }]);
   const dee = person("dee", "Dee Iyer", [{ event: "TT_DOUBLES", partnerText: null }]);
   const pairs = pairsByEvent([ada, bea, cid, dee]);
   const requests = [
@@ -120,7 +116,7 @@ describe("pairs and game status", () => {
       event: "TT_DOUBLES" as const,
       fromId: "cid",
       toId: "bea",
-      toEmail: "bea@techholding.co",
+      toEmail: "bea@example.com",
     },
   ];
   const nameOf = (id: string | null, email: string) =>
@@ -147,7 +143,7 @@ describe("pairs and game status", () => {
     expect(status("dee", "TT_DOUBLES")).toEqual({ kind: "LOOKING" });
   });
   it("finds a partner by an old email too", () => {
-    const old = { ...bea, email: "bea.new@techholding.co", aliases: ["bea@techholding.co"] };
+    const old = { ...bea, email: "bea.new@example.com", aliases: ["bea@example.com"] };
     expect(pairsByEvent([ada, old]).get("TT_DOUBLES")?.get("ada")?.id).toBe("bea");
   });
 });

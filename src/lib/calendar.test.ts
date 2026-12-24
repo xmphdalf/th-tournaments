@@ -8,7 +8,7 @@ import {
 } from "./calendar";
 
 const ev: CalendarEvent = {
-  uid: "m1@th-tournaments",
+  uid: "m1@tournaments",
   title: "Table Tennis singles · QF 2 · Kaushik vs Mihir",
   // Thu 3 Dec, 1:00 pm IST
   start: new Date("2026-12-03T07:30:00Z"),
@@ -40,7 +40,7 @@ describe("icsFile", () => {
     expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
     expect(ics).toContain("DTSTART:20261203T073000Z\r\n");
     expect(ics).toContain("DTEND:20261203T080000Z\r\n");
-    expect(ics).toContain("UID:m1@th-tournaments\r\n");
+    expect(ics).toContain("UID:m1@tournaments\r\n");
   });
   it("escapes semicolons", () => {
     expect(icsFile({ ...ev, location: "Table 1; near the lift" })).toContain(
@@ -60,9 +60,9 @@ describe("icsFile", () => {
 
 describe("icsFeed", () => {
   it("holds every event under one calendar name", () => {
-    const feed = icsFeed("TH Tournaments · Kaushik", [ev, { ...ev, uid: "m2@th-tournaments" }]);
+    const feed = icsFeed("Tournaments · Kaushik", [ev, { ...ev, uid: "m2@tournaments" }]);
     expect(feed.match(/BEGIN:VEVENT/g)).toHaveLength(2);
-    expect(feed).toContain("X-WR-CALNAME:TH Tournaments · Kaushik\r\n");
+    expect(feed).toContain("X-WR-CALNAME:Tournaments · Kaushik\r\n");
     expect(feed).toContain("REFRESH-INTERVAL;VALUE=DURATION:PT1H\r\n");
   });
   it("is still a calendar with no events", () => {
@@ -72,8 +72,10 @@ describe("icsFeed", () => {
 
 describe("subscribeLinks", () => {
   it("uses webcal for Apple and Google's add-by-URL", () => {
-    const l = subscribeLinks("https://th.example/api/calendar/abc");
-    expect(l.apple).toBe("webcal://th.example/api/calendar/abc");
-    expect(new URL(l.google).searchParams.get("cid")).toBe("webcal://th.example/api/calendar/abc");
+    const l = subscribeLinks("https://play.example/api/calendar/abc");
+    expect(l.apple).toBe("webcal://play.example/api/calendar/abc");
+    expect(new URL(l.google).searchParams.get("cid")).toBe(
+      "webcal://play.example/api/calendar/abc",
+    );
   });
 });

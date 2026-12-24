@@ -29,7 +29,7 @@ const row = (over: Partial<FixtureRow>): FixtureRow => ({
 
 const data = (matches: FixtureRow[]): TournamentFixtures => ({
   id: "t",
-  name: "TH Khel Mahakumbh 2026",
+  name: "Winter Games 2026",
   startsOn: new Date("2026-12-28"),
   endsOn: new Date("2026-12-31"),
   status: "RUNNING",
@@ -114,9 +114,7 @@ describe("fixtures CSV", () => {
   });
 
   it("names the file after the tournament", () => {
-    expect(fixturesFileName("TH Office Games · Dec 2026")).toBe(
-      "th-office-games-dec-2026-fixtures.csv",
-    );
+    expect(fixturesFileName("Office Games · Dec 2026")).toBe("office-games-dec-2026-fixtures.csv");
     expect(fixturesFileName("···")).toBe("tournament-fixtures.csv");
   });
 });
@@ -146,8 +144,8 @@ describe("one tab's CSV (view-only link, 23 Dec)", () => {
   });
 
   it("names the file after the game", () => {
-    expect(fixturesFileName("TH Khel Mahakumbh 2026", "carrom-doubles")).toBe(
-      "th-khel-mahakumbh-2026-carrom-doubles-fixtures.csv",
+    expect(fixturesFileName("Winter Games 2026", "carrom-doubles")).toBe(
+      "winter-games-2026-carrom-doubles-fixtures.csv",
     );
   });
 

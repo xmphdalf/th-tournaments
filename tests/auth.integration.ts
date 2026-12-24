@@ -1,3 +1,4 @@
+import "./setup-env";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -40,25 +41,25 @@ async function run() {
   // Any work email can sign up (a Viewer until registered); an admin's email can't.
   const member = await auth.handler(
     request("/api/auth/sign-up/email", "POST", "", {
-      email: "new.member@techholding.co",
+      email: "new.member@example.com",
       name: "New Member",
       password,
     }),
   );
   assert.equal(member.status, 200);
   await db.person.create({
-    data: { email: "boss@techholding.co", name: "Boss", isAdmin: true },
+    data: { email: "boss@example.com", name: "Boss", isAdmin: true },
   });
   const boss = await auth.handler(
     request("/api/auth/sign-up/email", "POST", "", {
-      email: "boss@techholding.co",
+      email: "boss@example.com",
       name: "Not the boss",
       password,
     }),
   );
   assert.equal(boss.status, 403);
-  await db.user.deleteMany({ where: { email: "new.member@techholding.co" } });
-  await db.person.deleteMany({ where: { email: "boss@techholding.co" } });
+  await db.user.deleteMany({ where: { email: "new.member@example.com" } });
+  await db.person.deleteMany({ where: { email: "boss@example.com" } });
   const identities: Record<string, { cookie: string; id: string }> = {};
   for (const role of ["admin", "scorer", "viewer"]) {
     const email = role + "@pilot.test";
@@ -98,7 +99,7 @@ async function run() {
   );
   const foreign = request("/api/people", "POST", admin.cookie, {
     name: "Unexpected",
-    email: "extra@techholding.co",
+    email: "extra@example.com",
   });
   foreign.headers.set("origin", "https://elsewhere.example");
   assert.equal((await addScorer(foreign)).status, 403);

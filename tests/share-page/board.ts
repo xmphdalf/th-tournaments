@@ -104,7 +104,7 @@ export async function addMatch(
     if (side.startsWith(">")) return null;
     const people = [];
     for (const name of side.split(" & ")) {
-      const email = `${name.toLowerCase().replace(/ /g, ".")}@techholding.co`;
+      const email = `${name.toLowerCase().replace(/ /g, ".")}@example.com`;
       people.push(
         await db.person.upsert({
           where: { email },
@@ -194,13 +194,13 @@ export async function makeBoard() {
   // Made first, because the app reads who shares a name at most every 30 seconds.
   await db.person.createMany({
     data: [
-      { name: "Zed Navasen", email: "zed.nava@techholding.co" },
-      { name: "Zed Lakhasen", email: "zed.lakha@techholding.co" },
+      { name: "Zed Navasen", email: "zed.nava@example.com" },
+      { name: "Zed Lakhasen", email: "zed.lakha@example.com" },
     ],
   });
   const t = await db.tournament.create({
     data: {
-      name: "TH Khel Mahakumbh · Dec 2026",
+      name: "Winter Games · Dec 2026",
       startsOn: new Date("2026-12-28"),
       endsOn: new Date("2026-12-31"),
       sports: ["TABLE_TENNIS", "CARROM", "FOOSBALL"],

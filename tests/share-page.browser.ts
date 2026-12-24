@@ -236,7 +236,7 @@ async function suite() {
     await page.getByRole("button", { name: "Print this game" }).locator("visible=true").click();
     assert.equal(
       await page.locator("body").getAttribute("data-printed"),
-      "th-khel-mahakumbh-dec-2026-carrom-doubles-fixtures",
+      "winter-games-dec-2026-carrom-doubles-fixtures",
     );
     assert.equal(await page.title(), title, "the page gets its own title back");
   });
@@ -451,7 +451,7 @@ async function suite() {
 
   await test("a surname, email or phone finds nobody", async (page) => {
     await open(page);
-    for (const q of ["Surnamesen", "rahul@techholding.co", "98765"]) {
+    for (const q of ["Surnamesen", "rahul@example.com", "98765"]) {
       await search(page).fill(q);
       assert.equal(await page.getByRole("option").count(), 0, q);
     }
@@ -471,14 +471,14 @@ async function suite() {
   await test("their CSV and PDF have only their matches, and their name", async (page) => {
     await open(page, "?player=rahul");
     const f = await save(page, "Download CSV · Rahul");
-    assert.equal(f.name, "th-khel-mahakumbh-dec-2026-rahul-fixtures.csv");
+    assert.equal(f.name, "winter-games-dec-2026-rahul-fixtures.csv");
     assert.deepEqual(
       rowsOf(f.csv).map((r) => r.split(",")[0]),
       ["Table Tennis doubles", "Carrom doubles", "Foosball doubles"],
     );
     assert.equal((await pdf(page)).pages, 1);
     await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
-    assert.equal(await page.title(), "th-khel-mahakumbh-dec-2026-rahul-fixtures");
+    assert.equal(await page.title(), "winter-games-dec-2026-rahul-fixtures");
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
     const res = await page.request.get(`${ORIGIN}/share/${CODE}/fixtures.csv?player=nobody`);
     assert.equal(res.status(), 404);
@@ -535,7 +535,7 @@ async function suite() {
   await test("a game's CSV has that game only", async (page) => {
     await open(page, `?game=${TABS.ttd}`);
     const f = await save(page, "Download CSV · this game");
-    assert.equal(f.name, "th-khel-mahakumbh-dec-2026-table-tennis-doubles-fixtures.csv");
+    assert.equal(f.name, "winter-games-dec-2026-table-tennis-doubles-fixtures.csv");
     const rows = rowsOf(f.csv);
     assert.equal(rows.length, 10);
     assert.ok(rows.every((r) => r.startsWith("Table Tennis doubles,")));
@@ -544,13 +544,13 @@ async function suite() {
   await test("today's CSV has every game's matches today", async (page) => {
     await open(page);
     const f = await save(page, "Download CSV · today");
-    assert.equal(f.name, "th-khel-mahakumbh-dec-2026-today-fixtures.csv");
+    assert.equal(f.name, "winter-games-dec-2026-today-fixtures.csv");
     assert.equal(rowsOf(f.csv).length, 15);
   });
   await test("the footer still gives every game", async (page) => {
     await open(page);
     const f = await save(page, "Download all games (CSV)");
-    assert.equal(f.name, "th-khel-mahakumbh-dec-2026-fixtures.csv");
+    assert.equal(f.name, "winter-games-dec-2026-fixtures.csv");
     assert.equal(rowsOf(f.csv).length, 40);
   });
   await test(
@@ -661,7 +661,7 @@ async function suite() {
   await test("no surnames, emails, phones or links into the site", async (page) => {
     await open(page);
     const html = await (await page.request.get(url())).text();
-    for (const secret of ["Surnamesen", "@techholding.co", "9876543210"])
+    for (const secret of ["Surnamesen", "@example.com", "9876543210"])
       assert.ok(!html.includes(secret), secret);
     const links = await page
       .locator("a")
@@ -852,7 +852,7 @@ async function suite() {
   });
   await test("a long game prints on more pages, with margins and no cut rows", async (page) => {
     const code = "LongGameShareCode00001";
-    const { game } = await small(code, { name: "TH Khel Mahakumbh 2026" });
+    const { game } = await small(code, { name: "Winter Games 2026" });
     const g = await game();
     for (let i = 0; i < 48; i++)
       await addMatch(

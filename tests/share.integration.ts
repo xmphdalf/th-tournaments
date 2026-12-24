@@ -1,3 +1,4 @@
+import "./setup-env";
 // Run against an empty, migrated test database with npm run test:backend.
 // View-only link (21 Dec): /share/<code> and its CSV show the fixtures and results to anyone with
 // the link, and nothing private. New link retires the old code; Turn off retires both.
@@ -29,14 +30,14 @@ async function run() {
   try {
     const csv = [
       "Timestamp,Full Name,Work email,Games",
-      "2026-12-01T10:00:00Z,Ada Lovelace,ada@techholding.co,TT singles",
-      "2026-12-01T10:00:00Z,Bea Arthur,bea@techholding.co,TT singles",
-      "2026-12-01T10:00:00Z,Cid Moreau,cid@techholding.co,TT singles",
-      "2026-12-01T10:00:00Z,Dee Snider,dee@techholding.co,TT singles",
+      "2026-12-01T10:00:00Z,Ada Lovelace,ada@example.com,TT singles",
+      "2026-12-01T10:00:00Z,Bea Arthur,bea@example.com,TT singles",
+      "2026-12-01T10:00:00Z,Cid Moreau,cid@example.com,TT singles",
+      "2026-12-01T10:00:00Z,Dee Snider,dee@example.com,TT singles",
     ].join("\n");
     await importRegistrations(t.id, actor.id, { fileName: "form.csv", csv, preview: false });
     const people = await db.person.findMany({
-      where: { email: { endsWith: "@techholding.co" } },
+      where: { email: { endsWith: "@example.com" } },
       orderBy: { email: "asc" },
     });
     // Phone numbers are admin-only: they must never reach the link or the CSV.
@@ -121,7 +122,7 @@ async function run() {
     const file = fixturesCsv(shared);
     assert.equal(file.trimEnd().split("\r\n").length, 4, "a header and three matches");
     const flat = JSON.stringify(shared) + file;
-    assert.ok(!flat.includes("@techholding.co"), "no emails");
+    assert.ok(!flat.includes("@example.com"), "no emails");
     assert.ok(!/98765\d{5}/.test(flat), "no phone numbers");
     assert.ok(!flat.includes("Lovelace"), "first names only, as on the site");
 
@@ -139,10 +140,10 @@ async function run() {
         email: {
           in: [
             actor.email,
-            "ada@techholding.co",
-            "bea@techholding.co",
-            "cid@techholding.co",
-            "dee@techholding.co",
+            "ada@example.com",
+            "bea@example.com",
+            "cid@example.com",
+            "dee@example.com",
           ],
         },
       },

@@ -1,3 +1,4 @@
+import "./setup-env";
 // Run against an empty, migrated test database with npm run test:backend.
 // Any scorer can pick up any match (21 Dec): starting it makes it theirs, a live match is held
 // by its scorer until another scorer takes it over, and players still never score.

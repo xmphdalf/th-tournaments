@@ -1,3 +1,4 @@
+import "./setup-env";
 // Run against an empty, migrated test database with npm run test:backend.
 // Sign-up link (17 Dec): sign up, partner requests (accept, decline, switch, cancel by the
 // person who asked), withdraw, organiser tools, a CSV upload over a link sign-up, and closing.
@@ -26,7 +27,7 @@ import type { EventKey } from "../src/lib/import/registrations";
 import type { Prisma } from "../src/generated/prisma/client";
 
 const EMAILS = ["ada", "bea", "cid", "dee", "eve", "fay", "gus", "hal", "ivy"].map(
-  (n) => `${n}@techholding.co`,
+  (n) => `${n}@example.com`,
 );
 
 async function run() {
@@ -63,11 +64,11 @@ async function run() {
     // Only work emails sign up; a first sign-up makes the person row.
     await assert.rejects(
       tx((x) => ensurePerson(x, { email: "someone@gmail.com", name: "Someone" })),
-      /techholding\.co/,
+      /example\.com/,
     );
     const person = (email: string, name: string) => tx((x) => ensurePerson(x, { email, name }));
-    const ada = await person("ADA@techholding.co", "Ada Shah");
-    assert.equal(ada.email, "ada@techholding.co");
+    const ada = await person("ADA@example.com", "Ada Shah");
+    assert.equal(ada.email, "ada@example.com");
 
     const form = (games: SignupInput["games"], extra: Partial<SignupInput> = {}): SignupInput => ({
       name: extra.name ?? "x",
@@ -105,7 +106,7 @@ async function run() {
       form(
         [
           { event: "TT_SINGLES", partner: null },
-          { event: "TT_DOUBLES", partner: { email: "bea@techholding.co" } },
+          { event: "TT_DOUBLES", partner: { email: "bea@example.com" } },
         ],
         { name: "Ada Shah", phone: "98765 43210", awayDays: ["2099-12-29", "2100-01-05"] },
       ),
@@ -126,10 +127,10 @@ async function run() {
     );
     const [invite] = await pending(ada.id);
     assert.equal(invite?.toId, null);
-    assert.equal(invite?.toEmail, "bea@techholding.co");
+    assert.equal(invite?.toEmail, "bea@example.com");
 
     // Bea signs up: the invite is now hers, and accepting pairs them by the form's rule.
-    const bea = await person("bea@techholding.co", "Bea Rao");
+    const bea = await person("bea@example.com", "Bea Rao");
     assert.equal(
       (await db.partnerRequest.findUniqueOrThrow({ where: { id: invite!.id } })).toId,
       bea.id,
@@ -148,12 +149,12 @@ async function run() {
     });
     assert.deepEqual(
       beaGames.map((g) => g.partnerText),
-      ["ada@techholding.co"],
+      ["ada@example.com"],
       "game set-up sees the partner too",
     );
 
     // Cid asks Bea, who keeps Ada: Cid's request is declined and Cid has no partner.
-    const cid = await person("cid@techholding.co", "Cid Jain");
+    const cid = await person("cid@example.com", "Cid Jain");
     await save(cid.id, form([{ event: "TT_DOUBLES", partner: { personId: bea.id } }]));
     const [cidAsk] = await pending(cid.id);
     await tx((x) => answerRequest(x, { requestId: cidAsk!.id, personId: bea.id, accept: false }));
@@ -164,7 +165,7 @@ async function run() {
     assert.equal((await pairs("TT_DOUBLES")).get(bea.id)?.id, ada.id);
 
     // Cid asks Dee, then withdraws the request (Mihir, 17 Dec). Only Cid may withdraw it.
-    const dee = await person("dee@techholding.co", "Dee Iyer");
+    const dee = await person("dee@example.com", "Dee Iyer");
     await save(dee.id, form([{ event: "TT_DOUBLES", partner: null }]));
     await save(cid.id, form([{ event: "TT_DOUBLES", partner: { personId: dee.id } }]));
     const [cidToDee] = await pending(cid.id);
@@ -194,15 +195,15 @@ async function run() {
     );
 
     // Two people who pick each other are paired on the second save, with no request left open.
-    const eve = await person("eve@techholding.co", "Eve Das");
-    const fay = await person("fay@techholding.co", "Fay Nair");
+    const eve = await person("eve@example.com", "Eve Das");
+    const fay = await person("fay@example.com", "Fay Nair");
     await save(eve.id, form([{ event: "CARROM_DOUBLES", partner: { personId: fay.id } }]));
     await save(fay.id, form([{ event: "CARROM_DOUBLES", partner: { personId: eve.id } }]));
     assert.equal((await pairs("CARROM_DOUBLES")).get(eve.id)?.id, fay.id);
     assert.equal((await pending(eve.id)).length + (await pending(fay.id)).length, 0);
 
     // Organiser tools: add someone (no partners), then pair two people who are waiting.
-    const gus = await person("gus@techholding.co", "Gus Pal");
+    const gus = await person("gus@example.com", "Gus Pal");
     await tx((x) =>
       addByOrganiser(x, { tournamentId: t.id, personId: gus.id, events: ["TT_DOUBLES"] }),
     );
@@ -225,7 +226,7 @@ async function run() {
     assert.equal(ttRow?.waiting, 1, "only Cid is still waiting in TT doubles");
 
     // Withdraw: Hal signs up and leaves; nothing of theirs stays.
-    const hal = await person("hal@techholding.co", "Hal Roy");
+    const hal = await person("hal@example.com", "Hal Roy");
     await save(hal.id, form([{ event: "TT_DOUBLES", partner: { personId: cid.id } }]));
     await tx((x) => withdrawSignup(x, { tournamentId: t.id, personId: hal.id }));
     assert.equal(await db.registration.count({ where: { personId: hal.id } }), 0);
@@ -234,7 +235,7 @@ async function run() {
     // A newer form answer replaces a link sign-up (latest wins) and marks it CSV.
     const csv = [
       "Timestamp,Full Name,Work email,Games,Table Tennis doubles partner",
-      `2099-12-01T10:00:00Z,Cid Jain,cid@techholding.co,"TT singles,TT doubles",`,
+      `2099-12-01T10:00:00Z,Cid Jain,cid@example.com,"TT singles,TT doubles",`,
     ].join("\n");
     await importRegistrations(t.id, ada.id, { fileName: "late.csv", csv, preview: false });
     const cidReg = await db.registration.findFirstOrThrow({
@@ -257,7 +258,7 @@ async function run() {
 
     // Older registrations (before 8 Dec, the seed, people added on a game's page) have game rows
     // but no saved form answers. The link reads the rows, and never touches a set-up game's row.
-    const ivy = await person("ivy@techholding.co", "Ivy Sen");
+    const ivy = await person("ivy@example.com", "Ivy Sen");
     const ttSingles = await db.game.findFirstOrThrow({
       where: { tournamentId: t.id, sport: "TABLE_TENNIS", entryType: "SINGLES" },
     });

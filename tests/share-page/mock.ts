@@ -10,7 +10,7 @@ function source(name: string, link: string): string {
     .replace(/<script src="[^"]*"><\/script>/g, "")
     .replace(/<link [^>]*>/g, "")
     .replace(/Winner of (?:Round 1 · |R1 )(\d)/g, "Winner of R16 $1")
-    .replace("th-tournaments.up.railway.app/share/[code]", link);
+    .replace("tournaments.example.com/share/[code]", link);
   t = t
     .split("\n")
     .map((line) => {

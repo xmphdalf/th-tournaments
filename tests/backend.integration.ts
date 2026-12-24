@@ -1,3 +1,4 @@
+import "./setup-env";
 // Run against an empty, migrated test database with npm run test:backend.
 // Exercises the API layer end to end on the one shared engine: CSV import, fixtures,
 // live scoring with retries and undo, group → final seeding, result edits with resets,
@@ -55,8 +56,8 @@ async function run() {
       fileName: "form.csv",
       csv: [
         "Timestamp,Full Name,Work email,Games,Table Tennis doubles partner",
-        '2026-12-01T10:00:00Z,Ada,ada@techholding.co,"TT singles,TT doubles",Bea',
-        '2026-12-01T10:00:00Z,Bea,bea@techholding.co,"TT singles,TT doubles",Ada',
+        '2026-12-01T10:00:00Z,Ada,ada@example.com,"TT singles,TT doubles",Bea',
+        '2026-12-01T10:00:00Z,Bea,bea@example.com,"TT singles,TT doubles",Ada',
         "2026-12-01T10:00:00Z,Missing,,TT singles,",
       ].join("\n"),
     };
@@ -69,12 +70,12 @@ async function run() {
     assert.equal(await db.entry.count({ where: { game: { tournamentId: t.id } } }), 0);
 
     // An admin fixes Ada's email in People; re-uploading the same form still finds her.
-    const ada = await db.person.findUniqueOrThrow({ where: { email: "ada@techholding.co" } });
+    const ada = await db.person.findUniqueOrThrow({ where: { email: "ada@example.com" } });
     await db.$transaction((tx) =>
       updatePerson(tx, {
         id: ada.id,
         name: "Ada",
-        email: "ada.lovelace@techholding.co",
+        email: "ada.lovelace@example.com",
         phone: null,
         scorer: false,
       }),
@@ -85,13 +86,13 @@ async function run() {
     assert.equal(await db.registration.count({ where: { tournamentId: t.id } }), 2);
     assert.equal(
       (await db.person.findUniqueOrThrow({ where: { id: ada.id } })).email,
-      "ada.lovelace@techholding.co",
+      "ada.lovelace@example.com",
     );
 
     // ── Fixtures: league + final for the two singles players.
     const game = t.games.find((g) => g.sport === "TABLE_TENNIS" && g.entryType === "SINGLES")!;
     const players = await db.person.findMany({
-      where: { email: { in: ["ada.lovelace@techholding.co", "bea@techholding.co"] } },
+      where: { email: { in: ["ada.lovelace@example.com", "bea@example.com"] } },
       orderBy: { email: "asc" },
     });
     for (const p of players)
@@ -281,7 +282,7 @@ async function run() {
     await db.tournament.delete({ where: { id: t.id } });
     await db.person.deleteMany({
       where: {
-        email: { in: [actor.email, "ada.lovelace@techholding.co", "bea@techholding.co"] },
+        email: { in: [actor.email, "ada.lovelace@example.com", "bea@example.com"] },
       },
     });
   }

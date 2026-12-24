@@ -1,3 +1,4 @@
+import "./setup-env";
 // Run against an empty, migrated test database with npm run test:backend.
 // Reset tournament (17 Dec): every game goes back to Not set up, with its matches, results,
 // draw, replacements and withdrawals removed, while the tournament, people, registrations,
@@ -58,14 +59,14 @@ async function run() {
 
     const csv = [
       "Timestamp,Full Name,Work email,Games,Table Tennis doubles partner",
-      '2026-12-01T10:00:00Z,Ada,ada@techholding.co,"TT singles,TT doubles",Bea',
-      '2026-12-01T10:00:00Z,Bea,bea@techholding.co,"TT singles,TT doubles",Ada',
-      '2026-12-01T10:00:00Z,Cid,cid@techholding.co,"TT singles,TT doubles",Dee',
-      '2026-12-01T10:00:00Z,Dee,dee@techholding.co,"TT singles,TT doubles",Cid',
+      '2026-12-01T10:00:00Z,Ada,ada@example.com,"TT singles,TT doubles",Bea',
+      '2026-12-01T10:00:00Z,Bea,bea@example.com,"TT singles,TT doubles",Ada',
+      '2026-12-01T10:00:00Z,Cid,cid@example.com,"TT singles,TT doubles",Dee',
+      '2026-12-01T10:00:00Z,Dee,dee@example.com,"TT singles,TT doubles",Cid',
     ].join("\n");
     await importRegistrations(t.id, actor.id, { fileName: "form.csv", csv, preview: false });
     const people = await db.person.findMany({
-      where: { email: { endsWith: "@techholding.co" } },
+      where: { email: { endsWith: "@example.com" } },
       orderBy: { email: "asc" },
     });
     const [ada, bea, cid, dee] = people.map((p) => p.id) as [string, string, string, string];
@@ -220,10 +221,10 @@ async function run() {
         email: {
           in: [
             actor.email,
-            "ada@techholding.co",
-            "bea@techholding.co",
-            "cid@techholding.co",
-            "dee@techholding.co",
+            "ada@example.com",
+            "bea@example.com",
+            "cid@example.com",
+            "dee@example.com",
           ],
         },
       },

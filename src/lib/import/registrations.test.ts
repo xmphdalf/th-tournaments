@@ -28,25 +28,25 @@ describe("matchGameOption", () => {
 describe("parseRegistrations", () => {
   const csv = [
     HEADER,
-    '2026/11/20 10:00,Rohan Kumar,rohan@techholding.co,M,900,"Table Tennis (Doubles), Foosball",Kabir,,,No',
-    "2026/11/20 10:05,Kabir B,kabir@techholding.co,M,901,Table Tennis (Doubles),Dev,,,",
-    "2026/11/20 10:06,Dev Mehta,dev@techholding.co,M,902,Table Tennis (Doubles),Kabir,,,",
-    "2026/11/20 11:00,Priya Nair,priya@techholding.co,F,903,Carrom (Doubles),,,,",
+    '2026/11/20 10:00,Rohan Kumar,rohan@example.com,M,900,"Table Tennis (Doubles), Foosball",Kabir,,,No',
+    "2026/11/20 10:05,Kabir B,kabir@example.com,M,901,Table Tennis (Doubles),Dev,,,",
+    "2026/11/20 10:06,Dev Mehta,dev@example.com,M,902,Table Tennis (Doubles),Kabir,,,",
+    "2026/11/20 11:00,Priya Nair,priya@example.com,F,903,Carrom (Doubles),,,,",
     "2026/11/20 09:00,Harsh Patel,harsh.p@gmail.com,M,904,Foosball,,,,",
-    '2026/11/21 09:00,Rohan Kumar,ROHAN@techholding.co,M,900,"Table Tennis (Doubles), Foosball, Carrom (Singles)",Kabir,,,No',
+    '2026/11/21 09:00,Rohan Kumar,ROHAN@example.com,M,900,"Table Tennis (Doubles), Foosball, Carrom (Singles)",Kabir,,,No',
   ].join("\n");
-  const r = parseRegistrations(csv, "techholding.co");
+  const r = parseRegistrations(csv, "example.com");
 
   it("keeps the latest submission per email", () => {
     expect(r.responses).toBe(6);
     expect(r.people).toHaveLength(5);
-    expect(r.people.find((p) => p.email === "rohan@techholding.co")?.events).toContain(
+    expect(r.people.find((p) => p.email === "rohan@example.com")?.events).toContain(
       "CARROM_SINGLES",
     );
   });
 
   it("pairs people who name each other and flags the rest", () => {
-    expect(r.pairs.TT_DOUBLES).toEqual([["kabir@techholding.co", "dev@techholding.co"]]);
+    expect(r.pairs.TT_DOUBLES).toEqual([["kabir@example.com", "dev@example.com"]]);
     expect(r.issues.map((i) => `${i.name}:${i.kind}`)).toEqual(
       expect.arrayContaining([
         "Rohan Kumar:PAIR_CONFLICT",
@@ -65,7 +65,7 @@ describe("mutualPairs (import preview and set-up share it)", () => {
   const p = (id: string, name: string, partner: string | null) => ({
     id,
     name,
-    email: `${name.toLowerCase().replace(" ", ".")}@techholding.co`,
+    email: `${name.toLowerCase().replace(" ", ".")}@example.com`,
     partner,
   });
 
@@ -73,7 +73,7 @@ describe("mutualPairs (import preview and set-up share it)", () => {
     const pairs = mutualPairs([
       p("r", "Rohan Gupta", "kabir  singh"),
       p("k", "Kabir Singh", "Rohan Gupta"),
-      p("a", "Arjun Mehta", "dev.patel@techholding.co"),
+      p("a", "Arjun Mehta", "dev.patel@example.com"),
       p("d", "Dev Patel", "Arjun Mehta"),
     ]);
     expect(pairs.map(([x, y]) => x.id + y.id)).toEqual(["rk", "ad"]);
@@ -103,10 +103,10 @@ describe("partner who didn't tick the game", () => {
   it("says they didn't sign up for it, not that they aren't on the form", () => {
     const csv = [
       HEADER,
-      "2026/11/20 10:00,Kaushik R,kaushik@techholding.co,M,900,Table Tennis (Doubles),Harsh Vora,,,",
-      "2026/11/20 10:05,Harsh Vora,harsh@techholding.co,M,901,Foosball,,,,",
+      "2026/11/20 10:00,Kaushik R,kaushik@example.com,M,900,Table Tennis (Doubles),Harsh Vora,,,",
+      "2026/11/20 10:05,Harsh Vora,harsh@example.com,M,901,Foosball,,,,",
     ].join("\n");
-    const r = parseRegistrations(csv, "techholding.co");
+    const r = parseRegistrations(csv, "example.com");
     const issue = r.issues.find((i) => i.kind === "PARTNER_NOT_FOUND");
     expect(issue?.detail).toBe("Harsh Vora didn't sign up for Table Tennis doubles");
   });
@@ -116,11 +116,11 @@ describe("Foosball doubles", () => {
   it("reads the Foosball partner question and pairs people who name each other", () => {
     const csv = [
       "Timestamp,Full Name (Name Surname),Work email,Games,Foosball doubles partner",
-      "2026/11/20 10:00,Riya Shah,riya@techholding.co,Foosball (Doubles),Kabir Mehta",
-      "2026/11/20 10:05,Kabir Mehta,kabir@techholding.co,Foosball (Doubles),Riya Shah",
+      "2026/11/20 10:00,Riya Shah,riya@example.com,Foosball (Doubles),Kabir Mehta",
+      "2026/11/20 10:05,Kabir Mehta,kabir@example.com,Foosball (Doubles),Riya Shah",
     ].join("\n");
-    const r = parseRegistrations(csv, "techholding.co");
+    const r = parseRegistrations(csv, "example.com");
     expect(r.columnMap.map((c) => c.field)).toContain("partner_FOOSBALL_DOUBLES");
-    expect(r.pairs.FOOSBALL_DOUBLES).toEqual([["riya@techholding.co", "kabir@techholding.co"]]);
+    expect(r.pairs.FOOSBALL_DOUBLES).toEqual([["riya@example.com", "kabir@example.com"]]);
   });
 });

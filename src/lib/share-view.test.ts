@@ -48,7 +48,7 @@ const game = (over: Partial<FixtureGame>): FixtureGame => ({
 });
 const tour = (games: FixtureGame[], over: Partial<TournamentFixtures> = {}) => ({
   id: "t",
-  name: "TH Khel Mahakumbh 2026",
+  name: "Winter Games 2026",
   startsOn: new Date("2026-12-28"),
   endsOn: new Date("2026-12-31"),
   status: "RUNNING" as const,

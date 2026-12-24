@@ -1,3 +1,4 @@
+import "./setup-env";
 // Run against an empty, migrated test database with npm run test:backend.
 // Private or Public before the first day (23 Dec): who sees the tournament on the site, over the
 // API and in a synced calendar, for an admin, a player in it, its scorer and anyone else.
@@ -33,7 +34,7 @@ async function run() {
   const base = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
   const password = randomBytes(24).toString("hex");
   const join = async (name: string, over: object = {}) => {
-    const email = `${name.toLowerCase()}@techholding.co`;
+    const email = `${name.toLowerCase()}@example.com`;
     const res = await auth.handler(
       new Request(`${base}/api/auth/sign-up/email`, {
         method: "POST",
@@ -59,7 +60,7 @@ async function run() {
   const ritu = await join("Ritu", { isScorer: true }); // scores
   const sam = await join("Sam", { isScorer: true }); // another scorer, not assigned
   const dev = await join("Dev"); // neither
-  const bea = await db.person.create({ data: { name: "Bea Test", email: "bea@techholding.co" } });
+  const bea = await db.person.create({ data: { name: "Bea Test", email: "bea@example.com" } });
 
   const start = new Date(Date.now() + 5 * DAY);
   const t = await createTournament({
@@ -251,7 +252,7 @@ async function run() {
       getSignupForm((await getSignupTournament("abcdefghij"))!, {
         personId: ada.id,
         name: "Ada Test",
-        email: "ada@techholding.co",
+        email: "ada@example.com",
       });
     assert.equal((await form()).lastTournament, null);
     await db.tournament.update({ where: { id: t.id }, data: { isPublic: true } });

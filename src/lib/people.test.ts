@@ -63,31 +63,31 @@ function fakeTx(rows: Row[], accounts: string[] = []) {
 
 describe("Add a scorer", () => {
   it("needs a work email and lower-cases it", () => {
-    expect(AddScorerInput.parse({ name: " Ritu ", email: "Ritu@TechHolding.co" })).toEqual({
+    expect(AddScorerInput.parse({ name: " Ritu ", email: "Ritu@Example.com" })).toEqual({
       name: "Ritu",
-      email: "ritu@techholding.co",
+      email: "ritu@example.com",
     });
     expect(AddScorerInput.safeParse({ name: "R", email: "r@gmail.com" }).success).toBe(false);
-    expect(AddScorerInput.safeParse({ name: "", email: "r@techholding.co" }).success).toBe(false);
+    expect(AddScorerInput.safeParse({ name: "", email: "r@example.com" }).success).toBe(false);
   });
 
   it("creates a scorer, or makes an existing person one without renaming them", async () => {
     const rows: Row[] = [
-      { id: "p1", name: "Neha Joshi", email: "neha@techholding.co", phone: "9", isScorer: false },
+      { id: "p1", name: "Neha Joshi", email: "neha@example.com", phone: "9", isScorer: false },
     ];
     const tx = fakeTx(rows);
-    expect(await addScorer(tx, { name: "Neha J", email: "neha@techholding.co" })).toBe("p1");
+    expect(await addScorer(tx, { name: "Neha J", email: "neha@example.com" })).toBe("p1");
     expect(rows[0]).toMatchObject({ name: "Neha Joshi", isScorer: true });
-    await addScorer(tx, { name: "Ritu Kapoor", email: "ritu@techholding.co" });
+    await addScorer(tx, { name: "Ritu Kapoor", email: "ritu@example.com" });
     expect(rows[1]).toMatchObject({ name: "Ritu Kapoor", isScorer: true });
   });
 });
 
 describe("old emails", () => {
   it("keeps the old email, never the current one, without repeats", () => {
-    expect(aliasesAfter([], "a@gmail.com", "a@techholding.co")).toEqual(["a@gmail.com"]);
-    expect(aliasesAfter(["a@gmail.com"], "a@techholding.co", "a@gmail.com")).toEqual([
-      "a@techholding.co",
+    expect(aliasesAfter([], "a@gmail.com", "a@example.com")).toEqual(["a@gmail.com"]);
+    expect(aliasesAfter(["a@gmail.com"], "a@example.com", "a@gmail.com")).toEqual([
+      "a@example.com",
     ]);
     expect(aliasesAfter(["x@y.z"], "a@b.c", "a@b.c")).toEqual(["x@y.z"]);
   });
@@ -98,7 +98,7 @@ describe("Edit a person", () => {
     EditPersonInput.parse({
       id: "p2",
       name: "Harsh Patel",
-      email: "harsh.patel@techholding.co",
+      email: "harsh.patel@example.com",
       phone: "",
       scorer: false,
       ...over,
@@ -112,7 +112,7 @@ describe("Edit a person", () => {
     expect(rows[0]).toEqual({
       id: "p2",
       name: "Harsh Patel",
-      email: "harsh.patel@techholding.co",
+      email: "harsh.patel@example.com",
       phone: null,
       isScorer: true,
       isAdmin: false,
@@ -125,7 +125,7 @@ describe("Edit a person", () => {
       {
         id: "p1",
         name: "Aarav",
-        email: "harsh.patel@techholding.co",
+        email: "harsh.patel@example.com",
         phone: null,
         isScorer: false,
       },
@@ -141,7 +141,7 @@ describe("People › Edit: admin on and off (10 Dec)", () => {
     {
       id: "me",
       name: "Mihir",
-      email: "mihir@techholding.co",
+      email: "mihir@example.com",
       phone: null,
       isScorer: false,
       isAdmin: true,
@@ -149,7 +149,7 @@ describe("People › Edit: admin on and off (10 Dec)", () => {
     {
       id: "k",
       name: "Kaushik",
-      email: "kaushik@techholding.co",
+      email: "kaushik@example.com",
       phone: null,
       isScorer: false,
       isAdmin: true,
@@ -157,7 +157,7 @@ describe("People › Edit: admin on and off (10 Dec)", () => {
     {
       id: "n",
       name: "Neha",
-      email: "neha@techholding.co",
+      email: "neha@example.com",
       phone: null,
       isScorer: true,
       isAdmin: false,
@@ -175,7 +175,7 @@ describe("People › Edit: admin on and off (10 Dec)", () => {
 
   it("makes someone with an account an admin", async () => {
     const rows = people();
-    await updatePerson(fakeTx(rows, ["neha@techholding.co"]), edit(rows[2]!, true), "me");
+    await updatePerson(fakeTx(rows, ["neha@example.com"]), edit(rows[2]!, true), "me");
     expect(rows[2]!.isAdmin).toBe(true);
   });
 

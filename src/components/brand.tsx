@@ -25,14 +25,18 @@ export function useBrand(): Brand {
  * the last word in the regular weight ("**Spring Club** Tournaments").
  */
 export function BrandName() {
-  const { name } = useBrand();
-  const words = name.trim().split(/\s+/);
-  const last = words.pop() ?? "";
-  if (!words.length) return <span className="font-normal">{last}</span>;
+  const { bold, rest } = brandParts(useBrand().name);
+  if (!bold) return <span className="font-normal">{rest}</span>;
   return (
     <>
-      <b className="font-extrabold">{words.join(" ")}</b>{" "}
-      <span className="font-normal">{last}</span>
+      <b className="font-extrabold">{bold}</b> <span className="font-normal">{rest}</span>
     </>
   );
+}
+
+/** "Spring Club Tournaments" → bold "Spring Club", regular "Tournaments". */
+export function brandParts(name: string): { bold: string; rest: string } {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const rest = words.pop() ?? "";
+  return { bold: words.join(" "), rest };
 }
