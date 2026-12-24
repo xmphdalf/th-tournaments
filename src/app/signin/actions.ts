@@ -58,7 +58,7 @@ const SignUpInput = z
 
 export type SignUpState = { error: string; values: { name: string; email: string } } | undefined;
 
-/** Create an account: any techholding.co member. Signs them in and goes home. */
+/** Create an account: anyone with an allowed email. Signs them in and goes home. */
 export async function signUp(_prev: SignUpState, formData: FormData): Promise<SignUpState> {
   const values = {
     name: String(formData.get("name") ?? ""),

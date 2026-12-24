@@ -1,5 +1,5 @@
 /**
- * Turns a Google Form CSV into what the importer will save and what the admin sees first
+ * Turns a sign-up form's CSV into what the importer will save and what the admin sees first
  * (requirements §5). Pure: no DB access. `apply.ts` does the writes.
  */
 

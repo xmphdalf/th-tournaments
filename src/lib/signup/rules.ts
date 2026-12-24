@@ -66,7 +66,7 @@ export function closingLabel(d: Date): string {
   return `${formatDate(d)}, ${formatTime(d)}`;
 }
 
-/** "6 pm" style for the Slack message ("6:00 pm" reads stiff in a chat). */
+/** "6 pm" style for the chat message ("6:00 pm" reads stiff in a chat). */
 function shortTime(d: Date): string {
   return formatTime(d).replace(":00 ", " ");
 }
@@ -99,8 +99,8 @@ export function newSignupCode(length = 6): string {
 
 export const SIGNUP_CODE = /^[a-z0-9]{4,16}$/;
 
-/** The text an organiser pastes in the Slack channel (Signup-Admin-List mock). */
-export function slackMessage(input: {
+/** The text an organiser pastes in their group chat (Signup-Admin-List mock). */
+export function announcement(input: {
   name: string;
   dates: string;
   sports: readonly PlayableSport[];

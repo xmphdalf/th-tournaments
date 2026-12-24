@@ -2,10 +2,15 @@
 
 import { createContext, useContext } from "react";
 
-/** What this installation is called and its logo (src/lib/config.ts), for any component. */
-export type Brand = { name: string; logoUrl: string | null };
+/** What this installation is called, its logo and email domain (src/lib/config.ts), for any component. */
+export type Brand = {
+  name: string;
+  logoUrl: string | null;
+  /** The email domain people sign in with ("example.com"), or "" when any address may. */
+  domain: string;
+};
 
-const BrandContext = createContext<Brand>({ name: "Tournaments", logoUrl: null });
+const BrandContext = createContext<Brand>({ name: "Tournaments", logoUrl: null, domain: "" });
 
 export function BrandProvider({ brand, children }: { brand: Brand; children: React.ReactNode }) {
   return <BrandContext.Provider value={brand}>{children}</BrandContext.Provider>;

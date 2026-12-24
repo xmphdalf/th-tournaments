@@ -9,6 +9,7 @@ import type { EventKey } from "@/lib/import/registrations";
 import type { getSignupForm, PartnerOption, SignupRow } from "@/lib/signup/queries";
 import { firstName } from "@/lib/signup/rules";
 import { cancelPartnerRequest, submitSignup } from "../actions";
+import { useBrand } from "@/components/brand";
 
 type Form = Awaited<ReturnType<typeof getSignupForm>>;
 type Pick = { personId: string; name: string } | { email: string; name: string };
@@ -478,6 +479,7 @@ function PartnerPicker({
   onPick: (p: Pick | null) => void;
   onClose?: () => void;
 }) {
+  const { domain } = useBrand();
   const [q, setQ] = useState("");
   const [byEmail, setByEmail] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -508,7 +510,7 @@ function PartnerPicker({
             value={q}
             autoFocus
             onChange={(e) => setQ(e.target.value)}
-            placeholder="name@techholding.co"
+            placeholder={`name@${domain || "example.com"}`}
             className={cn(INPUT, "border-2 border-brand")}
           />
         </label>

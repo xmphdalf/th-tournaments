@@ -1,5 +1,5 @@
 /**
- * Google Form CSV → registrations (requirements §5). Pure functions: no DB access.
+ * Sign-up form CSV → registrations (requirements §5). Pure functions: no DB access.
  * The server action reads the file, calls `parseRegistrations`, shows the summary and issues,
  * then upserts by email in one transaction.
  */

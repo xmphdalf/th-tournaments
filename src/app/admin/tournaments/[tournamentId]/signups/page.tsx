@@ -17,10 +17,11 @@ import {
   eventName,
   eventsFor,
   sixPmLocal,
-  slackMessage,
+  announcement,
 } from "@/lib/signup/rules";
 import { AddSomeoneForm, CloseNow, CopyButton, LinkForm, PairWith } from "./signup-forms";
 import { minutesOfDay } from "@/lib/zone";
+import { allowedDomain } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,7 @@ export default async function AdminSignupsPage({
   const here = `/admin/tournaments/${t.id}/signups`;
   // The configured site address, not the request's Host header: behind a proxy that can read
   // localhost:3000 (17 Dec).
+  const domain = allowedDomain();
   const joinUrl = t.signupCode
     ? `${publicOrigin(process.env.BETTER_AUTH_URL, await headers())}/join/${t.signupCode}`
     : "";
@@ -169,16 +171,16 @@ export default async function AdminSignupsPage({
             </div>
             <p className="m-0 text-[14px] leading-normal text-muted">
               {open
-                ? "Post it in the Slack channel. Anyone with a techholding.co account can sign up until it closes."
+                ? `Post it in your group chat. ${domain ? `Anyone with a ${domain} account` : "Anyone"} can sign up until it closes.`
                 : "The link now says sign-ups are closed. People who missed it can ask you to add them."}
             </p>
             {open && (
               <div className="flex flex-col gap-2.5 rounded-xl bg-surface px-4 py-3.5">
                 <span className="text-[13px] font-semibold text-muted">
-                  Message for the Slack channel
+                  Message for your group chat
                 </span>
                 <p className="m-0 text-[15px] leading-[1.6] text-ink">
-                  {slackMessage({
+                  {announcement({
                     name: t.name,
                     dates: t.dates,
                     sports: t.sports,
@@ -187,7 +189,7 @@ export default async function AdminSignupsPage({
                   })}
                 </p>
                 <CopyButton
-                  text={slackMessage({
+                  text={announcement({
                     name: t.name,
                     dates: t.dates,
                     sports: t.sports,

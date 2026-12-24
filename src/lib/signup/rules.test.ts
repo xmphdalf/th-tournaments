@@ -11,7 +11,7 @@ import {
   SIGNUP_CODE,
   signupState,
   sixPmLocal,
-  slackMessage,
+  announcement,
   type SignupPerson,
 } from "./rules";
 
@@ -75,7 +75,7 @@ describe("codes and links", () => {
 describe("Slack message", () => {
   it("names the tournament, sports, link and closing time", () => {
     expect(
-      slackMessage({
+      announcement({
         name: "TH Khel Mahakumbh 2026",
         dates: "28 – 31 Dec",
         sports: ["TABLE_TENNIS", "CARROM"],

@@ -10,6 +10,7 @@ import { getSignupForm, getSignupTournament } from "@/lib/signup/queries";
 import { closingLabel, sportList } from "@/lib/signup/rules";
 import { signIn } from "../../signin/actions";
 import { SignupForm } from "./signup-form";
+import { allowedDomain } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
@@ -113,6 +114,7 @@ function Action({
   google: boolean;
   next: string;
 }) {
+  const domain = allowedDomain();
   if (!open)
     return (
       <>
@@ -141,7 +143,7 @@ function Action({
           </button>
         </form>
       ) : (
-        // Without Google keys (the pilot): today's sign-in, then straight back here (Mihir, 17 Dec).
+        // Without Google keys: today's sign-in, then straight back here (17 Dec).
         <>
           <ButtonLink
             href={`/signin?next=${encodeURIComponent(next)}`}
@@ -161,7 +163,7 @@ function Action({
         </>
       )}
       <p className="m-0 text-center text-[13px] text-muted-2">
-        Use your techholding.co account. You come straight back to the sign-up page.
+        {domain ? `Use your ${domain} account. ` : ""}You come straight back to the sign-up page.
       </p>
     </>
   );

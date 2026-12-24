@@ -11,7 +11,7 @@ import { Forbidden, getViewer, type Viewer } from "@/lib/permissions";
 /** The signed-in viewer for this request, or null. Cached for the request. */
 export const currentViewer = cache(getViewer);
 
-/** Any signed-in employee. Not signed in → /signin. */
+/** Anyone signed in. Not signed in → /signin. */
 export async function requireSession(): Promise<Viewer> {
   const viewer = await currentViewer();
   if (!viewer) redirect("/signin");

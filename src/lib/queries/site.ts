@@ -54,7 +54,7 @@ function sourceName(seed: string | null, feederLabel: string | null | undefined)
   return m[1] ? `${place} in Group ${m[1]}` : `${place} in the table`;
 }
 
-/** "Dec 2026" from "TH Office Games · Dec 2026". */
+/** "Dec 2026" from "Office Games · Dec 2026". */
 export function shortName(name: string): string {
   const i = name.lastIndexOf(" · ");
   return i >= 0 ? name.slice(i + 3) : name;

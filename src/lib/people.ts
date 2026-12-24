@@ -123,7 +123,7 @@ export async function updatePerson(
 
 /**
  * Whether a login address is this person's mailbox: the same address, or the same address with
- * a "+tag" (name+1@techholding.co), which Google Workspace delivers to the same inbox. People
+ * a "+tag" (name+1@example.com), which most mail services deliver to the same inbox. People
  * who forget their password sometimes sign up again that way (17 Dec, requirements §13).
  */
 export function isSameMailbox(personEmail: string, loginEmail: string): boolean {

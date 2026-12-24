@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BrandName } from "@/components/brand";
 import { LogoMark } from "@/components/ui/logo";
-import { appTagline } from "@/lib/config";
+import { allowedDomain, appTagline } from "@/lib/config";
 import { googleEnabled } from "@/lib/auth";
 import { currentViewer } from "@/lib/guards";
 import { safeNext } from "@/lib/signup/rules";
@@ -20,6 +20,7 @@ export default async function SigninPage({
   if (await currentViewer()) redirect(next);
   // Without Google keys (the pilot), pilot accounts sign in with email and password.
   const google = googleEnabled();
+  const domain = allowedDomain();
   return (
     <div className="flex min-h-dvh flex-col bg-brand-tint leading-[normal] px-6 pb-10 text-ink md:items-center md:justify-center md:px-6 md:py-12">
       <main className="flex flex-1 flex-col items-center justify-center gap-6 text-center md:w-full md:max-w-[420px] md:flex-none md:gap-7 md:rounded-[24px] md:bg-white md:px-10 md:py-12 md:shadow-[0_1px_3px_rgba(31,34,51,0.06)]">
@@ -46,12 +47,16 @@ export default async function SigninPage({
             </Link>
           </p>
         )}
-        <p className="m-0 hidden text-[13px] text-muted md:block">techholding.co accounts only</p>
+        {domain && (
+          <p className="m-0 hidden text-[13px] text-muted md:block">{domain} accounts only</p>
+        )}
       </main>
       {google ? <SignInButton className="md:hidden" next={next} /> : null}
-      <p className="mt-3.5 mb-0 text-center text-[13px] text-muted-2 md:hidden">
-        techholding.co accounts only
-      </p>
+      {domain && (
+        <p className="mt-3.5 mb-0 text-center text-[13px] text-muted-2 md:hidden">
+          {domain} accounts only
+        </p>
+      )}
     </div>
   );
 }

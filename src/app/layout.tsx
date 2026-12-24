@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { BrandProvider } from "@/components/brand";
-import { appName, appTagline, brandColors, locale, logoUrl } from "@/lib/config";
+import { allowedDomain, appName, appTagline, brandColors, locale, logoUrl } from "@/lib/config";
 import { timeZone } from "@/lib/zone";
 
 const inter = Inter({
@@ -45,7 +45,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="min-h-dvh">
-        <BrandProvider brand={{ name: appName(), logoUrl: logoUrl() }}>{children}</BrandProvider>
+        <BrandProvider brand={{ name: appName(), logoUrl: logoUrl(), domain: allowedDomain() }}>
+          {children}
+        </BrandProvider>
       </body>
     </html>
   );

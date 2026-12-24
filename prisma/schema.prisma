@@ -1,6 +1,6 @@
-// TH Tournaments data model.
+// Tournaments data model.
 // Hierarchy: Tournament → Game (one event, e.g. "Table Tennis singles") → Match.
-// Registrations (Google Form CSV) belong to a Tournament. See docs/requirements.md.
+// Registrations (a sign-up form CSV or the sign-up link) belong to a Tournament. See docs/requirements.md.
 //
 // Two rules keep this small:
 // - A match's MatchEvents are the truth. Match.status/winner/score/... are a projection
@@ -116,7 +116,7 @@ model Person {
 /// Running while today (app time zone) is within startsOn–endsOn, Ended after. Not stored.
 model Tournament {
   id              String     @id @default(cuid())
-  name            String // "TH Office Games · Dec 2026"
+  name            String // "Office Games · Dec 2026"
   startsOn        DateTime   @db.Date
   endsOn          DateTime   @db.Date
   /// Sports it runs. Singles/doubles are picked in each sport's set-up (Game rows).

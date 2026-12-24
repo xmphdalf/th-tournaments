@@ -5,7 +5,7 @@ import type { GameScore, Side } from "./types";
  * The round winner scores the loser's coins left on the board, plus 3 for the queen if the
  * winner covered it — but only while the winner's game score is below 22 (ICF: no queen points
  * once you have 22 or more). A game ends when someone reaches 25 points.
- * Office rule in this app: each foul costs the fouling side 1 point (never below 0).
+ * House rule in this app: each foul costs the fouling side 1 point (never below 0).
  *
  * Simple mode: scorer picks the round winner and the round's points (1–12) directly.
  * Detailed mode: scorer enters coins left, queen covered and fouls; points are calculated here.

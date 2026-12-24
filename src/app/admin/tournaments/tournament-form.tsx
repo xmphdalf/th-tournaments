@@ -442,9 +442,9 @@ export function TournamentForm({
               "How will people sign up? You can add a CSV later on Edit tournament."
             ) : (
               <>
-                <span className="md:hidden">Google Forms &gt; Responses &gt; Download (.csv)</span>
+                <span className="md:hidden">Your form &gt; Responses &gt; Download (.csv)</span>
                 <span className="hidden md:inline">
-                  In Google Forms: Responses &gt; Download responses (.csv). One row per person.
+                  In your form tool: Responses &gt; Download responses (.csv). One row per person.
                 </span>
               </>
             )}
@@ -460,7 +460,11 @@ export function TournamentForm({
                   "Sign-up link",
                   "People sign up here with their work account. Doubles partners pick each other.",
                 ],
-                ["csv", "Upload a CSV", "From a Google Form or a spreadsheet. One row per person."],
+                [
+                  "csv",
+                  "Upload a CSV",
+                  "From an online form or a spreadsheet. One row per person.",
+                ],
               ] as const
             ).map(([value, title, desc]) => (
               <label

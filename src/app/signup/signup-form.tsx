@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { signUp } from "../signin/actions";
+import { useBrand } from "@/components/brand";
 
 const INPUT =
   "h-12 rounded-xl border border-border-strong bg-white px-3.5 text-[16px] font-normal text-ink";
@@ -10,6 +11,7 @@ const LABEL = "flex flex-col gap-1.5 text-[14px] font-semibold text-ink";
 /** Create an account with a work email and a password (12+ characters). */
 export function SignUpForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState(signUp, undefined);
+  const { domain } = useBrand();
   return (
     <form action={action} className="flex w-full flex-col gap-3 text-left">
       {next ? <input type="hidden" name="next" value={next} /> : null}
@@ -30,7 +32,7 @@ export function SignUpForm({ next }: { next?: string }) {
           type="email"
           required
           autoComplete="username"
-          placeholder="name@techholding.co"
+          placeholder={`name@${domain || "example.com"}`}
           defaultValue={state?.values.email}
           className={INPUT}
         />

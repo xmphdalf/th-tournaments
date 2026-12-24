@@ -10,8 +10,9 @@ import { cn } from "@/lib/cn";
 export function LogoMark({ className }: { className?: string }) {
   const { logoUrl, name } = useBrand();
   if (logoUrl) {
-    // eslint-disable-next-line @next/next/no-img-element -- any URL an install gives, at any size
+    // Any URL an installation gives, at any size, so a plain image rather than next/image.
     return (
+      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={logoUrl}
         alt=""
