@@ -21,7 +21,9 @@ services:
       retries: 30
 
   app:
-    build: .
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
     depends_on:
       db:
         condition: service_healthy

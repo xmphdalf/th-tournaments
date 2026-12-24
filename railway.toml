@@ -1,6 +1,7 @@
+# Railway reads this file; other hosts ignore it (docs/deploy.md has their settings).
 [build]
 builder = "DOCKERFILE"
-dockerfilePath = "docker/railway.Dockerfile"
+dockerfilePath = "Dockerfile"
 
 [deploy]
 # Runs before each deploy: apply migrations, then make sure the first admin exists.
