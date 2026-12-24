@@ -4,28 +4,17 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { FIRST_MATCH_TIMES, timeLabel } from "@/lib/fixtures";
 import { DatePicker, shortDayLabel } from "./date-picker";
+import { dayKey, minutesOfDay } from "@/lib/zone";
 
 /**
- * A match time: the app's calendar for the day plus a half-hour time list, in IST. Gives the
+ * A match time: the app's calendar for the day plus a half-hour time list, in the app's time zone. Gives the
  * same words the admin forms already read ("Tue 8 Dec 2026, 2:30 pm"), so the server is
  * unchanged. Starts from the match's time as an ISO instant.
  */
 
-const IST = "Asia/Kolkata";
-
-function istParts(iso: string): { day: string; minutes: number } {
+function localParts(iso: string): { day: string; minutes: number } {
   const d = new Date(iso);
-  const day = d.toLocaleDateString("en-CA", { timeZone: IST });
-  const [h, m] = d
-    .toLocaleTimeString("en-GB", {
-      timeZone: IST,
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    })
-    .split(":")
-    .map(Number);
-  return { day, minutes: h! * 60 + m! };
+  return { day: dayKey(d), minutes: minutesOfDay(d) };
 }
 
 export { timeLabel };
@@ -50,7 +39,7 @@ export function WhenPicker({
   /** Id of the caption ("When", "New time"), so the pair reads as one field. */
   labelledBy?: string;
 }) {
-  const start = at ? istParts(at) : { day: "", minutes: 18 * 60 };
+  const start = at ? localParts(at) : { day: "", minutes: 18 * 60 };
   const [day, setDay] = useState(start.day);
   const [minutes, setMinutes] = useState(start.minutes);
   const slots = SLOTS.includes(start.minutes)

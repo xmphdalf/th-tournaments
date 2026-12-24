@@ -3,7 +3,7 @@ import { AppHeader } from "@/components/shell/app-header";
 import { CricketCardSlider } from "@/components/site/cricket-card-slider";
 import { SportIcon } from "@/components/ui/sport";
 import { cn } from "@/lib/cn";
-import { istYear } from "@/lib/format";
+import { localYear } from "@/lib/format";
 import { HALL_OF_WINNERS } from "@/lib/cricket/cards";
 import { thScoreCard } from "@/lib/cricket/th-score";
 import { currentViewer } from "@/lib/guards";
@@ -12,7 +12,7 @@ import { getCurrentTournament, getMyCricketPlayer } from "@/lib/queries/site";
 // Mocks: design/mock/Cricket-Soon-2027.dc.html, M-Cricket-Soon-2027.dc.html (cards: CricketCard,
 // Cricket-Cards). This year's cricket is played off the platform; the feature is built for the
 // 2027 tournament, so the header keeps 2027. Everything else that names a year (the Hall of
-// winners tile, the TH Score and Race for three cards) says the current year in IST (Mihir, 17 Dec).
+// winners tile, the TH Score and Race for three cards) says the current year in the app time zone (Mihir, 17 Dec).
 
 function Trophy({ className }: { className?: string }) {
   return (
@@ -45,7 +45,7 @@ const tile =
 export default async function CricketPage() {
   const [tournament, viewer] = await Promise.all([getCurrentTournament(), currentViewer()]);
   const player = viewer ? await getMyCricketPlayer(viewer) : null;
-  const year = istYear();
+  const year = localYear();
   const back = tournament?.shortName ?? "Home";
   return (
     <>

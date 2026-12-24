@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { timeZone } from "@/lib/zone";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -23,6 +24,14 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-IN" className={inter.variable}>
+      <head>
+        {/* The app's time zone for code in the browser (src/lib/zone.ts), before anything renders. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `globalThis.__APP_TIME_ZONE__=${JSON.stringify(timeZone())};`,
+          }}
+        />
+      </head>
       <body className="min-h-dvh">{children}</body>
     </html>
   );

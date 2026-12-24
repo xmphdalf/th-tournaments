@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DECK, markSeen, pickCard, slideOrder, withYear } from "./cards";
 import { importProblems, linkPeople, type HistoryPlayer } from "./history";
 import { thScoreCard, type ThPlayer } from "./th-score";
-import { istYear } from "../format";
+import { localYear } from "../format";
 
 const ids = ["ts", ...DECK.map((c) => c.id)];
 const stars = Object.fromEntries(DECK.map((c) => [c.id, c.star]));
@@ -201,8 +201,8 @@ describe("thScoreCard", () => {
 
 describe("the current year on the cricket cards", () => {
   it("takes the year from the IST calendar day", () => {
-    expect(istYear(new Date("2026-12-31T18:29:00Z"))).toBe(2026);
-    expect(istYear(new Date("2026-12-31T18:31:00Z"))).toBe(2027);
+    expect(localYear(new Date("2026-12-31T18:29:00Z"))).toBe(2026);
+    expect(localYear(new Date("2026-12-31T18:31:00Z"))).toBe(2027);
   });
 
   it("fills the year into the race card and the TH Score card", () => {

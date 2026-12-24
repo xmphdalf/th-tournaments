@@ -7,6 +7,7 @@ import { planImport } from "@/lib/import/plan";
 import { applyImport } from "@/lib/import/apply";
 import { whyNoNewTournament } from "@/lib/tournament-rules";
 import type { Sport, EntryType, Prisma } from "@/generated/prisma/client";
+import { dayKey } from "@/lib/zone";
 
 const events = {
   TT_SINGLES: ["TABLE_TENNIS", "SINGLES"],
@@ -88,10 +89,7 @@ export async function importRegistrations(id: string, actorId: string, input: un
     async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${id} FOR UPDATE`;
       const tournament = await loadTournament(id, tx);
-      if (
-        tournament.endsOn.toISOString().slice(0, 10) <
-        new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
-      )
+      if (tournament.endsOn.toISOString().slice(0, 10) < dayKey(new Date()))
         throw new ApiError(409, "Tournament has ended.");
       const saved = await applyImport(tx, {
         tournamentId: id,

@@ -21,6 +21,7 @@ import { appendMatchEvent, fillGroupSeeds } from "@/lib/match-events";
 import { finishedWinner } from "@/lib/scoring/event-rules";
 import { ScoringError, type Sport } from "@/lib/scoring/reduce";
 import { matchWinner } from "@/lib/scoring/types";
+import { dayKey } from "@/lib/zone";
 
 const side = z.enum(["A", "B"]);
 const points = z.number().int().nonnegative().max(10000);
@@ -137,7 +138,7 @@ export async function decide(id: string, actor: string, raw: unknown) {
       if (m.status !== "UPCOMING" && m.status !== "WAITING")
         throw new ApiError(409, "Only matches that haven't started can be rescheduled.");
       const time = new Date(d.scheduledAt);
-      const day = time.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+      const day = dayKey(time);
       if (
         day < tournament.startsOn.toISOString().slice(0, 10) ||
         day > tournament.endsOn.toISOString().slice(0, 10)

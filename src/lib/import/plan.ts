@@ -11,6 +11,7 @@ import {
   type Issue,
   type ParseResult,
 } from "./registrations";
+import { offsetMinutes } from "@/lib/zone";
 
 /** Each form event as a Game row: unique per tournament by (sport, entryType). */
 export const EVENT_GAMES: Record<
@@ -63,13 +64,22 @@ export type ImportPlan = {
   cricketOwners: number;
 };
 
-/** Google Forms writes "2026/11/30 10:15:30 AM GMT+5:30". A time with no zone is IST. */
+/**
+ * Form exports write "2026/11/30 10:15:30 AM GMT+5:30". A time with no zone is in the app's time
+ * zone.
+ */
 export function parseSubmittedAt(text: string): Date | null {
   const t = text.trim();
   if (!t) return null;
   const hasZone = /(z|gmt|utc|[+-]\d{2}:?\d{2})$/i.test(t);
-  const date = new Date(hasZone ? t : `${t} GMT+5:30`);
-  return Number.isNaN(date.getTime()) ? null : date;
+  if (hasZone) {
+    const date = new Date(t);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  const wall = new Date(`${t} GMT`);
+  if (Number.isNaN(wall.getTime())) return null;
+  const at = new Date(wall.getTime() - offsetMinutes(wall) * 60_000);
+  return new Date(wall.getTime() - offsetMinutes(at) * 60_000);
 }
 
 const rowSchema = z.object({

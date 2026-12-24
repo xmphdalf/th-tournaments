@@ -7,7 +7,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { db } from "@/lib/db";
-import { formatDate, formatWhen, istDayKey } from "@/lib/format";
+import { formatDate, formatWhen, localDayKey } from "@/lib/format";
 import { requireAdminSession } from "@/lib/guards";
 import type { EventKey } from "@/lib/import/registrations";
 import { getAdminSignups } from "@/lib/signup/queries";
@@ -16,10 +16,11 @@ import {
   defaultClosesAt,
   eventName,
   eventsFor,
-  sixPmIst,
+  sixPmLocal,
   slackMessage,
 } from "@/lib/signup/rules";
 import { AddSomeoneForm, CloseNow, CopyButton, LinkForm, PairWith } from "./signup-forms";
+import { minutesOfDay } from "@/lib/zone";
 
 export const dynamic = "force-dynamic";
 
@@ -58,9 +59,9 @@ export default async function AdminSignupsPage({
   // Late sign-ups on a tournament that has started: the day before has passed, so offer the
   // next 6 pm instead.
   const now = new Date();
-  const dayBefore = defaultClosesAt(istDayKey(t.startsOn));
+  const dayBefore = defaultClosesAt(localDayKey(t.startsOn));
   const nextSixPm = [0, 1].map((d) =>
-    sixPmIst(istDayKey(new Date(now.getTime() + d * 86_400_000))),
+    sixPmLocal(localDayKey(new Date(now.getTime() + d * 86_400_000))),
   );
   const base =
     closesAt && closesAt > now
@@ -68,8 +69,8 @@ export default async function AdminSignupsPage({
       : dayBefore > now
         ? dayBefore
         : nextSixPm.find((d) => d > now)!;
-  const baseDay = istDayKey(base);
-  const baseMin = ((base.getTime() + 330 * 60_000) % 86_400_000) / 60_000;
+  const baseDay = localDayKey(base);
+  const baseMin = minutesOfDay(base);
 
   const q = (sp.q ?? "").trim().toLowerCase();
   const filtered = q ? data.people.filter((p) => p.name.toLowerCase().includes(q)) : data.people;

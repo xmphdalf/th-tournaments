@@ -3,7 +3,7 @@ import {
   formatDateRange,
   formatTime,
   formatWhen,
-  istDayKey,
+  localDayKey,
   tournamentStatus,
   formatCalendarDate,
   initials,
@@ -27,7 +27,7 @@ describe("IST formatting", () => {
     expect(formatWhen(new Date("2026-12-03T07:30:00Z"), now)).toBe("Thu 3 Dec, 1:00 pm");
   });
   it("finds the IST day", () => {
-    expect(istDayKey(new Date("2026-12-01T19:00:00Z"))).toBe("2026-12-02");
+    expect(localDayKey(new Date("2026-12-01T19:00:00Z"))).toBe("2026-12-02");
   });
   it("formats calendar dates without shifting a day", () => {
     const a = new Date("2026-11-30T00:00:00Z");

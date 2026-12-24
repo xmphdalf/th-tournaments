@@ -1,9 +1,10 @@
 /**
  * The fixtures as a CSV file (21 Dec): one row per match, for Excel, Google Sheets or a print-out.
- * Same facts as the view-only link: first names, times and places in IST, and results.
+ * Same facts as the view-only link: first names, times and places in the app's time zone, and results.
  */
-import { formatDate, formatTime, istDayKey } from "@/lib/format";
+import { formatDate, formatTime, localDayKey } from "@/lib/format";
 import type { FixtureGame, FixtureRow, TournamentFixtures } from "@/lib/queries/site";
+import { zoneLabel } from "@/lib/zone";
 
 const STATUS: Record<string, string> = {
   LIVE: "Live",
@@ -13,12 +14,12 @@ const STATUS: Record<string, string> = {
   WALKOVER: "Walkover",
 };
 
-const HEADER = [
+const header = () => [
   "Game",
   "Round",
   "Day",
   "Date",
-  "Time (IST)",
+  `Time (${zoneLabel()})`,
   "Place",
   "Side A",
   "Side B",
@@ -56,14 +57,16 @@ export function fixturesFileName(name: string, part?: string): string {
 export type FixtureItem = { m: FixtureRow; g: FixtureGame };
 
 /**
- * Every game's matches today (IST), by time. A live match is always one of them, whichever day it
+ * Every game's matches today (app time zone), by time. A live match is always one of them, whichever day it
  * was set for: it can start early, or run past midnight.
  */
 export function playingToday(games: FixtureGame[], now = new Date()): FixtureItem[] {
-  const today = istDayKey(now);
+  const today = localDayKey(now);
   return games
     .flatMap((g) => g.matches.map((m) => ({ m, g })))
-    .filter(({ m }) => m.status === "LIVE" || (m.scheduledAt && istDayKey(m.scheduledAt) === today))
+    .filter(
+      ({ m }) => m.status === "LIVE" || (m.scheduledAt && localDayKey(m.scheduledAt) === today),
+    )
     .sort(byTime);
 }
 
@@ -115,7 +118,7 @@ export function pickPlayer(data: TournamentFixtures, key: string): TournamentFix
 
 /**
  * One tab's fixtures on the view-only link (23 Dec): one game by its slug, or "today" (every game's
- * matches today, IST). Null when there's no such game.
+ * matches today, app time zone). Null when there's no such game.
  */
 export function pickFixtures(
   data: TournamentFixtures,
@@ -134,7 +137,7 @@ export function pickFixtures(
 }
 
 export function fixturesCsv(data: TournamentFixtures): string {
-  const rows: string[][] = [HEADER];
+  const rows: string[][] = [header()];
   for (const g of data.games) {
     for (const m of g.matches) {
       const at = m.scheduledAt;
@@ -146,7 +149,7 @@ export function fixturesCsv(data: TournamentFixtures): string {
         g.name,
         m.round,
         at ? formatDate(at).split(" ")[0]! : "",
-        at ? istDayKey(at) : "",
+        at ? localDayKey(at) : "",
         at ? formatTime(at) : "",
         m.venue ?? "",
         m.a,

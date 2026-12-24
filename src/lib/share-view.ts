@@ -6,7 +6,7 @@
  */
 import type { MatchStatus, Sport } from "@/generated/prisma/client";
 import { playersOf, playingToday, slug, type FixtureItem } from "@/lib/fixtures-csv";
-import { formatCalendarDate, formatDate, formatTime, istDayKey } from "@/lib/format";
+import { formatCalendarDate, formatDate, formatTime, localDayKey } from "@/lib/format";
 import { SPORT_NAME } from "@/lib/games";
 import type { FixtureGame, FixtureRow, TournamentFixtures } from "@/lib/queries/site";
 
@@ -153,7 +153,7 @@ function liveOf(m: FixtureRow, g: FixtureGame): ShareLive {
 function daysOf(items: FixtureItem[], today: string): ShareDay[] {
   const days = new Map<string, FixtureItem[]>();
   for (const it of items) {
-    const key = it.m.scheduledAt ? istDayKey(it.m.scheduledAt) : "";
+    const key = it.m.scheduledAt ? localDayKey(it.m.scheduledAt) : "";
     days.set(key, [...(days.get(key) ?? []), it]);
   }
   return [...days.entries()].map(([key, rows]) => {
@@ -189,7 +189,7 @@ function lineOf(g: FixtureGame): string {
  * the first fixtures are out. "Today" goes once the tournament has ended.
  */
 export function shareTabs(t: TournamentFixtures, now = new Date()): ShareTab[] {
-  const today = istDayKey(now);
+  const today = localDayKey(now);
   const games = t.games
     .filter((g) => g.matches.length > 0)
     .sort((x, y) => TAB_ORDER.indexOf(x.sport) - TAB_ORDER.indexOf(y.sport));
@@ -200,7 +200,7 @@ export function shareTabs(t: TournamentFixtures, now = new Date()): ShareTab[] {
     const all = games.flatMap((g) => g.matches.map((m) => ({ m, g })));
     const next = all
       .map((it) => it.m.scheduledAt)
-      .filter((d): d is Date => d !== null && istDayKey(d) > today)
+      .filter((d): d is Date => d !== null && localDayKey(d) > today)
       .sort((x, y) => x.getTime() - y.getTime())[0];
     tabs.push({
       key: "today",
@@ -330,7 +330,7 @@ export function findPlayers(players: SharePlayer[], typed: string): SharePlayer[
 export function noFixturesText(t: TournamentFixtures, now = new Date()): string {
   if (t.games.length === 0) return "No games are set up yet.";
   // startsOn is a calendar date (midnight UTC), so its own day is read, not the Indian one.
-  const starts = t.startsOn.toISOString().slice(0, 10) >= istDayKey(now);
+  const starts = t.startsOn.toISOString().slice(0, 10) >= localDayKey(now);
   return `Fixtures aren't out yet.${starts ? ` It starts ${formatCalendarDate(t.startsOn)}.` : ""}`;
 }
 

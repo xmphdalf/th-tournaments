@@ -4,7 +4,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { LogoMark } from "@/components/ui/logo";
 import { googleEnabled } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { formatDate, istDayKey } from "@/lib/format";
+import { formatDate, localDayKey } from "@/lib/format";
 import { currentViewer } from "@/lib/guards";
 import { getSignupForm, getSignupTournament } from "@/lib/signup/queries";
 import { closingLabel, sportList } from "@/lib/signup/rules";
@@ -93,7 +93,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
             startsOn: t.startsOn.toISOString().slice(0, 10),
             endsOn: t.endsOn.toISOString().slice(0, 10),
             daysOff: t.daysOff.map((d) => d.toISOString().slice(0, 10)),
-            today: istDayKey(new Date()),
+            today: localDayKey(new Date()),
           }}
           form={form}
         />

@@ -19,7 +19,7 @@ import {
   deletePhrase,
   resetPhrase,
 } from "@/lib/tournament-lifecycle-words";
-import { istToday, openTournament } from "@/lib/tournament-rules";
+import { localToday, openTournament } from "@/lib/tournament-rules";
 
 export { confirmsDelete, confirmsReset, deletePhrase, resetPhrase };
 
@@ -39,7 +39,7 @@ async function find(tx: Tx, id: string) {
 export async function endTournament(tx: Tx, id: string, now = new Date()): Promise<void> {
   const t = await find(tx, id);
   if (t.endedAt) throw new LifecycleError(`${t.name} has already ended.`);
-  if (t.endsOn < istToday(now)) throw new LifecycleError(`${t.name} has already ended.`);
+  if (t.endsOn < localToday(now)) throw new LifecycleError(`${t.name} has already ended.`);
   await tx.tournament.update({ where: { id }, data: { endedAt: now } });
 }
 
@@ -51,7 +51,7 @@ export async function whyNoReopen(tx: Pick<Tx, "tournament">, id: string, now = 
   });
   if (!t) return "This tournament doesn't exist any more.";
   if (!t.endedAt) return `${t.name} is still running.`;
-  if (t.endsOn < istToday(now)) return "Its end date has passed, so it stays ended.";
+  if (t.endsOn < localToday(now)) return "Its end date has passed, so it stays ended.";
   const other = await openTournament(tx, now, id);
   if (other)
     return `${other.name} is open now, and only one tournament runs at a time. End or delete it first.`;
@@ -109,7 +109,7 @@ export async function resetTournament(
   await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id = ${id} FOR UPDATE`;
   await tx.$queryRaw`SELECT id FROM "Game" WHERE "tournamentId" = ${id} FOR UPDATE`;
   const t = await find(tx, id);
-  if (t.endedAt || t.endsOn < istToday(now)) {
+  if (t.endedAt || t.endsOn < localToday(now)) {
     throw new LifecycleError(`${t.name} has ended, so it can't be reset.`);
   }
   if (!confirmsReset(typed, t.name)) {

@@ -11,6 +11,7 @@ import { isShareCode } from "@/lib/share-link";
 import { firstTab, noFixturesText, sharePlayers, shareTabs } from "@/lib/share-view";
 import { publicOrigin, withoutScheme } from "@/lib/site-origin";
 import { FixturesTabs } from "./fixtures-tabs";
+import { zoneLabel } from "@/lib/zone";
 
 // The view-only link (requirements §13, 21 and 23 Dec). Mocks: Share-Fixtures, M-Share-Fixtures,
 // Share-Print, Share-Print-Player. No sign-in and no links into the signed-in site. Only first names, times, places
@@ -84,7 +85,7 @@ export default async function SharedFixturesPage({ params, searchParams }: Props
               </span>
               <span className="hidden flex-1 md:block" />
               <span className="text-[13px] text-muted md:text-[14px]">
-                <span className="md:hidden">{`${dates} · times in IST`}</span>
+                <span className="md:hidden">{`${dates} · times in ${zoneLabel()}`}</span>
                 <span className="hidden md:inline">{dates}</span>
               </span>
             </div>

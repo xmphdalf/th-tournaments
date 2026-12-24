@@ -6,7 +6,7 @@
  * (not the sign-in accounts), and gives the same ids every run, so links stay valid.
  *
  * Dates: the mocks' "today" is Tue 1 Dec 2026. By default every date is moved so that mock
- * "today" is today in IST ("Today, 5:30 pm" then reads right). To get the exact mock dates, run
+ * "today" is today in the app time zone ("Today, 5:30 pm" then reads right). To get the exact mock dates, run
  *   SEED_TODAY=2026-12-01 npm run db:seed
  */
 import "dotenv/config";
@@ -23,7 +23,8 @@ import {
   type Sport,
   type Stage,
 } from "../src/generated/prisma/client";
-import { istDayKey } from "../src/lib/format";
+import { localDayKey } from "../src/lib/format";
+import { zonedTime } from "../src/lib/zone";
 import * as pickleball from "../src/lib/scoring/pickleball";
 import { reduce, type Sport as ScoredSport } from "../src/lib/scoring/reduce";
 import { toReducerEvent } from "../src/lib/match-events";
@@ -34,14 +35,17 @@ const db = new PrismaClient({
 
 // ───────────────────────── dates ─────────────────────────
 
-const TODAY = process.env.SEED_TODAY ?? istDayKey(new Date());
+const TODAY = process.env.SEED_TODAY ?? localDayKey(new Date());
 const dayKey = (offset: number) => {
   const d = new Date(`${TODAY}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + offset);
   return d.toISOString().slice(0, 10);
 };
-/** The mock day `offset` days from mock-today (1 Dec), at an IST clock time like "14:40". */
-const at = (offset: number, time: string) => new Date(`${dayKey(offset)}T${time}:00+05:30`);
+/** The mock day `offset` days from mock-today (1 Dec), at a local clock time like "14:40". */
+const at = (offset: number, time: string) => {
+  const [h, m] = time.split(":").map(Number);
+  return zonedTime(dayKey(offset), h! * 60 + m!);
+};
 const dateOnly = (offset: number) => new Date(`${dayKey(offset)}T00:00:00Z`);
 
 // ───────────────────────── people ─────────────────────────

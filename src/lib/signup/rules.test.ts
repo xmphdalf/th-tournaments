@@ -4,13 +4,13 @@ import {
   eventsFor,
   firstName,
   gameStatus,
-  istInstant,
+  localInstant,
   newSignupCode,
   pairsByEvent,
   safeNext,
   SIGNUP_CODE,
   signupState,
-  sixPmIst,
+  sixPmLocal,
   slackMessage,
   type SignupPerson,
 } from "./rules";
@@ -27,8 +27,8 @@ describe("closing time", () => {
   it("is 6 pm IST the day before the tournament", () => {
     expect(defaultClosesAt("2026-12-28").toISOString()).toBe("2026-12-27T12:30:00.000Z");
     expect(defaultClosesAt("2027-01-01").toISOString()).toBe("2026-12-31T12:30:00.000Z");
-    expect(sixPmIst("2026-12-27")).toEqual(istInstant("2026-12-27", 18 * 60));
-    expect(istInstant("2026-12-27", 0).toISOString()).toBe("2026-12-26T18:30:00.000Z");
+    expect(sixPmLocal("2026-12-27")).toEqual(localInstant("2026-12-27", 18 * 60));
+    expect(localInstant("2026-12-27", 0).toISOString()).toBe("2026-12-26T18:30:00.000Z");
   });
 });
 

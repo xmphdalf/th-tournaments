@@ -4,6 +4,7 @@ import { canSeeTournament, forViewer } from "@/lib/visibility";
 import { api, body, ApiError } from "@/lib/backend/http";
 import { loadTournament } from "@/lib/backend/tournaments";
 import { lockTournament } from "@/lib/backend/fixtures";
+import { endOfDay, startOfDay } from "@/lib/zone";
 type Context = { params: Promise<{ id: string }> };
 export const GET = (request: Request, ctx: Context) =>
   api(request, "viewer", async (viewer) => {
@@ -36,8 +37,8 @@ export const PATCH = (request: Request, ctx: Context) =>
           })
         )
           throw new ApiError(409, "Tournament dates overlap.");
-        const from = new Date(startsOn.getTime() - 19800000),
-          until = new Date(endsOn.getTime() + 86400000 - 19800000);
+        const from = startOfDay(startsOn),
+          until = endOfDay(endsOn);
         if (
           await tx.match.count({
             where: {

@@ -1,8 +1,8 @@
 /**
- * Dates and times. Stored in UTC, shown in Asia/Kolkata (IST), in the mocks' style:
- * "Thu 3 Dec, 1:00 pm", "Today, 5:30 pm", "30 Nov – 18 Dec". Pass `now` in tests.
+ * Dates and times. Stored in UTC, shown in the app's time zone (APP_TIME_ZONE, src/lib/zone.ts),
+ * in the mocks' style: "Thu 3 Dec, 1:00 pm", "Today, 5:30 pm", "30 Nov – 18 Dec". Pass `now` in tests.
  */
-export const TIME_ZONE = "Asia/Kolkata";
+import { timeZone } from "@/lib/zone";
 
 type Parts = {
   weekday: string;
@@ -14,20 +14,29 @@ type Parts = {
   year: string;
 };
 
-const partsFormat = new Intl.DateTimeFormat("en-GB", {
-  timeZone: TIME_ZONE,
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-});
+const partsFormats = new Map<string, Intl.DateTimeFormat>();
+function partsFormat(): Intl.DateTimeFormat {
+  const zone = timeZone();
+  let f = partsFormats.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+    partsFormats.set(zone, f);
+  }
+  return f;
+}
 
 function parts(d: Date): Parts {
   const out: Record<string, string> = {};
-  for (const p of partsFormat.formatToParts(d)) out[p.type] = p.value;
+  for (const p of partsFormat().formatToParts(d)) out[p.type] = p.value;
   return {
     weekday: out.weekday ?? "",
     day: out.day ?? "",
@@ -41,16 +50,16 @@ function parts(d: Date): Parts {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** The IST calendar day of an instant, as "YYYY-MM-DD". */
-export function istDayKey(d: Date): string {
+/** The calendar day of an instant in the app's time zone, as "YYYY-MM-DD". */
+export function localDayKey(d: Date): string {
   const p = parts(d);
   const m = MONTHS.findIndex((x) => x === p.month.slice(0, 3));
   return `${p.year}-${String(m + 1).padStart(2, "0")}-${p.day.padStart(2, "0")}`;
 }
 
-/** The IST calendar year of an instant, e.g. 2026. The cricket page says "this year" with it. */
-export function istYear(d: Date = new Date()): number {
-  return Number(istDayKey(d).slice(0, 4));
+/** The calendar year of an instant in the app's time zone, e.g. 2026. The cricket page says "this year" with it. */
+export function localYear(d: Date = new Date()): number {
+  return Number(localDayKey(d).slice(0, 4));
 }
 
 /** "1:00 pm", "11:30 am" */
@@ -67,7 +76,7 @@ export function formatDate(d: Date): string {
 
 /** "Today" or "Thu 3 Dec" */
 export function formatDay(d: Date, now: Date = new Date()): string {
-  return istDayKey(d) === istDayKey(now) ? "Today" : formatDate(d);
+  return localDayKey(d) === localDayKey(now) ? "Today" : formatDate(d);
 }
 
 /** "Today, 5:30 pm" or "Thu 3 Dec, 1:00 pm" */
@@ -97,14 +106,14 @@ export function formatCalendarDate(d: Date): string {
   return `${c.weekday} ${c.day} ${c.month}`;
 }
 
-/** Tournament status is derived from its dates in IST (requirements §2), never stored. */
+/** Tournament status is derived from its dates in the app's time zone (requirements §2), never stored. */
 export function tournamentStatus(
   t: { startsOn: Date; endsOn: Date; endedAt?: Date | null },
   now: Date = new Date(),
 ): "UPCOMING" | "RUNNING" | "ENDED" {
   // Ended early by an admin (End tournament, 10 Dec): ended whatever its dates say.
   if (t.endedAt) return "ENDED";
-  const today = istDayKey(now);
+  const today = localDayKey(now);
   const start = t.startsOn.toISOString().slice(0, 10);
   const end = t.endsOn.toISOString().slice(0, 10);
   if (today < start) return "UPCOMING";

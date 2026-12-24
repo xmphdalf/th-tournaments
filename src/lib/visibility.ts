@@ -1,9 +1,9 @@
 /**
  * Who sees a tournament on the site (23 Dec). Before its first day only admins do, until one
- * makes it Public in Manage; on the first day (IST) it's public by itself. The view-only link
+ * makes it Public in Manage; on the first day (app time zone) it's public by itself. The view-only link
  * has its own switch and doesn't use this. Pure: every page, API and calendar asks here.
  */
-import { istDayKey } from "@/lib/format";
+import { localDayKey } from "@/lib/format";
 
 export type VisibilityFacts = { isPublic: boolean; startsOn: Date; endedAt?: Date | null };
 
@@ -14,9 +14,9 @@ export const visibilitySelect = { isPublic: true, startsOn: true, endedAt: true 
 export function isOnSite(t: VisibilityFacts, now = new Date()): boolean {
   if (t.isPublic) return true;
   const start = t.startsOn.toISOString().slice(0, 10);
-  if (istDayKey(now) < start) return false;
+  if (localDayKey(now) < start) return false;
   // Ended before it began (a rehearsal called off): its first day never comes.
-  return !(t.endedAt && istDayKey(t.endedAt) < start);
+  return !(t.endedAt && localDayKey(t.endedAt) < start);
 }
 
 export function canSeeTournament(

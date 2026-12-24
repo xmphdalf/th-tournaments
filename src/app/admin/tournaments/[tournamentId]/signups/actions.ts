@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import type { EventKey } from "@/lib/import/registrations";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
-import { istInstant, SIGNUP_EVENTS } from "@/lib/signup/rules";
+import { localInstant, SIGNUP_EVENTS } from "@/lib/signup/rules";
 import { addByOrganiser, pairByOrganiser, setSignupLink, SignupRefused } from "@/lib/signup/writes";
 
 /** Sign-ups page actions (Signup-Admin-List mock). Admins only, checked here. */
@@ -73,7 +73,7 @@ export async function saveSignupLink(
         askGender: formData.get("askGender") ?? undefined,
         asks: formData.get("asks") ?? undefined,
       });
-    const closes = istInstant(v.closesOn, v.closesAt);
+    const closes = localInstant(v.closesOn, v.closesAt);
     if (closes <= new Date()) throw new SignupRefused("Pick a closing time that's still ahead.");
     const t = await db.tournament.findUnique({
       where: { id: v.tournamentId },
@@ -81,7 +81,7 @@ export async function saveSignupLink(
     });
     if (!t) throw new SignupRefused("This tournament isn't there any more.");
     if (t.endedAt) throw new SignupRefused("This tournament has ended.");
-    if (closes >= istInstant(t.endsOn.toISOString().slice(0, 10), 24 * 60))
+    if (closes >= localInstant(t.endsOn.toISOString().slice(0, 10), 24 * 60))
       throw new SignupRefused("Close sign-ups before the tournament ends.");
     await db.$transaction((tx) =>
       setSignupLink(tx, {

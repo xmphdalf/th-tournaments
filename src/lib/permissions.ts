@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { refreshNameContext } from "@/lib/name-context";
+import { dayKey } from "@/lib/zone";
 
 /** Who is looking, and what they may do (requirements §3). Always checked on the server. */
 export type Viewer = {
@@ -20,7 +21,7 @@ export async function getViewer(requestHeaders?: Headers): Promise<Viewer | null
   // Every signed-in page and action passes here: keep "Raj N." / "Raj L." current.
   await refreshNameContext();
   const email = session.user.email.toLowerCase();
-  const today = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }));
+  const today = new Date(dayKey(new Date()));
   const person = await db.person.findUnique({
     where: { email },
     select: {

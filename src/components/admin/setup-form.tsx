@@ -53,7 +53,7 @@ export function SetupForm(props: {
   starts: string;
   ends: string;
   venueCount: number;
-  /** First match of the day, minutes after midnight IST. */
+  /** First match of the day, minutes after midnight in the app time zone. */
   firstMatch: number;
   /** One match's slot in minutes. */
   matchMinutes: number;

@@ -22,7 +22,7 @@ export type TournamentFormValues = {
   /** YYYY-MM-DD */
   startsOn: string;
   endsOn: string;
-  /** Daily window for matches, minutes after midnight IST (10 Dec). */
+  /** Daily window for matches, minutes after midnight in the app time zone (10 Dec). */
   dayStart: number;
   dayEnd: number;
   /** YYYY-MM-DD dates with no matches. */

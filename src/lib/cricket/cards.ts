@@ -31,7 +31,7 @@ export type CricketCard = {
 };
 
 /**
- * Stands for the current year (IST) in card words. The mocks said 2027; Mihir asked on 17 Dec
+ * Stands for the current year (app time zone) in card words. The mocks said 2027; Mihir asked on 17 Dec
  * for the current year everywhere, so it moves on by itself each January. withYear fills it in.
  */
 export const THIS_YEAR = "{year}";

@@ -4,23 +4,23 @@
  */
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { formatCalendarDate, istDayKey } from "@/lib/format";
+import { formatCalendarDate, localDayKey } from "@/lib/format";
 
 type Reader = Pick<Prisma.TransactionClient, "tournament">;
 
-/** Today in IST as a `@db.Date` (UTC midnight). */
-export function istToday(now = new Date()): Date {
-  return new Date(`${istDayKey(now)}T00:00:00Z`);
+/** Today in the app time zone as a `@db.Date` (UTC midnight). */
+export function localToday(now = new Date()): Date {
+  return new Date(`${localDayKey(now)}T00:00:00Z`);
 }
 
 /**
  * The tournament that isn't over yet (running, or set up for later), if any. Its end date is
- * today or later in IST. The running one comes first.
+ * today or later in the app time zone. The running one comes first.
  */
 export function openTournament(client: Reader = db, now = new Date(), excludeId?: string) {
   return client.tournament.findFirst({
     where: {
-      endsOn: { gte: istToday(now) },
+      endsOn: { gte: localToday(now) },
       endedAt: null,
       ...(excludeId ? { id: { not: excludeId } } : {}),
     },

@@ -51,7 +51,8 @@ function clock(zone: string): Intl.DateTimeFormat {
 
 function wallClock(at: Date, zone = timeZone()) {
   const out: Record<string, number> = {};
-  for (const p of clock(zone).formatToParts(at)) if (p.type !== "literal") out[p.type] = Number(p.value);
+  for (const p of clock(zone).formatToParts(at))
+    if (p.type !== "literal") out[p.type] = Number(p.value);
   return {
     year: out.year!,
     month: out.month!,
@@ -104,4 +105,12 @@ export function endOfDay(day: string | Date, zone = timeZone()): Date {
   const key = typeof day === "string" ? day : day.toISOString().slice(0, 10);
   const next = new Date(Date.parse(`${key}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   return zonedTime(next, 0, zone);
+}
+
+/** The zone's short name for labels such as "times in IST" ("IST", "GMT+1", "GST"). */
+export function zoneLabel(at: Date = new Date(), zone = timeZone()): string {
+  const part = new Intl.DateTimeFormat("en-IN", { timeZone: zone, timeZoneName: "short" })
+    .formatToParts(at)
+    .find((p) => p.type === "timeZoneName");
+  return part?.value ?? zone;
 }

@@ -29,7 +29,7 @@ export type GenerateInput = FormatChoice & {
   startsOn: Date;
   endsOn: Date;
   venueCount: number;
-  /** First match of the day, minutes after midnight IST. */
+  /** First match of the day, minutes after midnight in the app time zone. */
   firstMatch: number;
   /** One match's slot in minutes (5 to 180). */
   matchMinutes: number;

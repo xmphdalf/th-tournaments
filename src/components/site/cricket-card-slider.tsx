@@ -65,7 +65,7 @@ function Control({
   );
 }
 
-/** `year` is the current year in IST, from the server, so the cards say "this year". */
+/** `year` is the current year in the app time zone, from the server, so the cards say "this year". */
 export function CricketCardSlider({ mine, year }: { mine: Card; year: number }) {
   const all = useMemo(() => [mine, ...DECK].map((c) => withYear(c, year)), [mine, year]);
   // Until the browser has picked the order, the cards render hidden in a fixed order so the

@@ -4,7 +4,7 @@
 import type { EntryType } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { computeStandings } from "@/lib/standings";
-import { formatCalendarDate, formatTime, istDayKey } from "@/lib/format";
+import { formatCalendarDate, formatTime, localDayKey } from "@/lib/format";
 import { gameName, PLAYABLE_SPORTS, SPORT_ENTRY_TYPES, SPORT_NAME } from "@/lib/games";
 import { eventOf } from "@/lib/import/plan";
 import { mutualPairs, type EventKey } from "@/lib/import/registrations";
@@ -336,12 +336,12 @@ export async function tournamentOverview(tournamentId: string) {
           detailPhone: `${name} ${label}`,
         });
       }
-      // Only unfinished matches due today in IST, so the card can match the mock's "2".
+      // Only unfinished matches due today in the app time zone, so the card can match the mock's "2".
       if (
         !m.scorer &&
         !isFinished(m.status) &&
         m.scheduledAt &&
-        istDayKey(m.scheduledAt) === istDayKey(new Date())
+        localDayKey(m.scheduledAt) === localDayKey(new Date())
       ) {
         noScorerCount++;
         let entry = noScorer.find((x) => x.gameId === g.id);

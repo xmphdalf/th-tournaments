@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { ApiError } from "./http";
+import { dayKey } from "@/lib/zone";
 
 // Scoring targets are the sport defaults (requirements §7); the live reducer uses them too.
 export const settings = z.object({
@@ -157,10 +158,7 @@ export function makeFixtures(
 export async function lockTournament(tx: Prisma.TransactionClient, id: string) {
   await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id=${id} FOR UPDATE`;
   const tournament = await tx.tournament.findUniqueOrThrow({ where: { id } });
-  if (
-    tournament.endsOn.toISOString().slice(0, 10) <
-    new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
-  )
+  if (tournament.endsOn.toISOString().slice(0, 10) < dayKey(new Date()))
     throw new ApiError(409, "Tournament has ended.");
   return tournament;
 }
@@ -175,8 +173,7 @@ export async function generateFixtures(id: string, raw: unknown) {
       if (ref.sport === "CRICKET") throw new ApiError(409, "Cricket is coming soon.");
       if (await tx.match.count({ where: { gameId: id } }))
         throw new ApiError(409, "Fixtures already exist.");
-      const localDay = (v: string) =>
-        new Date(v).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+      const localDay = (v: string) => dayKey(new Date(v));
       if (
         localDay(input.startsAt) < tournament.startsOn.toISOString().slice(0, 10) ||
         localDay(input.endsAt) > tournament.endsOn.toISOString().slice(0, 10)

@@ -17,6 +17,7 @@ import {
   type ShareTag,
 } from "@/lib/share-view";
 import { PlayerSearch } from "./player-search";
+import { zoneLabel } from "@/lib/zone";
 
 // Mocks: Share-Fixtures (desktop), M-Share-Fixtures (phone), Share-Print and
 // Share-Print-Player (A4).
@@ -104,7 +105,7 @@ export function FixturesTabs({
       {/* Sits under the title: 10px on a desktop, where the page's gap is 28. */}
       <div className="md:-mt-[18px] md:flex md:flex-wrap md:items-center md:gap-x-6 md:gap-y-3 print:hidden">
         <p className="m-0 hidden text-[15px] text-muted md:block md:flex-[1_1_420px]">
-          Fixtures and results, view only. Times are in IST. Scores update while a match is live.
+          Fixtures and results, view only. Times are in {zoneLabel()}. Scores update while a match is live.
         </p>
         {players.length > 0 && <PlayerSearch players={players} picked={player} onPick={find} />}
       </div>
@@ -438,7 +439,7 @@ function PrintSheet({ tab, t }: { tab: ShareTab; t: Tournament }) {
                 <span className="text-[15px] font-semibold">{t.name}</span>
                 <span className="flex-1" />
                 <span className="text-[12px] whitespace-nowrap text-muted-2">
-                  {`${t.dates} · times in IST`}
+                  {`${t.dates} · times in ${zoneLabel()}`}
                 </span>
               </div>
               <div>

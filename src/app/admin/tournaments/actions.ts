@@ -18,10 +18,11 @@ import {
   resetTournament,
 } from "@/lib/tournament-lifecycle";
 import { overlapping, whyNoNewTournament } from "@/lib/tournament-rules";
-import { istInstant } from "@/lib/signup/rules";
+import { localInstant } from "@/lib/signup/rules";
 import { setSignupLink } from "@/lib/signup/writes";
 import { changeShareLink } from "@/lib/share-link";
 import { allowedDomain } from "@/lib/config";
+import { endOfDay, startOfDay } from "@/lib/zone";
 
 /** A refusal the admin can act on, shown as the form error. */
 class Refused extends Error {}
@@ -107,9 +108,9 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
     let closes: Date | null = null;
     if (link) {
       if (!v.closesOn || v.closesAt === undefined) throw new Refused("Pick when sign-ups close.");
-      closes = istInstant(v.closesOn, v.closesAt);
+      closes = localInstant(v.closesOn, v.closesAt);
       if (closes <= new Date()) throw new Refused("Pick a closing time that's still ahead.");
-      if (closes >= istInstant(v.endsOn, 24 * 60))
+      if (closes >= localInstant(v.endsOn, 24 * 60))
         throw new Refused("Close sign-ups before the tournament ends.");
     }
     const plan = v.file && !link ? planImport(await v.file.text(), allowedDomain()) : null;
@@ -134,15 +135,15 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
         } else {
           const clash = await overlapping(tx, data.startsOn, data.endsOn, v.tournamentId);
           if (clash) throw new Refused(`These dates overlap ${clash.name}.`);
-          // Matches still to play must stay inside the dates (#47). IST days, so the end day counts.
+          // Matches still to play must stay inside the dates (#47). Local days, so the end day counts.
           const outside = await tx.match.count({
             where: {
               game: { tournamentId: v.tournamentId },
               status: { notIn: ["DONE", "WALKOVER"] },
               OR: [
-                { scheduledAt: { lt: new Date(data.startsOn.getTime() - 330 * 60_000) } },
+                { scheduledAt: { lt: startOfDay(data.startsOn) } },
                 {
-                  scheduledAt: { gte: new Date(data.endsOn.getTime() + (24 * 60 - 330) * 60_000) },
+                  scheduledAt: { gte: endOfDay(data.endsOn) },
                 },
               ],
             },
@@ -160,8 +161,8 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
                 status: { notIn: ["DONE", "WALKOVER"] },
                 OR: data.daysOff.map((d) => ({
                   scheduledAt: {
-                    gte: new Date(d.getTime() - 330 * 60_000),
-                    lt: new Date(d.getTime() + (24 * 60 - 330) * 60_000),
+                    gte: startOfDay(d),
+                    lt: endOfDay(d),
                   },
                 })),
               },

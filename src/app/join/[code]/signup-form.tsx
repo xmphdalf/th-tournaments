@@ -34,7 +34,7 @@ export function SignupForm({
     startsOn: string;
     endsOn: string;
     daysOff: string[];
-    /** Today in IST, YYYY-MM-DD. */
+    /** Today in the app time zone, YYYY-MM-DD. */
     today: string;
   };
   form: Form;

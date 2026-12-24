@@ -1,10 +1,11 @@
 import { matchRulesOf } from "@/lib/scoring/rules";
 import { db } from "@/lib/db";
 import { gameName } from "@/lib/games";
-import { istDayKey } from "@/lib/format";
+import { localDayKey } from "@/lib/format";
 import { toReducerEvent } from "@/lib/match-events";
 import { canReadMatch, visibilitySelect } from "@/lib/visibility";
 import { reduce, type MatchEvent, type MatchInfo, type Sport } from "@/lib/scoring/reduce";
+import { endOfDay, startOfDay } from "@/lib/zone";
 
 /** Data for the scorer screens (stream B). Server only. */
 
@@ -152,10 +153,9 @@ function liveScore(m: { score: unknown; rules: unknown; game: { sport: string } 
   return { games: gamesWon(score), current: pick ? null : (score?.current ?? null) };
 }
 
-/** The IST day `key` ("2026-12-21") as an instant range. */
-function istDay(key: string): { gte: Date; lt: Date } {
-  const gte = new Date(`${key}T00:00:00+05:30`);
-  return { gte, lt: new Date(gte.getTime() + 86_400_000) };
+/** The day `key` ("2026-12-21") in the app's time zone as an instant range. */
+function localDay(key: string): { gte: Date; lt: Date } {
+  return { gte: startOfDay(key), lt: endOfDay(key) };
 }
 
 /** My matches: live first, then up next (today's first), then the ones done today. */
@@ -179,7 +179,7 @@ export async function getScorerHome(
     select: matchSelect,
     orderBy: [{ scheduledAt: "asc" }, { slot: "asc" }],
   });
-  const today = istDayKey(now);
+  const today = localDayKey(now);
   const base = (m: (typeof rows)[number]): HomeMatch => ({
     id: m.id,
     game: gameName(m.game.sport, m.game.entryType),
@@ -194,7 +194,7 @@ export async function getScorerHome(
     if (m.status === "LIVE") {
       home.live.push({ ...base(m), ...liveScore(m) });
     } else if (m.status === "UPCOMING" || m.status === "WAITING") {
-      const isToday = !!m.scheduledAt && istDayKey(m.scheduledAt) === today;
+      const isToday = !!m.scheduledAt && localDayKey(m.scheduledAt) === today;
       const reported = !!m.noShowAt;
       home.upNext.push({
         ...base(m),
@@ -202,7 +202,7 @@ export async function getScorerHome(
         waitingFor: m.status === "WAITING" ? waitingFor(m) : null,
         reported,
       });
-    } else if (m.status === "DONE" && m.finishedAt && istDayKey(m.finishedAt) === today) {
+    } else if (m.status === "DONE" && m.finishedAt && localDayKey(m.finishedAt) === today) {
       const { nameA, nameB } = sides(m);
       const aWon = m.winnerEntryId === m.entryAId;
       const [ga, gb] = gamesWon(score);
@@ -223,7 +223,7 @@ export async function getScorerHome(
       OR: [{ scorerId: null }, { scorerId: { not: personId } }],
       game: { sport: { not: "CRICKET" }, tournament: { endedAt: null } },
       AND: [
-        { OR: [{ status: "LIVE" }, { status: "UPCOMING", scheduledAt: istDay(today) }] },
+        { OR: [{ status: "LIVE" }, { status: "UPCOMING", scheduledAt: localDay(today) }] },
         // Never a match they play in (requirements §3).
         {
           NOT: {

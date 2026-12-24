@@ -113,7 +113,7 @@ model Person {
 
 // ───────────────────────── Tournament & registrations ─────────────────────────
 
-/// Running while today (IST) is within startsOn–endsOn, Ended after. Not stored.
+/// Running while today (app time zone) is within startsOn–endsOn, Ended after. Not stored.
 model Tournament {
   id              String     @id @default(cuid())
   name            String // "TH Office Games · Dec 2026"
@@ -123,7 +123,7 @@ model Tournament {
   sports          Sport[]    @default([])
   /// Ended early by an admin (End tournament). Null: it runs to its end date. Reopen clears it.
   endedAt         DateTime?
-  /// Daily window for matches, minutes after midnight IST (10 Dec): first start, last finish.
+  /// Daily window for matches, minutes after midnight in the app time zone (10 Dec): first start, last finish.
   dayStart        Int        @default(1080)
   dayEnd          Int        @default(1320)
   /// Days off inside the dates: no match is generated on them.
@@ -294,7 +294,7 @@ model Game {
   startsOn           DateTime?   @db.Date
   endsOn             DateTime?   @db.Date
   venueCount         Int         @default(1) // tables, boards or courts
-  /// First match of the day, minutes after midnight IST (1080 = 6:00 pm, after work).
+  /// First match of the day, minutes after midnight in the app time zone (1080 = 6:00 pm, after work).
   firstMatch         Int         @default(1080)
   /// Generated times use Saturdays and Sundays too. Off: weekdays only (an admin can still
   /// move a match to a weekend by hand).

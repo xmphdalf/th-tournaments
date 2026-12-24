@@ -1,3 +1,4 @@
+import { timeZone } from "@/lib/zone";
 /**
  * "Add to calendar" for an upcoming match (decided 8 Dec, requirements §13): a Google Calendar
  * link and an .ics file for Apple Calendar and Outlook. Pure, so the format is tested.
@@ -29,7 +30,7 @@ export function googleCalendarUrl(e: CalendarEvent): string {
     text: e.title,
     dates: `${stamp(e.start)}/${stamp(end(e))}`,
     details: e.details,
-    ctz: "Asia/Kolkata",
+    ctz: timeZone(),
   });
   if (e.location) q.set("location", e.location);
   return `https://calendar.google.com/calendar/render?${q}`;
@@ -95,7 +96,7 @@ export function icsFeed(name: string, events: CalendarEvent[], now = new Date())
   const lines = [
     ...HEAD,
     `X-WR-CALNAME:${text(name)}`,
-    "X-WR-TIMEZONE:Asia/Kolkata",
+    `X-WR-TIMEZONE:${timeZone()}`,
     "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
     "X-PUBLISHED-TTL:PT1H",
     ...events.flatMap((e) => eventLines(e, now)),

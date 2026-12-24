@@ -10,7 +10,7 @@ import {
   formatTime,
   formatWhen,
   initials,
-  istDayKey,
+  localDayKey,
   tournamentStatus,
 } from "@/lib/format";
 import { SPORT_NAME, SPORT_ORDER, gameName } from "@/lib/games";
@@ -119,7 +119,7 @@ async function tournaments(now: Date): Promise<TournamentSummary[]> {
   }));
 }
 
-/** The tournament running today (IST), or null. Only one runs at a time. */
+/** The tournament running today (app time zone), or null. Only one runs at a time. */
 export async function getCurrentTournament(now = new Date()) {
   return (await tournaments(now)).find((t) => t.status === "RUNNING") ?? null;
 }
@@ -1303,7 +1303,7 @@ export async function getMatchPage(
         : `${aWon ? a : b} ${agree(aWon ? a : b, "wins", "win")} ${Math.max(ga, gb)}–${Math.min(ga, gb)} in rounds`;
     page.games = gameRows(false);
     const fin = m.finishedAt
-      ? `finished ${formatTime(m.finishedAt)} ${istDayKey(m.finishedAt) === istDayKey(now) ? "today" : `on ${formatDate(m.finishedAt)}`}`
+      ? `finished ${formatTime(m.finishedAt)} ${localDayKey(m.finishedAt) === localDayKey(now) ? "today" : `on ${formatDate(m.finishedAt)}`}`
       : null;
     page.foot = [
       scorer ? `Scored by ${scorer}` : null,

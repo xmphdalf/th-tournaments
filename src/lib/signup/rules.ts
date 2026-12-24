@@ -12,6 +12,7 @@ import { gameName, SPORT_NAME, type PlayableSport } from "@/lib/games";
 import { EVENT_GAMES } from "@/lib/import/plan";
 import { DOUBLES, mutualPairs, type EventKey } from "@/lib/import/registrations";
 import type { EntryType, Sport } from "@/generated/prisma/client";
+import { zonedTime } from "@/lib/zone";
 
 /** The form events a sport offers, in the mocks' order (Box cricket shows as Coming soon). */
 export const SIGNUP_EVENTS: EventKey[] = [
@@ -44,22 +45,20 @@ export function sportList(sports: readonly PlayableSport[]): string {
     : (names[0] ?? "");
 }
 
-const IST_OFFSET_MS = 330 * 60_000;
-
-/** 6:00 pm IST on an IST calendar day ("YYYY-MM-DD") as an instant. */
-export function sixPmIst(day: string): Date {
-  return new Date(Date.parse(`${day}T18:00:00Z`) - IST_OFFSET_MS);
+/** 6:00 pm on a calendar day ("YYYY-MM-DD") in the app's time zone, as an instant. */
+export function sixPmLocal(day: string): Date {
+  return zonedTime(day, 18 * 60);
 }
 
-/** An IST day and time ("YYYY-MM-DD", minutes after midnight) as an instant. */
-export function istInstant(day: string, minutes: number): Date {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + minutes * 60_000 - IST_OFFSET_MS);
+/** A day and time ("YYYY-MM-DD", minutes after midnight) in the app's time zone, as an instant. */
+export function localInstant(day: string, minutes: number): Date {
+  return zonedTime(day, minutes);
 }
 
-/** Sign-ups close the day before the tournament starts, at 6:00 pm IST (15 Dec design). */
+/** Sign-ups close the day before the tournament starts, at 6:00 pm local time (15 Dec design). */
 export function defaultClosesAt(startsOn: string): Date {
   const before = new Date(Date.parse(`${startsOn}T00:00:00Z`) - 86_400_000);
-  return sixPmIst(before.toISOString().slice(0, 10));
+  return sixPmLocal(before.toISOString().slice(0, 10));
 }
 
 /** "Sun 29 Nov, 6:00 pm" */

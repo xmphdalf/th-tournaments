@@ -7,6 +7,7 @@
  */
 import type { EntryType, GameFormat, Sport } from "@/generated/prisma/enums";
 import { computeStandings, type StandingsEntry, type StandingsMatch } from "@/lib/standings";
+import { zonedTime } from "@/lib/zone";
 
 type Side = "A" | "B";
 type Stage = "GROUP" | "KNOCKOUT";
@@ -15,7 +16,7 @@ type MatchStatus = "WAITING" | "UPCOMING" | "LIVE" | "DONE" | "WALKOVER";
 // ───────────────────────── Constants ─────────────────────────
 
 /**
- * Matches start back to back, one match length apart, from the game's first-match time (IST,
+ * Matches start back to back, one match length apart, from the game's first-match time (app time zone,
  * after work by default) until the tournament's daily end time (10 Dec). Without one, a day
  * runs for up to 7 hours and ends by 10:00 pm.
  */
@@ -48,7 +49,6 @@ export function firstMatchTimes(dayStart: number, dayEnd: number, matchMinutes =
   return FIRST_MATCH_TIMES.filter((m) => m >= dayStart && m + matchMinutes <= dayEnd);
 }
 const DAY_LENGTH = 7 * 60;
-const IST_OFFSET_MINUTES = 330;
 
 const VENUE_NAME: Record<Sport, string> = {
   TABLE_TENNIS: "Table",
@@ -78,7 +78,7 @@ export interface FixtureInput {
   advancePerGroup?: number;
   /** Games per match, from the game's rules. */
   bestOf: { group: number; knockout: number; semi?: number; final: number };
-  /** Calendar dates (`Game.startsOn` / `endsOn`, read as UTC y-m-d). Times are IST. */
+  /** Calendar dates (`Game.startsOn` / `endsOn`, read as UTC y-m-d). Times are in the app time zone. */
   startsOn: Date;
   endsOn: Date;
   venueCount: number;
@@ -94,9 +94,9 @@ export interface FixtureInput {
   busy?: { at: Date; sport: Sport; venue: string | null; people: string[]; minutes?: number }[];
   /** No match before this moment (now, when generating), so none lands in the past. */
   notBefore?: Date;
-  /** First match of the day, in minutes after midnight IST. Default: 6:00 pm, after work. */
+  /** First match of the day, in minutes after midnight in the app time zone. Default: 6:00 pm, after work. */
   firstMatch?: number;
-  /** The tournament's daily end: the last match finishes by this time (minutes, IST). */
+  /** The tournament's daily end: the last match finishes by this time (minutes, app time zone). */
   dayEnd?: number;
   /** Days off: no match on these dates (`@db.Date`, the tournament's picked rest days). */
   daysOff?: Date[];
@@ -438,7 +438,7 @@ function playDays(input: FixtureInput): number[] {
   return out;
 }
 
-/** Minutes after midnight IST of each half-hour start in a day. */
+/** Minutes after midnight (app time zone) of each half-hour start in a day. */
 function matchLength(input: FixtureInput): number {
   const m = input.matchMinutes ?? DEFAULT_MATCH_MINUTES;
   if (!isMatchLength(m)) throw new Error("Pick a match length.");
@@ -515,7 +515,7 @@ function placeOnCalendar(
   const earliest = input.notBefore?.getTime() ?? -Infinity;
   for (const d of days) {
     for (const minutes of starts) {
-      const at = d * 86_400_000 + (minutes - IST_OFFSET_MINUTES) * 60_000;
+      const at = zonedTime(new Date(d * 86_400_000), minutes).getTime();
       if (at >= earliest) times.push(at);
     }
   }

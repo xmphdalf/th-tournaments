@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { dayKey } from "@/lib/zone";
 
 /**
  * A date field with a calendar that opens under it, in the app's own look (the browser's
@@ -51,9 +52,9 @@ export function shortDayLabel(iso: string): string {
   return iso.slice(0, 4) === todayIso().slice(0, 4) ? full.slice(0, -5) : full;
 }
 
-/** Today in IST as "YYYY-MM-DD". */
+/** Today in the app's time zone as "YYYY-MM-DD". */
 function todayIso(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  return dayKey(new Date());
 }
 
 function CalendarIcon() {

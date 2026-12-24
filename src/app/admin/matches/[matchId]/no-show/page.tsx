@@ -7,7 +7,7 @@ import { venueNoun } from "@/components/admin/setup-rules";
 import { AppHeader } from "@/components/shell/app-header";
 import { Sheet } from "@/components/ui/sheet";
 import { db } from "@/lib/db";
-import { formatDate, formatTime, formatWhen, istDayKey } from "@/lib/format";
+import { formatDate, formatTime, formatWhen, localDayKey } from "@/lib/format";
 import { gameName } from "@/lib/games";
 
 // Mock: design/mock/Admin-NoShow.dc.html and M-Admin-NoShow.dc.html (sheet over Admin-Games).
@@ -69,7 +69,7 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
   const goneName = gone.join(" and ") || "A player";
 
   const due = match.scheduledAt
-    ? istDayKey(match.scheduledAt) === istDayKey(new Date())
+    ? localDayKey(match.scheduledAt) === localDayKey(new Date())
       ? `due ${formatTime(match.scheduledAt)} today`
       : `due ${formatWhen(match.scheduledAt)}`
     : null;
