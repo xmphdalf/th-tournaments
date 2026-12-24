@@ -8,7 +8,7 @@ import { auth } from "@/lib/auth";
 import { safeNext } from "@/lib/signup/rules";
 
 /**
- * Starts Google sign-in (work accounts only, checked in src/lib/auth.ts) and comes back home,
+ * Starts Google sign-in (allowed addresses only, checked in src/lib/auth.ts) and comes back home,
  * or to the sign-up page it started from (`next`, only /join/… pages).
  */
 export async function signIn(formData?: FormData) {
@@ -50,7 +50,7 @@ export async function signInWithPassword(
 const SignUpInput = z
   .object({
     name: z.string().trim().min(1, "Write your name.").max(200),
-    email: z.email("Write your work email.").transform((e) => e.trim().toLowerCase()),
+    email: z.email("Write your email.").transform((e) => e.trim().toLowerCase()),
     password: z.string().min(8, "Use at least 8 characters.").max(128),
     confirm: z.string(),
   })

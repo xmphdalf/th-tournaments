@@ -29,7 +29,7 @@ async function run() {
   });
   try {
     const csv = [
-      "Timestamp,Full Name,Work email,Games",
+      "Timestamp,Full Name,Email,Games",
       "2026-12-01T10:00:00Z,Ada Lovelace,ada@example.com,TT singles",
       "2026-12-01T10:00:00Z,Bea Arthur,bea@example.com,TT singles",
       "2026-12-01T10:00:00Z,Cid Moreau,cid@example.com,TT singles",

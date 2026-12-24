@@ -49,7 +49,7 @@ export function slug(name: string): string {
     .slice(0, 60);
 }
 
-/** "office-games-dec-2026-fixtures.csv", or "…-table-tennis-doubles-fixtures.csv" for a part. */
+/** "club-games-dec-2026-fixtures.csv", or "…-table-tennis-doubles-fixtures.csv" for a part. */
 export function fixturesFileName(name: string, part?: string): string {
   return `${[slug(name) || "tournament", part].filter(Boolean).join("-")}-fixtures.csv`;
 }

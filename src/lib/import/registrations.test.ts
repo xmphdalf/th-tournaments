@@ -51,7 +51,7 @@ describe("parseRegistrations", () => {
       expect.arrayContaining([
         "Rohan Kumar:PAIR_CONFLICT",
         "Priya Nair:NO_PARTNER",
-        "Harsh Patel:NOT_WORK_EMAIL",
+        "Harsh Patel:OUTSIDE_DOMAIN",
       ]),
     );
   });

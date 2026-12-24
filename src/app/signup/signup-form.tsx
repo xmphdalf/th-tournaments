@@ -8,7 +8,7 @@ const INPUT =
   "h-12 rounded-xl border border-border-strong bg-white px-3.5 text-[16px] font-normal text-ink";
 const LABEL = "flex flex-col gap-1.5 text-[14px] font-semibold text-ink";
 
-/** Create an account with a work email and a password (12+ characters). */
+/** Create an account with an email and a password (12+ characters). */
 export function SignUpForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState(signUp, undefined);
   const { domain } = useBrand();
@@ -26,7 +26,7 @@ export function SignUpForm({ next }: { next?: string }) {
         />
       </label>
       <label className={LABEL}>
-        Work email
+        Email
         <input
           name="email"
           type="email"

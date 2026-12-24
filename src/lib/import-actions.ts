@@ -68,13 +68,13 @@ export async function previewRegistrations(
         return p ? [[i.email, p.id]] : [];
       }),
     );
-    // A non-work email an admin already fixed in People isn't a problem any more.
+    // An email outside the domain that an admin already fixed in People isn't a problem any more.
     const fixedEarlier = (email: string) => {
       const p = found.get(email);
       return !!p && p.email !== email;
     };
     const issues = plan.issues.filter(
-      (i) => !(i.kind === "NOT_WORK_EMAIL" && fixedEarlier(i.email)),
+      (i) => !(i.kind === "OUTSIDE_DOMAIN" && fixedEarlier(i.email)),
     );
     const { people, ...rest } = plan;
     return {

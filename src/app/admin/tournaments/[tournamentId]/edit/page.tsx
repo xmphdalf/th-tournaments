@@ -148,7 +148,7 @@ export default async function AdminTournamentEditPage({
           ) : (
             <Row
               title="Open a sign-up link"
-              text="For late sign-ups. People sign up with their work account, and everyone from the CSV keeps their games."
+              text="For late sign-ups. People sign up with their own account, and everyone from the CSV keeps their games."
             >
               <Link href={`/admin/tournaments/${t.id}/signups`} className={OUTLINE}>
                 Open a sign-up link

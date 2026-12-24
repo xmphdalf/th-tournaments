@@ -3,20 +3,20 @@
  * server agree.
  */
 
-/** What the admin types to delete it: "delete Office Games · Dec 2026". */
+/** What the admin types to delete it: "delete Club Games · Dec 2026". */
 export function deletePhrase(name: string): string {
   return `delete ${name}`;
 }
 
 /**
  * Whether the typed text confirms the delete. Case, spaces and punctuation don't matter, so
- * the "·" in a name needn't be typed on a phone: "delete office games dec 2026" counts.
+ * the "·" in a name needn't be typed on a phone: "delete club games dec 2026" counts.
  */
 export function confirmsDelete(typed: string, name: string): boolean {
   return same(typed, deletePhrase(name));
 }
 
-/** What the admin types to reset it: "reset Office Games · Dec 2026". */
+/** What the admin types to reset it: "reset Club Games · Dec 2026". */
 export function resetPhrase(name: string): string {
   return `reset ${name}`;
 }

@@ -1,4 +1,4 @@
-import { isWorkAddress } from "@/lib/people";
+import { isAllowedAddress } from "@/lib/people";
 import type { EntryType, MatchStatus, Sport } from "@/generated/prisma/client";
 import type { CalendarEvent } from "@/lib/calendar";
 import { db } from "@/lib/db";
@@ -54,7 +54,7 @@ function sourceName(seed: string | null, feederLabel: string | null | undefined)
   return m[1] ? `${place} in Group ${m[1]}` : `${place} in the table`;
 }
 
-/** "Dec 2026" from "Office Games · Dec 2026". */
+/** "Dec 2026" from "Club Games · Dec 2026". */
 export function shortName(name: string): string {
   const i = name.lastIndexOf(" · ");
   return i >= 0 ? name.slice(i + 3) : name;
@@ -1391,7 +1391,7 @@ export type PersonRow = {
   /** "TT singles, Carrom doubles" in the current tournament. */
   games: string[];
   /** Not on the allowed domain: they can't sign in until it's fixed (requirements §5.4). */
-  notWorkEmail: boolean;
+  outsideDomain: boolean;
 };
 
 /** Everyone on the people list, admins first, then scorers, then players. Call only after an admin check. */
@@ -1438,7 +1438,7 @@ export async function getPeople(q: string | undefined, now = new Date(), gameId?
       phone: p.phone,
       role: p.isAdmin ? "Admin" : p.isScorer ? "Scorer" : games.length ? "Player" : "Viewer",
       games,
-      notWorkEmail: !isWorkAddress(p.email),
+      outsideDomain: !isAllowedAddress(p.email),
     };
   });
   all.sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);

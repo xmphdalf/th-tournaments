@@ -23,7 +23,7 @@ export default async function SignUpPage({
         <div>
           <h1 className="m-0 text-[26px] font-bold tracking-[-0.01em]">Create your account</h1>
           <p className="mt-2.5 mb-0 text-[15px] leading-normal text-muted">
-            Use your work email. If you signed up for the tournament, you&apos;ll see your matches.
+            Use the email you signed up with, and you&apos;ll see your matches.
           </p>
         </div>
         <SignUpForm next={next === "/" ? undefined : next} />

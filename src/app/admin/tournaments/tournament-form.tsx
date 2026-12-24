@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { useBrand } from "@/components/brand";
 import { cn } from "@/lib/cn";
 import { DatePicker, parseIso, shortDayLabel, toIso } from "@/components/ui/date-picker";
 import { timeLabel } from "@/components/ui/when-picker";
@@ -87,7 +88,7 @@ const CTA: Record<Issue["kind"], [string, string] | null> = {
   PAIR_CONFLICT: ["Choose pair", "Choose"],
   NO_PARTNER: ["Pick partner", "Pick"],
   PARTNER_NOT_FOUND: ["Pick partner", "Pick"],
-  NOT_WORK_EMAIL: ["Edit email", "Edit"],
+  OUTSIDE_DOMAIN: ["Edit email", "Edit"],
   UNKNOWN_GAME: null,
 };
 
@@ -149,6 +150,7 @@ export function TournamentForm({
   siteHost?: string;
 }) {
   const router = useRouter();
+  const { domain } = useBrand();
   const [sports, setSports] = useState<PlayableSport[]>(initial.sports);
   const locked = initial.lockedSports ?? {};
   // The form events of the ticked sports: the import summary and issues follow them.
@@ -236,7 +238,7 @@ export function TournamentForm({
     ? [
         ...(["name", "email", "phone", "gender", "games"] as const)
           .filter((f) => preview.columnMap.some((c) => c.field === f))
-          .map((f) => (f === "email" ? "work email" : f)),
+          .map((f) => f),
         ...(partnerQuestions ? [count(partnerQuestions, "partner question")] : []),
       ].join(", ")
     : "";
@@ -458,7 +460,7 @@ export function TournamentForm({
                 [
                   "link",
                   "Sign-up link",
-                  "People sign up here with their work account. Doubles partners pick each other.",
+                  "People sign up here with their own account. Doubles partners pick each other.",
                 ],
                 [
                   "csv",
@@ -530,12 +532,12 @@ export function TournamentForm({
             <div className="rounded-[14px] bg-surface px-4 py-3.5 md:px-5 md:py-[18px]">
               <div className="mb-2 text-[14px] font-bold">What the sign-up asks</div>
               {[
-                ["Name and work email", "from their account"],
+                ["Name and email", "from their account"],
                 [
                   "Games",
                   games.length === 1 ? "the 1 ticked above" : `the ${games.length} ticked above`,
                 ],
-                ["Partner for doubles", "a colleague, who confirms"],
+                ["Partner for doubles", "another player, who confirms"],
               ].map(([q, from], i) => (
                 <div
                   key={q}
@@ -702,10 +704,10 @@ export function TournamentForm({
                       const personId = preview.personIds[i.email];
                       const setupId = i.event ? initial.setupIds?.[i.event] : undefined;
                       const href =
-                        i.kind === "NOT_WORK_EMAIL"
+                        i.kind === "OUTSIDE_DOMAIN"
                           ? personId && `/admin/people?edit=${personId}`
                           : setupId && `/admin/games/${setupId}/setup`;
-                      const later = i.kind === "NOT_WORK_EMAIL" ? "in People" : "in set-up";
+                      const later = i.kind === "OUTSIDE_DOMAIN" ? "in People" : "in set-up";
                       const ev = i.event && SHORT[i.event] ? `${SHORT[i.event]}: ` : "";
                       return (
                         <div
@@ -716,9 +718,9 @@ export function TournamentForm({
                             <b className="font-semibold">{i.name}</b>
                             <span className="block text-muted-2 md:inline">
                               <span className="hidden md:inline"> · </span>
-                              {i.kind === "NOT_WORK_EMAIL" ? (
+                              {i.kind === "OUTSIDE_DOMAIN" ? (
                                 <>
-                                  <span className="md:hidden">Not a work email, can’t sign in</span>
+                                  <span className="md:hidden">Outside {domain}, can’t sign in</span>
                                   <span className="hidden md:inline">{i.detail}</span>
                                 </>
                               ) : (

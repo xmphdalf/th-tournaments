@@ -104,7 +104,7 @@ export function parseCsv(text: string): string[][] {
 export type Issue = {
   email: string;
   name: string;
-  kind: "PAIR_CONFLICT" | "NO_PARTNER" | "PARTNER_NOT_FOUND" | "NOT_WORK_EMAIL" | "UNKNOWN_GAME";
+  kind: "PAIR_CONFLICT" | "NO_PARTNER" | "PARTNER_NOT_FOUND" | "OUTSIDE_DOMAIN" | "UNKNOWN_GAME";
   event?: EventKey;
   detail: string;
 };
@@ -135,7 +135,7 @@ export type ParseResult = {
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
 /**
- * The one person a partner answer names: by work email (or an earlier email), full name or first
+ * The one person a partner answer names: by email (or an earlier email), full name or first
  * name, ignoring case and spaces. Nobody if it matches no one or more than one person.
  */
 export function namedPerson<T extends { name: string; email: string; aliases?: string[] }>(
@@ -248,8 +248,8 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
       issues.push({
         email: p.email,
         name: p.name,
-        kind: "NOT_WORK_EMAIL",
-        detail: `${p.email} isn't a work email, so they can't sign in`,
+        kind: "OUTSIDE_DOMAIN",
+        detail: `${p.email} isn't on ${allowedDomain.toLowerCase()}, so they can't sign in`,
       });
     }
   }

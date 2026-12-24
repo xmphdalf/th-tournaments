@@ -21,7 +21,7 @@ Send JSON with `Content-Type: application/json`. Routes below are relative to `/
 | GET / POST | /tournaments | List, or create with name, ISO startsOn and endsOn, and events |
 | GET / PATCH | /tournaments/{id} | Read a tournament and its games, or update name and dates |
 | GET / POST | /tournaments/{id}/registrations | List registrations, or import a CSV with fileName, csv and preview |
-| GET / POST | /people | List people, or add a scorer with work email and name |
+| GET / POST | /people | List people, or add a scorer with email and name |
 | GET | /scorer/matches | List matches assigned to the signed-in scorer |
 | GET | /games/{id} | Read entries, members and fixtures |
 | PUT | /games/{id}/entries | Set singles or pairs before fixtures exist with groups of person IDs |

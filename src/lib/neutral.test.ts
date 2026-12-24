@@ -63,6 +63,36 @@ describe("no organisation in the code", () => {
     expect(hits).toEqual([]);
   });
 
+  it("assumes no workplace in screens, messages or docs", () => {
+    const WORK = [
+      /\bwork (e-?mail|account|address)\b/i,
+      /colleague/i,
+      /co-?worker/i,
+      /employee/i,
+      /\boffice\b/i,
+    ];
+    const hits: string[] = [];
+    for (const root of [
+      "src",
+      "docs",
+      "README.md",
+      "CLAUDE.md",
+      ".claude",
+      "prisma/schema.prisma",
+    ]) {
+      for (const file of files(join(process.cwd(), root))) {
+        // Tests may feed a form whose header says "Work email": the import still reads it.
+        if (/\.test\.ts$/.test(file)) continue;
+        readFileSync(file, "utf8")
+          .split("\n")
+          .forEach((line, i) => {
+            if (WORK.some((re) => re.test(line))) hits.push(`${file}:${i + 1}: ${line.trim()}`);
+          });
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+
   it("keeps a fixed India offset out of the date code", () => {
     const hits = files(join(process.cwd(), "src"))
       .filter(

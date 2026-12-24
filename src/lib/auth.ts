@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { devLoginEnabled, devLoginPlugin } from "@/lib/dev-login";
 
 /** May sign in: in ALLOWED_EMAIL_DOMAIN, or any address when the install sets no domain. */
-export function isWorkEmail(email: string | null | undefined): boolean {
+export function canSignInWith(email: string | null | undefined): boolean {
   return isAllowedEmail(email);
 }
 
@@ -17,12 +17,12 @@ export function googleEnabled(): boolean {
 }
 
 /**
- * Ways in, all linked to a Person by work email (src/lib/permissions.ts):
+ * Ways in, all linked to a Person by email (src/lib/permissions.ts):
  * - Google, for accounts in the allowed domain (requirements §3), when GOOGLE_CLIENT_ID/SECRET are set.
  * - Email and password: anyone in the allowed domain can create an account (/signup). If they're
  *   registered for the tournament they're a Player; otherwise a Viewer. Admin accounts are
  *   made by the operator (`npm run account:create`), never by sign-up.
- * Every user Better Auth creates (Google, sign-up, dev login) must pass isWorkEmail.
+ * Every user Better Auth creates (Google, sign-up, dev login) must pass canSignInWith.
  */
 export const auth = betterAuth({
   database: prismaAdapter(db, { provider: "postgresql" }),
@@ -40,7 +40,7 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user, ctx) => {
-          if (!isWorkEmail(user.email)) {
+          if (!canSignInWith(user.email)) {
             throw new APIError("FORBIDDEN", { message: `Use your @${allowedDomain()} account.` });
           }
           // Sign-up doesn't prove the email is yours, so nobody can sign up as an admin.

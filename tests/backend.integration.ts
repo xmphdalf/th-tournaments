@@ -55,7 +55,7 @@ async function run() {
     const input = {
       fileName: "form.csv",
       csv: [
-        "Timestamp,Full Name,Work email,Games,Table Tennis doubles partner",
+        "Timestamp,Full Name,Email,Games,Table Tennis doubles partner",
         '2026-12-01T10:00:00Z,Ada,ada@example.com,"TT singles,TT doubles",Bea',
         '2026-12-01T10:00:00Z,Bea,bea@example.com,"TT singles,TT doubles",Ada',
         "2026-12-01T10:00:00Z,Missing,,TT singles,",

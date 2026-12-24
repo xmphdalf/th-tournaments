@@ -102,9 +102,9 @@ export function LinkForm({
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
           <input type="hidden" name="asks" value="1" />
           <legend className="mb-2 p-0 text-[14px] font-bold">What the sign-up asks</legend>
-          <Always title="Name and work email" note="from their account" />
+          <Always title="Name and email" note="from their account" />
           <Always title="Games" note="" />
-          <Always title="Partner for doubles" note="a colleague, who confirms" />
+          <Always title="Partner for doubles" note="another player, who confirms" />
           <Toggle name="askPhone" title="Phone number" note="only admins see it" on={asks.phone} />
           <Toggle name="askGender" title="Gender" note="no game uses it yet" on={asks.gender} />
         </fieldset>

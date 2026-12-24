@@ -88,7 +88,7 @@ model Verification {
 model Person {
   id            String   @id @default(cuid())
   name          String
-  email         String   @unique // lower-cased, as on the form; may be non-work until an admin fixes it
+  email         String   @unique // lower-cased, as on the form; may be outside the domain until an admin fixes it
   /// Emails this person had before an admin changed it in People. A re-uploaded form still
   /// has the old address; the import matches it here instead of adding the person again.
   emailAliases  String[] @default([])
@@ -116,7 +116,7 @@ model Person {
 /// Running while today (app time zone) is within startsOn–endsOn, Ended after. Not stored.
 model Tournament {
   id              String     @id @default(cuid())
-  name            String // "Office Games · Dec 2026"
+  name            String // "Club Games · Dec 2026"
   startsOn        DateTime   @db.Date
   endsOn          DateTime   @db.Date
   /// Sports it runs. Singles/doubles are picked in each sport's set-up (Game rows).
@@ -132,7 +132,7 @@ model Tournament {
   signupCode      String?    @unique
   /// When the link stops taking sign-ups. "Close sign-ups now" sets it to now; Reopen moves it on.
   signupClosesAt  DateTime?
-  /// Optional questions on the sign-up page. Name and work email come from the account.
+  /// Optional questions on the sign-up page. Name and email come from the account.
   signupAskPhone  Boolean    @default(true)
   signupAskGender Boolean    @default(false)
   /// View-only link (21 Dec): /share/<shareCode> shows the fixtures and results without
@@ -221,7 +221,7 @@ model PartnerRequest {
   /// The partner, once they're a person in the app (an invite by email may come first).
   toId         String?
   to           Person?              @relation("PartnerRequestTo", fields: [toId], references: [id])
-  /// Lower-cased work email of the partner; links the ask to them when they first sign in.
+  /// Lower-cased email of the partner; links the ask to them when they first sign in.
   toEmail      String
   status       PartnerRequestStatus @default(PENDING)
   createdAt    DateTime             @default(now())
@@ -294,7 +294,7 @@ model Game {
   startsOn           DateTime?   @db.Date
   endsOn             DateTime?   @db.Date
   venueCount         Int         @default(1) // tables, boards or courts
-  /// First match of the day, minutes after midnight in the app time zone (1080 = 6:00 pm, after work).
+  /// First match of the day, minutes after midnight in the app time zone (1080 = 6:00 pm).
   firstMatch         Int         @default(1080)
   /// Generated times use Saturdays and Sundays too. Off: weekdays only (an admin can still
   /// move a match to a weekend by hand).
@@ -462,7 +462,7 @@ model CricketPlayer {
   id             Int      @id
   name           String
   alsoCalled     String[] @default([])
-  /// Work email, lower-cased. Matched against the signed-in person's email.
+  /// Email, lower-cased. Matched against the signed-in person's email.
   email          String?  @unique
   /// False when the email was guessed from the name (firstname.lastname@).
   emailConfirmed Boolean  @default(false)

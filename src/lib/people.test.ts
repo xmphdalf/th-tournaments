@@ -62,7 +62,7 @@ function fakeTx(rows: Row[], accounts: string[] = []) {
 }
 
 describe("Add a scorer", () => {
-  it("needs a work email and lower-cases it", () => {
+  it("needs an email in the allowed domain and lower-cases it", () => {
     expect(AddScorerInput.parse({ name: " Ritu ", email: "Ritu@Example.com" })).toEqual({
       name: "Ritu",
       email: "ritu@example.com",

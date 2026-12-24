@@ -1,6 +1,6 @@
 # Tournaments
 
-A neutral, self-hosted app for an organisation's sports tournaments: Table Tennis, Carrom, Foosball and Pickleball. Box cricket is coming later. It names no organisation: each installation brings its name, logo, colour, email domain and time zone through its environment (`src/lib/config.ts`, `.env.example`).
+A neutral, self-hosted app for running sports tournaments: Table Tennis, Carrom, Foosball and Pickleball. Box cricket is coming later. It names no organisation: each installation brings its name, logo, colour, email domain and time zone through its environment (`src/lib/config.ts`, `.env.example`).
 
 ## Read first
 - @docs/requirements.md: **what** to build. Roles, CSV import, formats, scoring rules, Simple/Detailed, no-shows, statuses. It's the source of truth.
@@ -17,7 +17,7 @@ npm run dev          # http://localhost:3000
 npm run check        # typecheck + lint + tests, must pass before you call anything done
 npm test             # vitest (scoring rules live in src/lib/scoring)
 npm run db:migrate   # prisma migrate dev
-npm run db:seed      # sample data (Kaushik, Neha, "Office Games · Dec 2026")
+npm run db:seed      # sample data (Kaushik, Neha, "Club Games · Dec 2026")
 ```
 
 ## Stack

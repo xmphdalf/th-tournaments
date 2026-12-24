@@ -17,7 +17,7 @@ type MatchStatus = "WAITING" | "UPCOMING" | "LIVE" | "DONE" | "WALKOVER";
 
 /**
  * Matches start back to back, one match length apart, from the game's first-match time (app time zone,
- * after work by default) until the tournament's daily end time (10 Dec). Without one, a day
+ * 6:00 pm by default) until the tournament's daily end time (10 Dec). Without one, a day
  * runs for up to 7 hours and ends by 10:00 pm.
  */
 export const DEFAULT_FIRST_MATCH = 18 * 60;
@@ -94,7 +94,7 @@ export interface FixtureInput {
   busy?: { at: Date; sport: Sport; venue: string | null; people: string[]; minutes?: number }[];
   /** No match before this moment (now, when generating), so none lands in the past. */
   notBefore?: Date;
-  /** First match of the day, in minutes after midnight in the app time zone. Default: 6:00 pm, after work. */
+  /** First match of the day, in minutes after midnight in the app time zone. Default: 6:00 pm. */
   firstMatch?: number;
   /** The tournament's daily end: the last match finishes by this time (minutes, app time zone). */
   dayEnd?: number;

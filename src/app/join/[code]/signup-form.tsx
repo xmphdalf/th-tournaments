@@ -211,7 +211,7 @@ export function SignupForm({
             />
           </label>
           <label className={LABEL}>
-            Work email
+            Email
             <input
               value={form.me.email}
               disabled
@@ -504,7 +504,7 @@ function PartnerPicker({
     return (
       <div className="mx-3 mb-3 flex flex-col gap-1.5 md:mx-4 md:mb-3.5 md:ml-12">
         <label className={LABEL}>
-          Partner’s work email
+          Partner’s email
           <input
             type="email"
             value={q}
@@ -525,7 +525,7 @@ function PartnerPicker({
             onClick={() => {
               const email = q.trim().toLowerCase();
               if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-                setEmailError("Write their work email.");
+                setEmailError("Write their email.");
                 return;
               }
               const known = options.find((o) => o.email === email);
@@ -566,7 +566,7 @@ function PartnerPicker({
       <div
         id={listId}
         role="listbox"
-        aria-label="Colleagues"
+        aria-label="People"
         className="overflow-hidden rounded-xl border border-border bg-white md:shadow-[0_4px_16px_rgba(31,34,51,0.08)]"
       >
         {matches.map((o, i) => {
@@ -625,7 +625,7 @@ function PartnerPicker({
           )}
         >
           <span className="md:hidden">Not on the list? Invite by email</span>
-          <span className="hidden md:inline">Not on the list? Invite by work email</span>
+          <span className="hidden md:inline">Not on the list? Invite by email</span>
         </button>
       </div>
       <div className="flex gap-3">

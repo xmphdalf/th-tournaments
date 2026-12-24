@@ -7,39 +7,39 @@ import {
 } from "./tournament-lifecycle-words";
 import { tournamentStatus } from "./format";
 
-const name = "Office Games · Dec 2026";
+const name = "Club Games · Dec 2026";
 
 describe("Delete tournament confirm (10 Dec)", () => {
   it("asks for delete plus the name", () => {
-    expect(deletePhrase(name)).toBe("delete Office Games · Dec 2026");
+    expect(deletePhrase(name)).toBe("delete Club Games · Dec 2026");
   });
   it("accepts the phrase without caring about capitals, spaces or the ·", () => {
-    expect(confirmsDelete("delete Office Games · Dec 2026", name)).toBe(true);
-    expect(confirmsDelete("  Delete office games dec 2026 ", name)).toBe(true);
-    expect(confirmsDelete("delete Office Games - Dec 2026", name)).toBe(true);
+    expect(confirmsDelete("delete Club Games · Dec 2026", name)).toBe(true);
+    expect(confirmsDelete("  Delete club games dec 2026 ", name)).toBe(true);
+    expect(confirmsDelete("delete Club Games - Dec 2026", name)).toBe(true);
   });
   it("refuses anything else", () => {
     expect(confirmsDelete("", name)).toBe(false);
     expect(confirmsDelete("delete", name)).toBe(false);
-    expect(confirmsDelete("Office Games · Dec 2026", name)).toBe(false);
-    expect(confirmsDelete("delete Office Games · Dec 2027", name)).toBe(false);
+    expect(confirmsDelete("Club Games · Dec 2026", name)).toBe(false);
+    expect(confirmsDelete("delete Club Games · Dec 2027", name)).toBe(false);
   });
 });
 
 describe("Reset tournament confirm (17 Dec)", () => {
   it("asks for reset plus the name", () => {
-    expect(resetPhrase(name)).toBe("reset Office Games · Dec 2026");
+    expect(resetPhrase(name)).toBe("reset Club Games · Dec 2026");
   });
   it("accepts the phrase without caring about capitals, spaces or the ·", () => {
-    expect(confirmsReset("reset Office Games · Dec 2026", name)).toBe(true);
-    expect(confirmsReset(" RESET office games dec 2026", name)).toBe(true);
+    expect(confirmsReset("reset Club Games · Dec 2026", name)).toBe(true);
+    expect(confirmsReset(" RESET club games dec 2026", name)).toBe(true);
   });
   it("refuses the delete phrase and anything else", () => {
-    expect(confirmsReset("delete Office Games · Dec 2026", name)).toBe(false);
-    expect(confirmsDelete("reset Office Games · Dec 2026", name)).toBe(false);
+    expect(confirmsReset("delete Club Games · Dec 2026", name)).toBe(false);
+    expect(confirmsDelete("reset Club Games · Dec 2026", name)).toBe(false);
     expect(confirmsReset("", name)).toBe(false);
     expect(confirmsReset("reset", name)).toBe(false);
-    expect(confirmsReset("Office Games · Dec 2026", name)).toBe(false);
+    expect(confirmsReset("Club Games · Dec 2026", name)).toBe(false);
   });
 });
 

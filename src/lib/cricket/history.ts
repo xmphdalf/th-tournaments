@@ -60,7 +60,7 @@ export function importProblems(players: readonly HistoryPlayer[]): string[] {
 
 /**
  * Which Person each past player belongs to: the one whose email, or an email they had before,
- * is the player's work email. A player with no such person stays unlinked.
+ * is the player's email. A player with no such person stays unlinked.
  */
 export function linkPeople(
   players: readonly Pick<HistoryPlayer, "id" | "email">[],

@@ -132,7 +132,7 @@ export default async function AdminSignupsPage({
                 Open a sign-up link
               </h2>
               <p className="mt-1.5 mb-0 text-[14px] leading-normal text-muted">
-                For late sign-ups. People sign up here with their work account, and doubles partners
+                For late sign-ups. People sign up here with their own account, and doubles partners
                 pick each other. Everyone from the CSV keeps their games.
               </p>
             </div>

@@ -3,7 +3,7 @@
  * the caller has checked who is signed in (src/app/join/actions.ts and the admin Sign-ups actions). Tested end to end in
  * tests/signup.integration.ts against a real database.
  *
- * The pair is the two registrations naming each other by work email (`partnerText`), as with
+ * The pair is the two registrations naming each other by email (`partnerText`), as with
  * the form, so set-up needs no change. The rules kept here:
  * - Asking someone writes their email as your partner and opens a PartnerRequest.
  * - They accept: their registration names you back (the game is added if they hadn't ticked it).
@@ -25,7 +25,7 @@ type Tx = Prisma.TransactionClient;
 /** A refusal the person can act on, shown on the page. */
 export class SignupRefused extends Error {}
 
-export const isWorkAddress = (email: string) => isAllowedEmail(email);
+export const isAllowedAddress = (email: string) => isAllowedEmail(email);
 
 const tournamentSelect = {
   id: true,
@@ -52,7 +52,7 @@ async function openTournament(tx: Tx, tournamentId: string, now: Date) {
 }
 
 /**
- * The signed-in person, by work email or an old email an admin changed. Someone signing up for
+ * The signed-in person, by email or an old email an admin changed. Someone signing up for
  * the first time gets a person row here, with the name on their account.
  */
 export async function ensurePerson(tx: Tx, account: { email: string; name: string }) {
@@ -62,7 +62,7 @@ export async function ensurePerson(tx: Tx, account: { email: string; name: strin
     select: { id: true, email: true },
   });
   if (found) return found;
-  if (!isWorkAddress(email)) throw new SignupRefused(`Use your @${allowedDomain()} account.`);
+  if (!isAllowedAddress(email)) throw new SignupRefused(`Use your @${allowedDomain()} account.`);
   const created = await tx.person.create({
     data: { email, name: account.name.trim() || email.split("@")[0]! },
     select: { id: true, email: true },
@@ -404,7 +404,7 @@ export async function saveSignup(
   return { registrationId: registration.id };
 }
 
-/** A picked partner: a person in the app, or a work email to invite. Never yourself. */
+/** A picked partner: a person in the app, or an email to invite. Never yourself. */
 async function resolvePartner(tx: Tx, pick: PartnerPick, myEmails: string[]) {
   if (!pick) return null;
   if ("personId" in pick) {
@@ -417,7 +417,7 @@ async function resolvePartner(tx: Tx, pick: PartnerPick, myEmails: string[]) {
     return p;
   }
   const email = pick.email.trim().toLowerCase();
-  if (!isWorkAddress(email))
+  if (!isAllowedAddress(email))
     throw new SignupRefused(`Invite your partner by their @${allowedDomain()} email.`);
   if (myEmails.includes(email)) throw new SignupRefused("Pick someone other than yourself.");
   const p = await tx.person.findFirst({

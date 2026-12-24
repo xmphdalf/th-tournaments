@@ -73,10 +73,7 @@ const GenerateBody = z.object({
     .number()
     .int()
     .refine((m) => FIRST_MATCH_TIMES.includes(m), "Pick a first-match time."),
-  matchMinutes: z
-    .number()
-    .int()
-    .refine(isMatchLength, "Match length is 5 to 180 minutes."),
+  matchMinutes: z.number().int().refine(isMatchLength, "Match length is 5 to 180 minutes."),
   scorerIds: z.array(z.string().min(1)).max(50),
   weekends: z.boolean(),
   mode: z.enum(["SIMPLE", "DETAILED"]),
@@ -230,7 +227,7 @@ export async function saveMatchEdit(body: z.input<typeof EditBody>): Promise<Act
   const result = await attempt(async () => {
     const viewer = await admin();
     if (!viewer.personId)
-      throw new Forbidden("Sign in with a work account that is on the people list.");
+      throw new Forbidden("Sign in with an account that is on the people list.");
     const byId = viewer.personId;
     const input = EditBody.parse(body);
     gameId = await db.$transaction((tx) => writeMatchEdit(tx, byId, input));
@@ -265,7 +262,7 @@ export async function decideNoShow(body: z.input<typeof NoShowBody>): Promise<Ac
   const result = await attempt(async () => {
     const viewer = await admin();
     if (!viewer.personId)
-      throw new Forbidden("Sign in with a work account that is on the people list.");
+      throw new Forbidden("Sign in with an account that is on the people list.");
     const byId = viewer.personId;
     const input = NoShowBody.parse(body);
     await db.$transaction((tx) => writeNoShowDecision(tx, byId, input));
@@ -467,7 +464,7 @@ export async function withdrawEntry(entryId: string, backHref: string): Promise<
   const result = await attempt(async () => {
     const viewer = await admin();
     if (!viewer.personId)
-      throw new Forbidden("Sign in with a work account that is on the people list.");
+      throw new Forbidden("Sign in with an account that is on the people list.");
     const byId = viewer.personId;
     gameId = await db.$transaction((tx) => writeWithdraw(tx, Id.parse(entryId), byId), {
       timeout: 30_000,

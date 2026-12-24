@@ -69,7 +69,7 @@ function SignInButton({ className, next }: { className: string; next: string }) 
         type="submit"
         className="flex h-14 w-full items-center justify-center rounded-[14px] bg-brand text-[16px] font-semibold text-white hover:bg-brand-dark md:h-[52px] md:gap-2.5 md:rounded-xl md:text-[15px]"
       >
-        Sign in with your work account
+        Sign in with Google
       </button>
     </form>
   );

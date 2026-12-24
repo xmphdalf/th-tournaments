@@ -362,7 +362,7 @@ describe("times and venues", () => {
     expect(new Set(matches.map((m) => m.venue))).toEqual(new Set(["Table 1", "Table 2"]));
   });
 
-  it("starts matches on the half hour after work by default, in IST, within the dates", () => {
+  it("starts matches on the half hour from 6:00 pm by default, in the app time zone, within the dates", () => {
     const { matches } = generateFixtures(
       input({
         format: "ROUND_ROBIN",

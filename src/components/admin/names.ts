@@ -225,7 +225,7 @@ export function gameProgress(format: GameFormat | null, all: ProgressMatch[]): P
   return { stage: name, text: `${name} · ${n} of ${inRound.length}`, pct };
 }
 
-/** "Dec 2026" from "Office Games · Dec 2026", for the back links. */
+/** "Dec 2026" from "Club Games · Dec 2026", for the back links. */
 export function tournamentShort(name: string): string {
   return name.split(" · ").at(-1) ?? name;
 }

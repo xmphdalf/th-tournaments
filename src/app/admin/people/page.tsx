@@ -12,8 +12,9 @@ import { ResetLoginConfirm } from "@/components/people/reset-login";
 import { db } from "@/lib/db";
 import { gameName } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
-import { findLogins, isWorkAddress, resetLoginPlan } from "@/lib/people";
+import { findLogins, isAllowedAddress, resetLoginPlan } from "@/lib/people";
 import { getPeople } from "@/lib/queries/site";
+import { allowedDomain } from "@/lib/config";
 
 // Mocks: Admin-People.dc.html, M-Admin-People.dc.html.
 // Phone numbers show here only: this page is admin-only.
@@ -194,7 +195,7 @@ export default async function AdminPeoplePage({
                     {p.email} ·{" "}
                     {p.games.length ? plural(p.games.length, "game", "games") : "not playing"}
                   </span>
-                  {p.notWorkEmail && <NotWorkEmail />}
+                  {p.outsideDomain && <OutsideDomain />}
                 </span>
                 <RoleChip role={p.role} />
               </Link>
@@ -210,7 +211,7 @@ export default async function AdminPeoplePage({
                 Name
               </th>
               <th scope="col" className="pb-3 font-semibold">
-                Work email
+                Email
               </th>
               <th scope="col" className="pb-3 font-semibold">
                 Phone
@@ -239,7 +240,7 @@ export default async function AdminPeoplePage({
                 </td>
                 <td className="py-3 text-muted-2">
                   {p.email}
-                  {p.notWorkEmail && <NotWorkEmail />}
+                  {p.outsideDomain && <OutsideDomain />}
                 </td>
                 <td className="py-3 whitespace-nowrap text-muted-2 tabular-nums">
                   {p.phone ?? "—"}
@@ -317,7 +318,7 @@ export default async function AdminPeoplePage({
             closeHref={closeHref}
             person={editing}
             adminLock={adminLock}
-            workEmail={isWorkAddress(editing.email)}
+            canSignIn={isAllowedAddress(editing.email)}
             games={playing}
             login={{
               emails: logins.map((l) => l.email),
@@ -334,12 +335,12 @@ export default async function AdminPeoplePage({
   );
 }
 
-/** "Isn't a work email, so they can't sign in" (requirements §5.4); Edit fixes it. */
-function NotWorkEmail() {
+/** "Isn't on example.com, so they can't sign in" (requirements §5.4); Edit fixes it. */
+function OutsideDomain() {
   return (
     <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-warn">
       <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-warn-dot" />
-      Isn&apos;t a work email, so they can&apos;t sign in
+      Isn&apos;t on {allowedDomain()}, so they can&apos;t sign in
     </span>
   );
 }

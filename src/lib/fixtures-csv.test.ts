@@ -114,7 +114,7 @@ describe("fixtures CSV", () => {
   });
 
   it("names the file after the tournament", () => {
-    expect(fixturesFileName("Office Games · Dec 2026")).toBe("office-games-dec-2026-fixtures.csv");
+    expect(fixturesFileName("Club Games · Dec 2026")).toBe("club-games-dec-2026-fixtures.csv");
     expect(fixturesFileName("···")).toBe("tournament-fixtures.csv");
   });
 });

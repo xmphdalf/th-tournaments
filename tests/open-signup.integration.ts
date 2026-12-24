@@ -9,7 +9,7 @@ import { auth } from "../src/lib/auth";
 import { db } from "../src/lib/db";
 import { allowedDomain } from "../src/lib/config";
 import { planImport } from "../src/lib/import/plan";
-import { AddScorerInput, isWorkAddress } from "../src/lib/people";
+import { AddScorerInput, isAllowedAddress } from "../src/lib/people";
 import { ensurePerson } from "../src/lib/signup/writes";
 
 async function run() {
@@ -55,14 +55,14 @@ async function run() {
 
     // People: a scorer can be added with any address, and nobody is flagged.
     assert.ok(AddScorerInput.safeParse({ name: "Ritu", email: "ritu@outlook.com" }).success);
-    assert.equal(isWorkAddress("ritu@outlook.com"), true);
+    assert.equal(isAllowedAddress("ritu@outlook.com"), true);
 
     // A form import flags no address as outside the domain.
     const plan = planImport(
-      "Timestamp,Full Name,Work email,Games\n2026/11/30 10:15:30 AM GMT+5:30,Ana Ruiz,ana@gmail.com,TT singles\n",
+      "Timestamp,Full Name,Email,Games\n2026/11/30 10:15:30 AM GMT+5:30,Ana Ruiz,ana@gmail.com,TT singles\n",
       allowedDomain(),
     );
-    assert.equal(plan.issues.filter((i) => i.kind === "NOT_WORK_EMAIL").length, 0);
+    assert.equal(plan.issues.filter((i) => i.kind === "OUTSIDE_DOMAIN").length, 0);
 
     console.log("open sign-up (no email domain): all checks pass");
   } finally {

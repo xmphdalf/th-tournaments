@@ -96,7 +96,7 @@ export function GET() {
       post: operation(tour, "Preview or commit CSV import", admin, upload, {
         fileName: "pilot.csv",
         preview: true,
-        csv: "Timestamp,Full Name,Work email,Games\n2026-12-01T10:00:00Z,Player One,one@example.com,TT singles\n2026-12-01T10:00:00Z,Player Two,two@example.com,TT singles",
+        csv: "Timestamp,Full Name,Email,Games\n2026-12-01T10:00:00Z,Player One,one@example.com,TT singles\n2026-12-01T10:00:00Z,Player Two,two@example.com,TT singles",
       }),
     },
     "/games/{id}": { get: operation(game, "Read game, entries and matches", view) },

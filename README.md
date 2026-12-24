@@ -2,7 +2,7 @@
   <img src="./public/logo.svg" width="48" alt="Tournaments logo" />
 </p>
 <h1 align="center">Tournaments</h1>
-<p align="center">Office sports. Seamlessly organised.</p>
+<p align="center">Sports tournaments. Seamlessly organised.</p>
 <p align="center">
   <a href="./docs/deploy.md">Deploy</a> ·
   <a href="./docs/backend-api.md">API Reference</a> ·
@@ -13,7 +13,7 @@
 
 ## Overview
 
-Tournaments is a self-hosted platform for running an organisation's own sports tournaments. It brings registrations, fixtures, live scoring, standings and results together in one place.
+Tournaments is a self-hosted platform for running your own sports tournaments. It brings registrations, fixtures, live scoring, standings and results together in one place.
 
 Each installation sets its own name, logo, brand colour, sign-in email domain and time zone in its environment (see [`.env.example`](./.env.example)), and runs on any host that runs a Docker container next to Postgres: Railway, AWS, Google Cloud or your own server.
 

@@ -6,7 +6,7 @@ export const GET = (request: Request) =>
   api(request, "admin", async () =>
     Response.json(await db.person.findMany({ select, orderBy: { name: "asc" } })),
   );
-/** Add a scorer, or make an existing person (same work email) a scorer. Same rules as People. */
+/** Add a scorer, or make an existing person (same email) a scorer. Same rules as People. */
 export const POST = (req: Request) =>
   api(req, "admin", async () => {
     const parsed = AddScorerInput.safeParse(await body(req));

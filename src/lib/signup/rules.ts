@@ -3,7 +3,7 @@
  * Mocks: Signup-*.dc.html and M-Signup-*.dc.html (page "Sign-up link · parked").
  *
  * A pair is still two registrations naming each other (requirements §5.3, `mutualPairs`): the
- * link writes the partner's work email as `partnerText` when they accept, so game set-up pairs
+ * link writes the partner's email as `partnerText` when they accept, so game set-up pairs
  * link sign-ups and form answers the same way. A PartnerRequest row is only the ask and answer.
  */
 

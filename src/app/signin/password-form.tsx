@@ -10,7 +10,7 @@ export function PasswordForm({ className = "", next }: { className?: string; nex
     <form action={action} className={"flex w-full flex-col gap-3 text-left " + className}>
       {next ? <input type="hidden" name="next" value={next} /> : null}
       <label className="flex flex-col gap-1.5 text-[14px] font-semibold text-ink">
-        Work email
+        Email
         <input
           name="email"
           type="email"

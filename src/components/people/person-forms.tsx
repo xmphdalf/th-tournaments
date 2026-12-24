@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { useBrand } from "@/components/brand";
 import { Field, TextInput } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
 import { addScorerAction, updatePersonAction, type PeopleFormState } from "@/lib/people-actions";
@@ -19,7 +20,7 @@ function FormError({ state }: { state: PeopleFormState }) {
   ) : null;
 }
 
-/** People › Add a scorer: name and work email. An existing person with that email becomes a scorer. */
+/** People › Add a scorer: name and email. An existing person with that email becomes a scorer. */
 export function AddScorerForm({ q, closeHref }: { q: string; closeHref: string }) {
   const [state, action, pending] = useActionState(addScorerAction, undefined);
   return (
@@ -28,7 +29,7 @@ export function AddScorerForm({ q, closeHref }: { q: string; closeHref: string }
       <Field label="Name">
         <TextInput name="name" required defaultValue={state?.values.name} autoComplete="off" />
       </Field>
-      <Field label="Work email">
+      <Field label="Email">
         <TextInput
           name="email"
           type="email"
@@ -54,13 +55,13 @@ export function AddScorerForm({ q, closeHref }: { q: string; closeHref: string }
   );
 }
 
-/** People › Edit: name, work email, phone, and whether they're a scorer and an admin. */
+/** People › Edit: name, email, phone, and whether they're a scorer and an admin. */
 export function EditPersonForm({
   q,
   closeHref,
   person,
   adminLock,
-  workEmail,
+  canSignIn,
   games,
   login,
 }: {
@@ -76,12 +77,13 @@ export function EditPersonForm({
   };
   /** Why the Admin tick can't change: it's you, or they have no account yet. */
   adminLock?: "self" | "no-account" | null;
-  workEmail: boolean;
+  canSignIn: boolean;
   /** The games they play in (§9.4: withdraw from one game). */
   games?: { key: string; name: string; note: string; href: string | null }[];
   /** Their login addresses (theirs and any +tag copy), and where Reset login opens. */
   login?: { emails: string[]; resetHref: string | null };
 }) {
+  const { domain } = useBrand();
   const [state, action, pending] = useActionState(updatePersonAction, undefined);
   return (
     <form action={action} className="flex flex-1 flex-col gap-[18px]">
@@ -95,7 +97,7 @@ export function EditPersonForm({
           autoComplete="off"
         />
       </Field>
-      <Field label="Work email">
+      <Field label="Email">
         <TextInput
           name="email"
           type="email"
@@ -104,9 +106,9 @@ export function EditPersonForm({
           autoComplete="off"
         />
       </Field>
-      {!workEmail && (
+      {!canSignIn && (
         <p className="-mt-2 mb-0 text-sm text-warn">
-          {person.email} isn&apos;t a work email, so they can&apos;t sign in.
+          {person.email} isn&apos;t on {domain}, so they can&apos;t sign in.
         </p>
       )}
       <Field label="Phone">

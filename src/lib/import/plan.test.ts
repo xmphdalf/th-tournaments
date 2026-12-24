@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseSubmittedAt, planImport } from "./plan";
 
 const HEADER =
-  "Timestamp,Full Name (Name Surname),Work email,Gender,Phone Number,Games,Table Tennis doubles partner,Carrom doubles partner,Pickleball partner,Own a box cricket team without playing?";
+  "Timestamp,Full Name (Name Surname),Email,Gender,Phone Number,Games,Table Tennis doubles partner,Carrom doubles partner,Pickleball partner,Own a box cricket team without playing?";
 
 const csv = [
   HEADER,
@@ -66,6 +66,6 @@ describe("planImport", () => {
     expect(by.TT_DOUBLES).toEqual({ event: "TT_DOUBLES", signedUp: 3, pairs: 1, needLook: 1 });
     expect(by.FOOSBALL_SINGLES).toMatchObject({ signedUp: 2, pairs: 0, needLook: 0 });
     expect(by.CARROM_SINGLES).toMatchObject({ signedUp: 1 });
-    expect(plan.issues.map((i) => i.kind)).toContain("NOT_WORK_EMAIL");
+    expect(plan.issues.map((i) => i.kind)).toContain("OUTSIDE_DOMAIN");
   });
 });

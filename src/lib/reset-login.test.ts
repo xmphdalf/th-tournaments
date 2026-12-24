@@ -26,7 +26,7 @@ describe("resetLoginPlan", () => {
       text: "Removes their 2 logins, ankush.sharma@example.com and ankush.sharma+1@example.com, and signs them out everywhere. Their name, games and results stay. They can sign up again with ankush.sharma@example.com and a new password.",
     });
   });
-  it("refuses your own login, admins, nobody to reset and non-work emails", () => {
+  it("refuses your own login, admins, nobody to reset and emails outside the domain", () => {
     expect(resetLoginPlan({ person, logins: two, actorId: "p1" })).toHaveProperty("error");
     expect(
       resetLoginPlan({ person: { ...person, isAdmin: true }, logins: two, actorId: "a" }),

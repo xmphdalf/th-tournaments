@@ -38,7 +38,7 @@ async function run() {
   );
   assert.ok(signup.status >= 400);
   assert.equal(await db.user.count(), 0);
-  // Any work email can sign up (a Viewer until registered); an admin's email can't.
+  // Any allowed email can sign up (a Viewer until registered); an admin's email can't.
   const member = await auth.handler(
     request("/api/auth/sign-up/email", "POST", "", {
       email: "new.member@example.com",

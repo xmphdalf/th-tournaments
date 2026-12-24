@@ -61,7 +61,7 @@ async function run() {
       "CARROM_DOUBLES",
     ]);
 
-    // Only work emails sign up; a first sign-up makes the person row.
+    // Only allowed emails sign up; a first sign-up makes the person row.
     await assert.rejects(
       tx((x) => ensurePerson(x, { email: "someone@gmail.com", name: "Someone" })),
       /example\.com/,
@@ -234,7 +234,7 @@ async function run() {
 
     // A newer form answer replaces a link sign-up (latest wins) and marks it CSV.
     const csv = [
-      "Timestamp,Full Name,Work email,Games,Table Tennis doubles partner",
+      "Timestamp,Full Name,Email,Games,Table Tennis doubles partner",
       `2099-12-01T10:00:00Z,Cid Jain,cid@example.com,"TT singles,TT doubles",`,
     ].join("\n");
     await importRegistrations(t.id, ada.id, { fileName: "late.csv", csv, preview: false });

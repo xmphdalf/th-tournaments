@@ -35,7 +35,6 @@ export async function requireScorerSession(): Promise<Viewer> {
 /** For server actions that write as a person (events, edits). Throws Forbidden if the account has no Person row. */
 export async function requirePerson(): Promise<Viewer & { personId: string }> {
   const viewer = await currentViewer();
-  if (!viewer?.personId)
-    throw new Forbidden("Sign in with a work account that is on the people list.");
+  if (!viewer?.personId) throw new Forbidden("Sign in with an account that is on the people list.");
   return { ...viewer, personId: viewer.personId };
 }

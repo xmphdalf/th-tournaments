@@ -111,8 +111,7 @@ export default async function SharedFixturesPage({ params, searchParams }: Props
 
         <footer className="-mt-1 border-t border-divider pt-4 text-[13px] leading-[1.5] text-muted md:mt-0 md:leading-[normal] md:flex md:flex-wrap md:items-center md:gap-x-5 md:gap-y-2 md:pt-5 md:text-[14px] print:hidden">
           <span className="md:flex-[1_1_420px]">
-            Playing or scoring? Sign in with your work account to see your matches and the
-            standings.
+            Playing or scoring? Sign in with your account to see your matches and the standings.
           </span>{" "}
           {tabs.length > 0 && (
             <a

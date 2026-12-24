@@ -4,12 +4,12 @@
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
-import { isAllowedEmail } from "@/lib/config";
+import { allowedDomain, isAllowedEmail } from "@/lib/config";
 
 export class PeopleError extends Error {}
 
 /** In the allowed email domain (any address when the install sets none), so they can sign in. */
-export function isWorkAddress(email: string): boolean {
+export function isAllowedAddress(email: string): boolean {
   return isAllowedEmail(email);
 }
 
@@ -19,15 +19,15 @@ const email = z
   .trim()
   .transform((e) => e.toLowerCase());
 
-/** Add a scorer: scorers sign in, so a work email is required. */
+/** Add a scorer: scorers sign in, so an allowed email is required. */
 export const AddScorerInput = z.object({
   name,
-  email: email.refine(isWorkAddress, {
-    message: "Use their work email, so they can sign in.",
+  email: email.refine(isAllowedAddress, {
+    error: () => `Use their ${allowedDomain()} email, so they can sign in.`,
   }),
 });
 
-/** Edit a person. A non-work email is allowed (it's flagged), so imports can be fixed later. */
+/** Edit a person. An email outside the domain is allowed (it's flagged), so imports can be fixed later. */
 export const EditPersonInput = z.object({
   id: z.string().min(1),
   name,
@@ -177,9 +177,9 @@ export function resetLoginPlan(input: {
   }
   if (logins.length === 0)
     return { error: `They have no login yet. They can sign up with ${person.email}.` };
-  if (!isWorkAddress(person.email)) {
+  if (!isAllowedAddress(person.email)) {
     return {
-      error: `${person.email} isn't a work email, so they couldn't sign up again. Fix the email first.`,
+      error: `${person.email} isn't on ${allowedDomain()}, so they couldn't sign up again. Fix the email first.`,
     };
   }
   const list = logins.map((l) => l.email).join(" and ");

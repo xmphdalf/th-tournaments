@@ -9,7 +9,7 @@ Status: design approved (reviewer green, 7 Dec 2026). Version 1.0.
 
 ## 1. What it is
 
-Tournaments is a web app for running an organisation's own sports tournaments, such as office games. Each installation sets its own name, logo, colour, email domain and time zone (see `.env.example`).
+Tournaments is a web app for running your own sports tournaments. Each installation sets its own name, logo, colour, email domain and time zone (see `.env.example`).
 
 People use it to:
 - see what's running, follow live scores and check results;
@@ -28,7 +28,7 @@ It works on desktop and phone. Scorers mostly use phones and sometimes a laptop.
 ## 2. Hierarchy
 
 ```
-Tournament  (e.g. "Office Games · Dec 2026", 30 Nov – 18 Dec 2026)
+Tournament  (e.g. "Club Games · Dec 2026", 30 Nov – 18 Dec 2026)
  ├─ Registrations   ← the sign-up link, or one form CSV per tournament (re-uploadable)
  └─ Games (events)  ← e.g. "Table Tennis singles", "Carrom doubles"
      └─ Matches     ← e.g. "QF 2 · Kaushik vs Mihir · Thu 3 Dec 1:00 pm · Table 1"
@@ -46,8 +46,8 @@ People sign in with email and password, or with Google when its keys are set. Wh
 
 | Role | Who | Can see | Can do |
 |---|---|---|---|
-| **Viewer** | Any signed-in employee | Running tournament, games, brackets/tables, live scores, results, past tournaments | Nothing else |
-| **Player** | Registered in the running tournament (matched by work email) | Everything a Viewer sees, plus "Your matches" / next-match card on Home | **Never enters scores** |
+| **Viewer** | Anyone signed in | Running tournament, games, brackets/tables, live scores, results, past tournaments | Nothing else |
+| **Player** | Registered in the running tournament (matched by email) | Everything a Viewer sees, plus "Your matches" / next-match card on Home | **Never enters scores** |
 | **Scorer** | In the scorer pool (People › Add a scorer) or assigned to a match | Viewer view, plus "Score matches" (their assigned matches, then everyone else's today) | Start a match, score it live, undo, switch Simple/Detailed, report a no-show, report "Can't continue", finish & publish |
 | **Admin** | `Person.isAdmin` | Everything, plus "Manage" | Create/edit tournament, import CSV, set up games and generate fixtures, edit pairs, edit matches (time, place, scorer, result, walkover), assign scorers, decide no-shows, add scorers, manage people, make or remove other admins |
 
@@ -84,7 +84,7 @@ Registrations are imported **at tournament level**, on the *New tournament* page
 |---|---|
 | Timestamp | submission time (used for "latest wins") |
 | Full Name (Name Surname) | name |
-| Work email | email, used to sign in. Lower-cased. |
+| Email (any header that names an email) | email, used to sign in. Lower-cased. |
 | Phone Number | phone (admin-only) |
 | Gender | gender |
 | Games (checkbox: multi-select, comma-separated) | which events they joined. Each option is mapped to an event. |
@@ -95,13 +95,13 @@ Registrations are imported **at tournament level**, on the *New tournament* page
 | Own a box cricket team without playing? | saved for cricket later; not used now |
 
 **Import rules**
-1. **Idempotent.** Re-uploading the same or a newer file never duplicates people. The key is the lower-cased work email, and the **latest submission per email wins**. Sample: 43 responses → 41 people after removing 2 repeat submissions.
+1. **Idempotent.** Re-uploading the same or a newer file never duplicates people. The key is the lower-cased email, and the **latest submission per email wins**. Sample: 43 responses → 41 people after removing 2 repeat submissions.
 2. Everyone imported becomes a **Player** in the events they ticked.
 3. **Pairing for doubles.** Pair two people when each names the other (match by name or email, ignoring case and spaces). Flag these as "need a look" and don't block the import:
    - one-sided or conflicting partner choices (e.g. "Rohan named Kabir, Kabir named Dev"; action: *Choose pair*);
    - no partner named (*Pick partner*; such a person can still be paired with someone else who needs a partner);
    - a partner who isn't on the form (*Pick partner*).
-4. **A non-work email** (not on the allowed domain) is flagged "isn't a work email, so they can't sign in" (*Edit email*). The person is still imported.
+4. **An email outside the allowed domain** (only when `ALLOWED_EMAIL_DOMAIN` is set) is flagged "isn't on [domain], so they can't sign in" (*Edit email*). The person is still imported.
 5. Show a per-game summary before saving: signed up, ready, and how many need a look.
 6. The admin can fix flagged rows now or later in People. The tournament can be created with open issues.
 7. **Re-upload on Edit:** add new people and update changed rows. **Games already set up keep their fixtures.** New people in an event that's already set up appear in that event's setup as unplaced, and the admin decides.
@@ -226,7 +226,7 @@ The current score is always derived from the events. Undo appends an event; noth
   - **Groups and round robin:** results the no-show already played **stay**. The replacement takes over their row and plays **only the remaining matches**.
   - **Doubles:** replace just the missing partner. The pair keeps its slot.
   - The no-show is out of **this event only**. Their other events aren't affected.
-- **Both players missing** (decided 9 Dec): **Reschedule** (the usual choice at the office), or **Both out**, a double walkover:
+- **Both players missing** (decided 9 Dec): **Reschedule** (the usual choice), or **Both out**, a double walkover:
   - Groups and league: a loss for both, with the games recorded as lost without playing and no points. It counts as not turning up (the first tie-break, §6).
   - Knockout: neither goes through; whoever reaches the next match from the other side goes through on a **bye** (a walkover, "Bye"). If both sides of the next match came from double walkovers, it's a double walkover too.
   - The final needs a winner, so it can only be rescheduled.
@@ -268,7 +268,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - Touch targets ≥ 44px and text contrast ≥ 4.5:1.
   - Real buttons and labels, with `aria-label` on icon buttons.
   - Never use colour alone to show state.
-- **Performance:** the home page and a game page load in under 2 s on office Wi-Fi on a phone. Live scores update within about 5 s.
+- **Performance:** the home page and a game page load in under 2 s on ordinary Wi-Fi on a phone. Live scores update within about 5 s.
 - **Privacy:** phone numbers are admin-only (§3). No analytics on personal data.
 - **Scale:** about 50–200 people per tournament and one tournament at a time. Keep it simple: no queues, no microservices.
 
@@ -277,7 +277,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
 **Decisions**
 - Foosball offers **singles, doubles or both**, picked in its set-up like Table Tennis and Carrom (22 Dec; it was singles only before). The form's partner question is "Foosball doubles partner"; a plain "Foosball" option counts as singles.
 - Pickleball doubles **stays**. The form will get it.
-- The form adds a **Work email** question and **one partner question per doubles game**.
+- The form adds an **Email** question and **one partner question per doubles game**.
 - The CSV import is **tournament level**.
 - Players never enter scores.
 - Carrom has **no 8-round limit**. Games go to 25.
@@ -310,7 +310,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - **Both players missing (9 Dec):** Reschedule or Both out (§9.3), researched against tennis, chess and USATT practice of a "double walkover/forfeit". A Both-out or bye result can't be edited afterwards; Both out is refused where it would leave the final with nobody.
   - **Tie-breaks (9 Dec):** ITTF countback for every sport (§6), then a play-off. Chosen over USA Pickleball's order (head-to-head, then overall point differential) because it ranks three-way ties fairly and uses one rule for every sport.
 
-  - **Scheduling (#12, 9 Dec):** generated matches go on weekdays only, from 6:00 pm (after work). Set-up has "First match" (any half hour, 7:00 am to 9:30 pm) and "Include weekends" per game; both are kept for Redo the draw. Edit match can still put any match on a weekend.
+  - **Scheduling (#12, 9 Dec):** generated matches go on weekdays only, from 6:00 pm. Set-up has "First match" (any half hour, 7:00 am to 9:30 pm) and "Include weekends" per game; both are kept for Redo the draw. Edit match can still put any match on a weekend.
   - **Rounds, not games (10 Dec):** on every screen the games inside a match are called **rounds** (Round 1, best of 3 rounds, Rounds +/−). This document still says "game" for them (§6–§9). Carrom's scoring turns inside a round are **boards**, and carrom venues are named "Carrom 1", "Carrom 2" so they don't clash with boards. "Game" keeps meaning an event, such as Table Tennis singles.
   - **End, Reopen and Delete a tournament (10 Dec):** at the bottom of Edit tournament & registrations.
     - **End tournament** (with a "What changes" confirm): it shows as Ended under past tournaments from today, its matches can't be scored or changed, and New tournament unlocks. Its dates stay as they were.
@@ -319,7 +319,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - **Reset tournament (17 Dec):** in the same section, between End and Delete, while the tournament hasn't ended. It takes the tournament back to just after it was made: every game that was set up goes back to **Not set up**, and all its matches, results, scores, times, scorers, no-show reports, pairs, replacements and withdrawals are removed (Redo the draw for every game, played or not). The tournament, its dates and hours, people, registrations and uploads stay, and each game keeps its rules and set-up choices as the starting point. Cricket stays Coming soon. The dialog counts what goes and asks the admin to type "reset [tournament name]" (same rules as delete). It can't be undone.
     - To rehearse a real tournament, create it, simulate it, then Delete it (or Redo the draw per game) and start clean. Only one tournament runs at a time (§2); two at once was considered and not chosen.
   - **Admins (10 Dec):** an admin can make someone an admin, or remove another admin's access, with the Admin tick in People › Edit. Rules: nobody removes their own admin access ("Ask another admin"); only someone who already has an account can be made admin (sign-up refuses admin emails, so marking first would lock them out); there is always at least one admin. The change applies on their next page load.
-  - **Reset login (17 Dec):** People › Edit shows a **Login** row with the person's login addresses and **Reset login**, which opens "Reset [Name]'s login" with "What changes". It removes their logins, both their address and any "+tag" copy of it (name+1@the allowed domain reaches the same inbox, so people who forgot their password sometimes sign up that way), and signs them out everywhere. Their person, games and results stay, and they sign up again with their own email and a new password. It stands in for "Forgot password" on the pilot. Not offered for your own login or an admin's (sign-up refuses admin emails, so untick Admin first), and refused for a non-work email.
+  - **Reset login (17 Dec):** People › Edit shows a **Login** row with the person's login addresses and **Reset login**, which opens "Reset [Name]'s login" with "What changes". It removes their logins, both their address and any "+tag" copy of it (name+1@the allowed domain reaches the same inbox, so people who forgot their password sometimes sign up that way), and signs them out everywhere. Their person, games and results stay, and they sign up again with their own email and a new password. It stands in for "Forgot password" on the pilot. Not offered for your own login or an admin's (sign-up refuses admin emails, so untick Admin first), and refused for an email outside the domain.
   - **Tournament hours, days off and match length (10 Dec):**
     - New/Edit tournament sets **Matches from** and **Matches end by** (6:00–10:00 pm by default). Every game's matches go inside these hours; a game can still start later ("First match").
     - **Days off:** tap dates inside the tournament to keep them free (e.g. 29 Dec between 28 and 30 Dec). No game puts a match on them. Edit tournament refuses a day off that still has matches to play; move them first (Edit match, or Redo the draw if nothing is played).
@@ -334,12 +334,12 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - **Cricket Coming soon for 2027 (17 Dec):** the page hypes up the 2027 tournament instead of a plain notice. It shows one cricket card per visit, picked in the browser: the first visit shows the viewer's own score card, then every card once before any comes back, never the same card twice in a row, and two cards about the same player not back to back when another is left. Under it, a Hall of winners and a dashed tile for this year. The cards and winners are the installation's own content (`CRICKET_CARDS`); without it the page shows the viewer's own card and no Hall of winners. Still no sign-ups, teams, auction or scoring.
     - **Card slider (17 Dec):** the cards now move by themselves, a new one every 10 seconds, sliding sideways. The box is as tall as the tallest card, so nothing below it moves. Under it: "A new card every 10 seconds." ("Paused. Use the arrows to see more." while paused), then < and > with a "3 / 20" count and a pause button; phones can swipe. It opens on the viewer's own score card on a first visit and later on a card they haven't seen, then shows every other card once (unseen first, a player's cards never back to back). It stops while hovered, touched or focused from the keyboard and while the tab is hidden; with reduced motion it doesn't move by itself until the viewer presses play. Replaces "A new card each time you open this page."
     - **Score card:** only the signed-in person ever sees their own score ("Only you see this"); nobody else's row is read. People with no cricket history see "No Score yet". The rating's name is `CRICKET_SCORE_NAME` (default "Score").
-    - **Cricket history data:** one `CricketPlayer` row per past player with their rating and career totals, imported from a cricket history database (SQLite, format in `scripts/import-cricket-history.ts`) by `npm run cricket:import` (dry run unless `--apply`). A hosted database is often only reachable from inside the host, so there the players go in the `CRICKET_HISTORY` variable (made with `--export`) and `npm run release` imports them before each deploy; with no variable it does nothing. Mobile numbers are not copied. A row links to a Person by work email (or an earlier email); the page falls back to the sign-in email. The database file stays out of the repo.
+    - **Cricket history data:** one `CricketPlayer` row per past player with their rating and career totals, imported from a cricket history database (SQLite, format in `scripts/import-cricket-history.ts`) by `npm run cricket:import` (dry run unless `--apply`). A hosted database is often only reachable from inside the host, so there the players go in the `CRICKET_HISTORY` variable (made with `--export`) and `npm run release` imports them before each deploy; with no variable it does nothing. Mobile numbers are not copied. A row links to a Person by email (or an earlier email); the page falls back to the sign-in email. The database file stays out of the repo.
   - **Sign-up link (17 Dec, replaces the form; CSV stays):** a tournament can take sign-ups through its own link (`/join/[code]`) instead of a form and CSV. Mocks: Admin-New, Admin-Signups, M-Signup-Join, -Form, -Partner, -Done, -Home.
     - **New tournament** asks "How do people sign up?": **Sign-up link** (default) or **Upload a CSV** (the old flow, unchanged). The link closes the day before the tournament at 6:00 pm (app time zone) by default; the admin can pick another date and time (on the half hour) before the tournament ends, and choose whether it asks for phone (on) and gender (off). **Edit tournament** offers **Open a sign-up link** for a tournament made from a CSV, for late sign-ups; people from the CSV keep their games.
     - **Sign-ups page** (admin): the link and a message to copy for the group chat, closing time (change, close now, reopen), counts by game, people still waiting for a partner with **Pick partner**, and the people list with search and **Add someone** (signs a person up with no partners). Admins pair anyone still unpaired when sign-ups close; there's no automatic pairing.
     - **Signing in:** "Continue with Google" when Google sign-in is set up, otherwise the email and password sign-in or sign-up, and both come back to the link (only `/join/…` addresses are followed back). Only work emails can sign up.
-    - **The form:** name, phone and gender if asked, then each game with a tick. Doubles games pick a partner from the people already signed up (each shows "Looking for a partner", "Already playing with X" or "Your partner") or invite a work email that hasn't signed up yet. A returning player starts from last tournament's games and partners. "Days you're away" are taps on the tournament's days (not its days off); there's a free note. A game already set up can't be added or dropped ("Already set up"). Box cricket shows Coming soon.
+    - **The form:** name, phone and gender if asked, then each game with a tick. Doubles games pick a partner from the people already signed up (each shows "Looking for a partner", "Already playing with X" or "Your partner") or invite an email that hasn't signed up yet. A returning player starts from last tournament's games and partners. "Days you're away" are taps on the tournament's days (not its days off); there's a free note. A game already set up can't be added or dropped ("Already set up"). Box cricket shows Coming soon.
     - **Pairs** still follow §5: two people are partners only when each names the other. Naming someone sends them a request (one at a time per game); they **Accept** or **Decline** from the home page or the request page. If they already play that game with someone, the request offers **Keep playing with X** or **Switch to Y**, and X goes back to looking for a partner. The person who asked can **Cancel request** from the form and from "You're in" (17 Dec). Choosing someone who already asked you pairs you at once.
     - **You're in:** each game as In, Waiting for X or Looking for a partner (Organiser pairs you, once closed), with **Change my sign-up** and **Withdraw** (two steps; refused once one of their games is set up).
     - **Home page:** while sign-ups are open, a partner's request shows with **Answer**, then **Sign up to play** (closing time) or **You're signed up · N games** with Change. Before the tournament starts, its name shows with a "Sign-ups open" chip and the games with how many signed up.

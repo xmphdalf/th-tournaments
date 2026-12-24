@@ -11,7 +11,7 @@ import {
   logoUrl,
 } from "./config";
 import { parseRegistrations } from "./import/registrations";
-import { isWorkAddress } from "./people";
+import { AddScorerInput, isAllowedAddress } from "./people";
 import { timeZone } from "./zone";
 
 const CLEAR = [
@@ -46,7 +46,7 @@ describe("settings with nothing set (a fresh installation)", () => {
     vi.stubEnv("ALLOWED_EMAIL_DOMAIN", "");
     for (const email of ["ana@gmail.com", "Raj@Club.org", " lee@school.edu "]) {
       expect(isAllowedEmail(email)).toBe(true);
-      expect(isWorkAddress(email)).toBe(true);
+      expect(isAllowedAddress(email)).toBe(true);
     }
     for (const email of ["", "   ", null, undefined, "not-an-email"]) {
       expect(isAllowedEmail(email)).toBe(false);
@@ -56,10 +56,10 @@ describe("settings with nothing set (a fresh installation)", () => {
   it("flags nobody in an imported form when no domain is set", () => {
     vi.stubEnv("ALLOWED_EMAIL_DOMAIN", "");
     const csv =
-      "Timestamp,Full Name,Work email,Games\n" +
+      "Timestamp,Full Name,Email,Games\n" +
       "2026/11/30 10:15:30 AM GMT+5:30,Ana Ruiz,ana@gmail.com,TT singles\n";
     const { issues } = parseRegistrations(csv, allowedDomain());
-    expect(issues.filter((i) => i.kind === "NOT_WORK_EMAIL")).toEqual([]);
+    expect(issues.filter((i) => i.kind === "OUTSIDE_DOMAIN")).toEqual([]);
   });
 });
 
@@ -97,17 +97,30 @@ describe("settings an installation sets", () => {
     expect(isAllowedEmail("RAJ@CLUB.ORG")).toBe(true);
     expect(isAllowedEmail("raj@gmail.com")).toBe(false);
     expect(isAllowedEmail("raj@notclub.org")).toBe(false);
-    expect(isWorkAddress("raj@gmail.com")).toBe(false);
+    expect(isAllowedAddress("raj@gmail.com")).toBe(false);
+  });
+
+  it("names the domain in what it tells people", () => {
+    vi.stubEnv("ALLOWED_EMAIL_DOMAIN", "club.org");
+    const refused = AddScorerInput.safeParse({ name: "Raj", email: "raj@gmail.com" });
+    expect(refused.success).toBe(false);
+    expect(refused.error?.issues[0]?.message).toBe(
+      "Use their club.org email, so they can sign in.",
+    );
+    const csv =
+      "Timestamp,Full Name,Email,Games\n2026/11/30 10:15:30 AM GMT+5:30,Ana Ruiz,ana@gmail.com,TT singles\n";
+    const [issue] = parseRegistrations(csv, allowedDomain()).issues;
+    expect(issue?.detail).toBe("ana@gmail.com isn't on club.org, so they can't sign in");
   });
 
   it("flags form rows outside the domain when one is set", () => {
     vi.stubEnv("ALLOWED_EMAIL_DOMAIN", "club.org");
     const csv =
-      "Timestamp,Full Name,Work email,Games\n" +
+      "Timestamp,Full Name,Email,Games\n" +
       "2026/11/30 10:15:30 AM GMT+5:30,Ana Ruiz,ana@gmail.com,TT singles\n" +
       "2026/11/30 10:16:30 AM GMT+5:30,Raj Iyer,raj@club.org,TT singles\n";
     const { issues } = parseRegistrations(csv, allowedDomain());
-    expect(issues.filter((i) => i.kind === "NOT_WORK_EMAIL").map((i) => i.email)).toEqual([
+    expect(issues.filter((i) => i.kind === "OUTSIDE_DOMAIN").map((i) => i.email)).toEqual([
       "ana@gmail.com",
     ]);
   });

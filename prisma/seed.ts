@@ -246,7 +246,7 @@ async function main() {
   await db.tournament.create({
     data: {
       id: T,
-      name: "Office Games · Dec 2026",
+      name: "Club Games · Dec 2026",
       startsOn: dateOnly(-1),
       endsOn: dateOnly(17),
       sports: ["TABLE_TENNIS", "CARROM", "FOOSBALL", "PICKLEBALL"],
@@ -256,7 +256,7 @@ async function main() {
     data: [
       {
         tournamentId: T,
-        fileName: "Office Games – Registrations.csv",
+        fileName: "Club Games – Registrations.csv",
         responses: 43,
         newPeople: 41,
         byId: pid("Kaushik"),
@@ -264,7 +264,7 @@ async function main() {
       },
       {
         tournamentId: T,
-        fileName: "Office Games – Registrations.csv",
+        fileName: "Club Games – Registrations.csv",
         responses: 46,
         newPeople: 3,
         byId: pid("Kaushik"),
