@@ -18,7 +18,7 @@ export type Viewer = {
 export async function getViewer(requestHeaders?: Headers): Promise<Viewer | null> {
   const session = await auth.api.getSession({ headers: requestHeaders ?? (await headers()) });
   if (!session) return null;
-  // Every signed-in page and action passes here: keep "Raj N." / "Raj L." current.
+  // Every signed-in page and action passes here: keep "Sam N." / "Sam L." current.
   await refreshNameContext();
   const email = session.user.email.toLowerCase();
   const today = new Date(dayKey(new Date()));

@@ -834,7 +834,7 @@ export async function getGamePage(
 
 // ───────────── shared fixtures ─────────────
 
-/** "Rahul", or "Raj N." when another person is also called Raj. `out`: withdrew or was replaced. */
+/** "Rahul", or "Sam N." when another person is also called Sam. `out`: withdrew or was replaced. */
 export type FixturePerson = { id: string; name: string; out: boolean };
 
 /** One match on the view-only link and in the CSV download (21 Dec). Names, times, places, scores. */
@@ -972,7 +972,7 @@ export async function getTournamentFixtures(
   where: { id: string } | { shareCode: string },
   now = new Date(),
 ): Promise<TournamentFixtures | null> {
-  await refreshNameContext(); // the link is opened without signing in: "Raj N." here too
+  await refreshNameContext(); // the link is opened without signing in: "Sam N." here too
   const t = await db.tournament.findUnique({
     where,
     select: {

@@ -53,7 +53,7 @@ const dateOnly = (offset: number) => new Date(`${dayKey(offset)}T00:00:00Z`);
 type Role = "admin" | "scorer" | undefined;
 // [first name, surname, role, phone]. Phones for the nine people the People mock shows are theirs.
 const PEOPLE: [string, string, Role, string?][] = [
-  ["Kaushik", "Shah", "admin", "98250 41122"],
+  ["Kunal", "Shah", "admin", "98250 41122"],
   ["Neha", "Joshi", "scorer", "99099 18734"],
   ["Arjun", "Rao", "scorer", "98980 55210"],
   ["Meera", "Iyer", "scorer"],
@@ -62,7 +62,7 @@ const PEOPLE: [string, string, Role, string?][] = [
   ["Ananya", "Iyer", undefined, "99250 76341"],
   ["Dev", "Malhotra", undefined, "98241 66509"],
   ["Isha", "Verma", undefined, "90990 31287"],
-  ["Mihir", "Desai", undefined, "97129 44863"],
+  ["Manav", "Desai", undefined, "97129 44863"],
   ["Priya", "Nair", undefined, "98795 20374"],
   ["Rohan", "Kumar", undefined],
   ["Vikram", "Singh", undefined],
@@ -259,7 +259,7 @@ async function main() {
         fileName: "Club Games – Registrations.csv",
         responses: 43,
         newPeople: 41,
-        byId: pid("Kaushik"),
+        byId: pid("Kunal"),
         createdAt: at(-6, "11:00"),
       },
       {
@@ -267,7 +267,7 @@ async function main() {
         fileName: "Club Games – Registrations.csv",
         responses: 46,
         newPeople: 3,
-        byId: pid("Kaushik"),
+        byId: pid("Kunal"),
         createdAt: at(0, "09:30"),
       },
     ],
@@ -403,8 +403,8 @@ async function main() {
   const ttGroups: Record<string, string[]> = {
     A: ["Ananya", "Kabir", "Rahul", "Tanvi"],
     B: ["Priya", "Rohan", "Harsh"],
-    C: ["Kaushik", "Isha", "Nikhil"],
-    D: ["Dev", "Mihir", "Tara"],
+    C: ["Kunal", "Isha", "Nikhil"],
+    D: ["Dev", "Manav", "Tara"],
   };
   for (const [g, ms] of Object.entries(ttGroups)) for (const m of ms) await entry("g-tt-s", [m], g);
 
@@ -427,12 +427,12 @@ async function main() {
   signUp("Anjali", "g-tt-d");
 
   // Carrom singles: 5 players, everyone plays everyone.
-  for (const m of ["Isha", "Vikram", "Kaushik", "Rahul", "Pooja"]) await entry("g-ca-s", [m]);
+  for (const m of ["Isha", "Vikram", "Kunal", "Rahul", "Pooja"]) await entry("g-ca-s", [m]);
 
   // Carrom doubles: not set up. 11 signed up, 5 pairs and Priya without a partner.
   for (const [a, b] of [
-    ["Kaushik", "Ananya"],
-    ["Isha", "Mihir"],
+    ["Kunal", "Ananya"],
+    ["Isha", "Manav"],
     ["Tanvi", "Nikhil"],
     ["Tara", "Omkar"],
     ["Kavya", "Harsh"],
@@ -463,9 +463,9 @@ async function main() {
 
   // Box cricket: 24 interested, 6 would own a team.
   const cricket = [
-    "Kaushik",
+    "Kunal",
     "Ananya",
-    "Mihir",
+    "Manav",
     "Priya",
     "Kabir",
     "Isha",
@@ -488,7 +488,7 @@ async function main() {
     "Manish",
     "Zoya",
   ];
-  const owners = new Set(["Kaushik", "Mihir", "Priya", "Kabir", "Rohan", "Rahul"]);
+  const owners = new Set(["Kunal", "Manav", "Priya", "Kabir", "Rohan", "Rahul"]);
   for (const m of cricket) signUp(m, "g-cr-t");
 
   await withdraw("g-tt-s", "Kabir");
@@ -594,8 +594,8 @@ async function main() {
     round: 1,
     slot: 2,
     label: "QF 2",
-    a: "Kaushik",
-    b: "Mihir",
+    a: "Kunal",
+    b: "Manav",
     next: ["m-tt-s-sf1", "B"],
     seedA: "C1",
     seedB: "D2",
@@ -618,7 +618,7 @@ async function main() {
     status: "WALKOVER",
     withdrew: "B",
     winner: "A",
-    recorded: { by: "Kaushik", at: at(0, "10:00") },
+    recorded: { by: "Kunal", at: at(0, "10:00") },
   });
   add("g-tt-s", {
     ...ko,
@@ -783,7 +783,7 @@ async function main() {
       -1,
       "11:00",
       "Isha",
-      "Kaushik",
+      "Kunal",
       "Carrom 2",
       [
         [25, 14],
@@ -819,7 +819,7 @@ async function main() {
     [
       -1,
       "16:00",
-      "Kaushik",
+      "Kunal",
       "Rahul",
       "Carrom 2",
       [
@@ -832,7 +832,7 @@ async function main() {
       0,
       "11:00",
       "Vikram",
-      "Kaushik",
+      "Kunal",
       "Carrom 1",
       [
         [25, 21],
@@ -916,7 +916,7 @@ async function main() {
     id: "m-ca-s-8",
     slot: 8,
     label: "League",
-    a: "Kaushik",
+    a: "Kunal",
     b: "Pooja",
     when: at(0, "17:30"),
     venue: "Carrom 2",

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { matchGameOption, mutualPairs, parseCsv, parseRegistrations } from "./registrations";
 
 const HEADER =
-  "Timestamp,Full Name (Name Surname),Work email,Gender,Phone Number,Games,Table Tennis doubles partner,Carrom doubles partner,Pickleball partner,Own a box cricket team without playing?";
+  "Timestamp,Full Name (Name Surname),Email,Gender,Phone Number,Games,Table Tennis doubles partner,Carrom doubles partner,Pickleball partner,Own a box cricket team without playing?";
 
 describe("parseCsv", () => {
   it("handles quotes, commas and CRLF", () => {
@@ -82,8 +82,8 @@ describe("mutualPairs (import preview and set-up share it)", () => {
   it("doesn't pair one-sided picks, cycles or ambiguous first names", () => {
     expect(
       mutualPairs([
-        p("z", "Zoya Sheikh", "Mihir Desai"),
-        p("m", "Mihir Desai", null),
+        p("z", "Zoya Sheikh", "Manav Desai"),
+        p("m", "Manav Desai", null),
         p("n", "Nikhil Jain", "Tanvi Joshi"),
         p("t", "Tanvi Joshi", "Harsh Vora"),
         p("h", "Harsh Vora", "Nikhil Jain"),
@@ -103,7 +103,7 @@ describe("partner who didn't tick the game", () => {
   it("says they didn't sign up for it, not that they aren't on the form", () => {
     const csv = [
       HEADER,
-      "2026/11/20 10:00,Kaushik R,kaushik@example.com,M,900,Table Tennis (Doubles),Harsh Vora,,,",
+      "2026/11/20 10:00,Kunal R,kunal@example.com,M,900,Table Tennis (Doubles),Harsh Vora,,,",
       "2026/11/20 10:05,Harsh Vora,harsh@example.com,M,901,Foosball,,,,",
     ].join("\n");
     const r = parseRegistrations(csv, "example.com");

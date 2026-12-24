@@ -12,7 +12,7 @@ function plainFirst(name: string): string {
 
 /**
  * First names shared by two or more people, each mapped to how to tell them apart:
- * "raj" → { "raj navadiya": "Raj N.", "raj lakhani": "Raj L." }. Filled from all People by
+ * "sam" → { "sam norwood": "Sam N.", "sam lowe": "Sam L." }. Filled from all People by
  * src/lib/name-context.ts on each signed-in request; empty (plain first names) until then.
  */
 let shared = new Map<string, Map<string, string>>();
@@ -37,7 +37,7 @@ export function setNameContext(names: Iterable<string>): void {
     for (const n of list) {
       const words = n.split(" ");
       const last = words.length > 1 ? words.at(-1)! : "";
-      // "Raj N."; if two also share that initial, the whole surname ("Raj Navadiya").
+      // "Sam N."; if two also share that initial, the whole surname ("Sam Norwood").
       out.set(
         n.toLowerCase(),
         !last
@@ -52,7 +52,7 @@ export function setNameContext(names: Iterable<string>): void {
   shared = next;
 }
 
-/** "Kaushik"; "Raj N." when another person is also called Raj. */
+/** "Kunal"; "Sam N." when another person is also called Sam. */
 export function firstName(name: string): string {
   const f = plainFirst(name);
   const same = shared.get(f.toLowerCase());

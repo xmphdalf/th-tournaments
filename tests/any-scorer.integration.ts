@@ -27,7 +27,7 @@ async function run() {
   const ritu = await person("Ritu Kapoor", { isScorer: true });
   const ada = await person("Ada Shah", { isScorer: true }); // a scorer who plays in the match
   const bea = await person("Bea Mehta"); // a player, not a scorer
-  const boss = await person("Kaushik Shah", { isAdmin: true });
+  const boss = await person("Kunal Shah", { isAdmin: true });
   const as = (p: { id: string }, isScorer = true) => ({ personId: p.id, isAdmin: false, isScorer });
   try {
     const game = t.games.find((g) => g.sport === "TABLE_TENNIS")!;

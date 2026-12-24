@@ -52,8 +52,8 @@ class Component extends DCLogic {
     const R = (time, a, b, round, result, win) => ({ time, a, b, round, result, wa: win === 'b' || a.startsWith('Winner') ? 500 : 700, wb: win === 'a' || b.startsWith('Winner') ? 500 : 700 });
     return {
       groups: [
-        { label: 'Mon 28 Dec', rows: [R('6:00 pm', 'Kandarp & Dhrimil', 'Piyush & Chirag', 'Round 1', 'Done 2–0', 'a'), R('6:30 pm', 'Rahul & Satyam', 'Dhruman & Tilak', 'Round 1', 'Live 1–0'), R('7:00 pm', 'Jay & Samarth', 'Raj & Akshay', 'Round 1', '')] },
-        { label: 'Tue 29 Dec', rows: [R('6:00 pm', 'Jainil & Prince', 'Kandarp & Dhrimil', 'QF 1', ''), R('6:30 pm', 'Pranjal & Siddharth', 'Winner of Round 1 · 2', 'QF 2', ''), R('7:00 pm', 'Priyank & Ankush', 'Kishan & Kaif', 'QF 3', ''), R('7:30 pm', 'Dipali & Rutvi', 'Winner of Round 1 · 3', 'QF 4', '')] },
+        { label: 'Mon 28 Dec', rows: [R('6:00 pm', 'Kevin & Dorian', 'Paul & Colin', 'Round 1', 'Done 2–0', 'a'), R('6:30 pm', 'Rahim & Satoshi', 'Dhruva & Tomas', 'Round 1', 'Live 1–0'), R('7:00 pm', 'Jake & Simon', 'Rajan & Albert', 'Round 1', '')] },
+        { label: 'Tue 29 Dec', rows: [R('6:00 pm', 'Jonas & Pierre', 'Kevin & Dorian', 'QF 1', ''), R('6:30 pm', 'Pablo & Silas', 'Winner of Round 1 · 2', 'QF 2', ''), R('7:00 pm', 'Peter & Angus', 'Kian & Kai', 'QF 3', ''), R('7:30 pm', 'Dipika & Rosa', 'Winner of Round 1 · 3', 'QF 4', '')] },
         { label: 'Wed 30 Dec', rows: [R('6:00 pm', 'Winner of QF 1', 'Winner of QF 2', 'SF 1', ''), R('6:30 pm', 'Winner of QF 3', 'Winner of QF 4', 'SF 2', '')] },
         { label: 'Thu 31 Dec', rows: [R('7:00 pm', 'Winner of SF 1', 'Winner of SF 2', 'Final · best of 5', '')] }
       ]

@@ -2,7 +2,7 @@
   "name": "tournaments",
   "version": "0.1.0",
   "private": true,
-  "description": "Self-hosted app for running an organisation's sports tournaments.",
+  "description": "Self-hosted app for running sports tournaments.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

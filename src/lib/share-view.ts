@@ -329,7 +329,7 @@ export function findPlayers(players: SharePlayer[], typed: string): SharePlayer[
 /** Said in place of the tabs while no game has fixtures. */
 export function noFixturesText(t: TournamentFixtures, now = new Date()): string {
   if (t.games.length === 0) return "No games are set up yet.";
-  // startsOn is a calendar date (midnight UTC), so its own day is read, not the Indian one.
+  // startsOn is a calendar date (midnight UTC), so its own day is read, not the app time zone's.
   const starts = t.startsOn.toISOString().slice(0, 10) >= localDayKey(now);
   return `Fixtures aren't out yet.${starts ? ` It starts ${formatCalendarDate(t.startsOn)}.` : ""}`;
 }

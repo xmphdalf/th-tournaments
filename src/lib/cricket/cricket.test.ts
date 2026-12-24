@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { markSeen, pickCard, slideOrder, withYear, type CricketCard } from "./cards";
-import { cricketContent, hallLine } from "./content";
+import { DEFAULT_INTRO, cricketContent, hallLine } from "./content";
 import { importProblems, linkPeople, type HistoryPlayer } from "./history";
 import { scoreCard, type ScorePlayer } from "./score";
 import { localYear } from "../format";
@@ -273,7 +273,8 @@ describe("an installation's cricket content (CRICKET_CARDS)", () => {
 
   it("is empty when nothing is set", () => {
     vi.stubEnv("CRICKET_CARDS", "");
-    expect(cricketContent()).toEqual({ cards: [], winners: [] });
+    expect(cricketContent()).toEqual({ intro: DEFAULT_INTRO, cards: [], winners: [] });
+    expect(DEFAULT_INTRO).not.toMatch(/\d{4}/); // names no year or event of its own
   });
 
   it("reads inline JSON or a file", () => {
@@ -288,12 +289,21 @@ describe("an installation's cricket content (CRICKET_CARDS)", () => {
     writeFileSync(file, json);
     vi.stubEnv("CRICKET_CARDS", file);
     expect(cricketContent().winners[0]!.team).toBe("Blue");
+    expect(cricketContent().intro).toBe(DEFAULT_INTRO);
+  });
+
+  it("takes the installation's own line under the heading", () => {
+    vi.stubEnv("CRICKET_CARDS", JSON.stringify({ intro: "  Coming for next season.  " }));
+    expect(cricketContent()).toEqual({ intro: "Coming for next season.", cards: [], winners: [] });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("CRICKET_CARDS", JSON.stringify({ intro: "  " }));
+    expect(cricketContent().intro).toBe(DEFAULT_INTRO);
   });
 
   it("ignores content it can't read, and a card that takes the viewer's own id", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubEnv("CRICKET_CARDS", "{ not json");
-    expect(cricketContent()).toEqual({ cards: [], winners: [] });
+    expect(cricketContent()).toEqual({ intro: DEFAULT_INTRO, cards: [], winners: [] });
     vi.stubEnv("CRICKET_CARDS", JSON.stringify({ cards: [{ id: "mine", chip: "x", meta: "y" }] }));
     expect(cricketContent().cards).toEqual([]);
     vi.stubEnv("CRICKET_CARDS", "/no/such/file.json");

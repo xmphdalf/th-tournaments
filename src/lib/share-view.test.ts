@@ -297,7 +297,7 @@ describe("find a player", () => {
     const two = tour([
       game({
         matches: [
-          row({ id: "a", peopleA: [p("Raj N.", "1")], peopleB: [p("Raj L.", "2")] }),
+          row({ id: "a", peopleA: [p("Sam N.", "1")], peopleB: [p("Sam L.", "2")] }),
           row({ id: "b", peopleA: [p("Amit", "3")], peopleB: [p("Amit", "4")] }),
           row({ id: "c", peopleA: [p("Amit", "4")], peopleB: [p("राज", "5")] }),
         ],
@@ -306,8 +306,8 @@ describe("find a player", () => {
     expect(sharePlayers(two).map((x) => [x.key, x.matches])).toEqual([
       ["amit", ["b"]],
       ["amit-2", ["b", "c"]],
-      ["raj-l", ["a"]],
-      ["raj-n", ["a"]],
+      ["sam-l", ["a"]],
+      ["sam-n", ["a"]],
       ["player", ["c"]],
     ]);
   });

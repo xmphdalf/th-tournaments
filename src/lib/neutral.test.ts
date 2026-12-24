@@ -19,6 +19,8 @@ const ROOTS = [
   "CLAUDE.md",
   "package.json",
   "compose.yaml",
+  "compose.prod.yaml",
+  "railway.toml",
   "Makefile",
   ".env.example",
   "Dockerfile",
@@ -37,6 +39,8 @@ const BANNED = [
   /cricheroes/i,
   /\bslack\b/i,
   /google forms?\b/i,
+  // Names from a real sign-up list and the owner's own, which once stood in sample data.
+  /\b(navadiya|lakhani|ramoliya|zalavadia|pareshbhai|lathiya|mihir|kaushik)\b/i,
 ];
 
 function files(path: string): string[] {

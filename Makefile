@@ -41,7 +41,7 @@ migrate: db ## Create and apply a migration after a schema change: make migrate 
 	npx prisma migrate dev $(if $(name),--name $(name),)
 	npx prisma generate
 
-seed: db ## Load the sample data (Kaushik, Neha, "Club Games · Dec 2026")
+seed: db ## Load the sample data (Kunal, Neha, "Club Games · Dec 2026")
 	npm run db:seed
 
 studio: db ## Browse the data in Prisma Studio

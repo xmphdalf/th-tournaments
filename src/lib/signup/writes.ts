@@ -428,8 +428,8 @@ async function resolvePartner(tx: Tx, pick: PartnerPick, myEmails: string[]) {
 }
 
 /**
- * Accept or decline "Kaushik wants to play Table Tennis doubles with you" (Signup-Partner mock).
- * Accepting while paired with someone else is "Switch to Kaushik": the old pair ends.
+ * Accept or decline "Kunal wants to play Table Tennis doubles with you" (Signup-Partner mock).
+ * Accepting while paired with someone else is "Switch to Kunal": the old pair ends.
  */
 export async function answerRequest(
   tx: Tx,

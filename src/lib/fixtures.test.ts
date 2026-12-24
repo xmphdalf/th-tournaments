@@ -568,7 +568,7 @@ describe("resolveSeed", () => {
 });
 
 describe("resetsForResultEdit", () => {
-  // The mock bracket: QF 1 Ananya–Rohan (done), QF 2 Kaushik–Mihir, SF 1, SF 2, Final.
+  // The mock bracket: QF 1 Ananya–Rohan (done), QF 2 Kunal–Manav, SF 1, SF 2, Final.
   const match = (id: string, label: string, over: Partial<BracketMatch> = {}): BracketMatch => ({
     id,
     label,
@@ -594,8 +594,8 @@ describe("resetsForResultEdit", () => {
       ...over.qf1,
     }),
     match("qf2", "QF 2", {
-      entryAId: "kaushik",
-      entryBId: "mihir",
+      entryAId: "kunal",
+      entryBId: "manav",
       nextMatchId: "sf1",
       nextSide: "B",
       ...over.qf2,
@@ -652,7 +652,7 @@ describe("resetsForResultEdit", () => {
   });
 
   it("resets nothing for a match that had no winner yet, or an unknown or group match", () => {
-    expect(resetsForResultEdit(bracket(), "qf2", "mihir")).toEqual([]);
+    expect(resetsForResultEdit(bracket(), "qf2", "manav")).toEqual([]);
     expect(resetsForResultEdit(bracket(), "nope", "x")).toEqual([]);
     const group = [match("g1", "Group A", { stage: "GROUP", status: "DONE", winnerEntryId: "a" })];
     expect(resetsForResultEdit(group, "g1", "b")).toEqual([]);
@@ -660,15 +660,15 @@ describe("resetsForResultEdit", () => {
 
   it("says so when the reset match was already played", () => {
     const ms = bracket({
-      sf1: { status: "DONE", entryBId: "kaushik", winnerEntryId: "kaushik" },
-      qf2: { status: "DONE", winnerEntryId: "kaushik" },
+      sf1: { status: "DONE", entryBId: "kunal", winnerEntryId: "kunal" },
+      qf2: { status: "DONE", winnerEntryId: "kunal" },
     });
     const [sf1] = resetsForResultEdit(ms, "qf1", "rohan");
     expect(sf1).toMatchObject({
       matchId: "sf1",
       wasPlayed: true,
       a: { kind: "entry", entryId: "rohan" },
-      b: { kind: "entry", entryId: "kaushik" },
+      b: { kind: "entry", entryId: "kunal" },
       status: "UPCOMING",
     });
   });
@@ -678,7 +678,7 @@ describe("resetsForResultEdit", () => {
     const ms = bracket({
       sf1: {
         status: "DONE",
-        entryBId: "kaushik",
+        entryBId: "kunal",
         winnerEntryId: "ananya",
       },
       final: { status: "DONE", entryAId: "ananya", entryBId: "priya", winnerEntryId: "ananya" },

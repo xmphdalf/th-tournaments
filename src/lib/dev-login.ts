@@ -22,7 +22,7 @@ export const DEV_USERS = {
   viewer: { email: "sneha@example.com", name: "Sneha Nambiar" }, // Viewer, not enrolled
   player: { email: "isha@example.com", name: "Isha Verma" }, // Player: live match, carrom match coming up
   scorer: { email: "neha@example.com", name: "Neha Joshi" }, // Scorer + Player, has matches
-  admin: { email: "kaushik@example.com", name: "Kaushik Shah" }, // Admin + Player
+  admin: { email: "kunal@example.com", name: "Kunal Shah" }, // Admin + Player
   ritu: { email: "ritu@example.com", name: "Ritu Kapoor" }, // In the scorer pool, no matches yet
 } as const;
 

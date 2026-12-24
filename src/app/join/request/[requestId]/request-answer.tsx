@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { answerPartnerRequest } from "../../actions";
 
-/** Accept / Decline, or Keep playing with Dev / Switch to Kaushik (Signup-Partner mock). */
+/** Accept / Decline, or Keep playing with Dev / Switch to Kunal (Signup-Partner mock). */
 export function RequestAnswer({
   requestId,
   code,

@@ -40,7 +40,7 @@ const EMPTY: Form = {
   points: null,
 };
 
-/** "Kaushik +6 · Pooja −1" */
+/** "Kunal +6 · Pooja −1" */
 function roundLine(r: CarromRound, nameA: string, nameB: string): string {
   const parts = [`${sideName(r.winner, nameA, nameB)} +${r.points}`];
   if (r.foulsA) parts.push(`${nameA} −${r.foulsA}`);

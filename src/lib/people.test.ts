@@ -140,16 +140,16 @@ describe("People › Edit: admin on and off (10 Dec)", () => {
   const people = (): Row[] => [
     {
       id: "me",
-      name: "Mihir",
-      email: "mihir@example.com",
+      name: "Manav",
+      email: "manav@example.com",
       phone: null,
       isScorer: false,
       isAdmin: true,
     },
     {
       id: "k",
-      name: "Kaushik",
-      email: "kaushik@example.com",
+      name: "Kunal",
+      email: "kunal@example.com",
       phone: null,
       isScorer: false,
       isAdmin: true,
@@ -203,7 +203,7 @@ describe("People › Edit: admin on and off (10 Dec)", () => {
 
   it("always keeps one admin", async () => {
     const rows = people();
-    rows[0]!.isAdmin = false; // only Kaushik is an admin; the API caller isn't him
+    rows[0]!.isAdmin = false; // only Kunal is an admin; the API caller isn't him
     await expect(updatePerson(fakeTx(rows), edit(rows[1]!, false), "someone")).rejects.toThrow(
       /at least one admin/,
     );

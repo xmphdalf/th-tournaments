@@ -69,7 +69,7 @@ export type MatchEvent = Base &
     | { type: "RESET" }
   );
 
-/** One carrom round, for "R1 Kaushik +5" and "Round 4 Vikram +6 · Vikram foul −1". */
+/** One carrom round, for "R1 Kunal +5" and "Round 4 Vikram +6 · Vikram foul −1". */
 export interface CarromRound {
   winner: Side;
   /** Points the winner gained (coins left + queen, or the Simple points). */

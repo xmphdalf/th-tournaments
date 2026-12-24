@@ -1,6 +1,6 @@
 /**
  * Keeps the shared-first-name list (src/components/admin/names.ts) up to date, so every screen
- * shows "Raj N." and "Raj L." instead of two "Raj"s. Reads all People at most every 30 s.
+ * shows "Sam N." and "Sam L." instead of two "Sam"s. Reads all People at most every 30 s.
  */
 import { setNameContext } from "@/components/admin/names";
 import { db } from "@/lib/db";

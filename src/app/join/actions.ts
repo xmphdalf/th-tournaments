@@ -103,7 +103,7 @@ export async function cancelPartnerRequest(requestId: string): Promise<SignupRes
   });
 }
 
-/** Accept or decline a partner request ("Switch to Kaushik" is an accept while paired). */
+/** Accept or decline a partner request ("Switch to Kunal" is an accept while paired). */
 export async function answerPartnerRequest(
   requestId: string,
   accept: boolean,

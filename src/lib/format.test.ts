@@ -46,7 +46,7 @@ describe("IST formatting", () => {
     expect(tournamentStatus(t, new Date("2026-11-29T12:00:00Z"))).toBe("UPCOMING");
   });
   it("makes avatar initials", () => {
-    expect(initials("Kaushik Shah")).toBe("KS");
+    expect(initials("Kunal Shah")).toBe("KS");
     expect(initials("neha")).toBe("N");
   });
 });

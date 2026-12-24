@@ -21,8 +21,8 @@ body{margin:0}
     <span style="font-size: 12px; color: #4A5068">28 Dec – 31 Dec · times in IST</span>
   </div>
   <div>
-    <h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em">Rahul</h1>
-    <p style="margin: 6px 0 0; font-size: 13px; color: #4A5068">TT doubles with Satyam · Carrom doubles with Tejas · Foosball doubles with Kandarp</p>
+    <h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em">Rahim</h1>
+    <p style="margin: 6px 0 0; font-size: 13px; color: #4A5068">TT doubles with Satoshi · Carrom doubles with Theo · Foosball doubles with Kevin</p>
   </div>
   <div style="display: flex; flex-direction: column; gap: 16px">
     <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
@@ -52,8 +52,8 @@ class Component extends DCLogic {
     const R = (time, a, b, round, result, win) => ({ time, a, b, round, result, wa: win === 'b' || a.startsWith('Winner') ? 500 : 700, wb: win === 'a' || b.startsWith('Winner') ? 500 : 700 });
     return {
       groups: [
-        { label: 'Mon 28 Dec', rows: [R('6:30 pm', 'Rahul & Satyam', 'Dhruman & Tilak', 'TT doubles · Round 1 · Table 1', 'Live 1–0'), R('7:30 pm', 'Rahul & Tejas', 'Uzma & Karishma', 'Carrom doubles · Round 1 · Carrom 1', '')] },
-        { label: 'Tue 29 Dec', rows: [R('8:00 pm', 'Rahul & Kandarp', 'Pranjal & Dhrimil', 'Foosball doubles · QF 1 · Foosball 1', '')] }
+        { label: 'Mon 28 Dec', rows: [R('6:30 pm', 'Rahim & Satoshi', 'Dhruva & Tomas', 'TT doubles · Round 1 · Table 1', 'Live 1–0'), R('7:30 pm', 'Rahim & Theo', 'Uma & Klara', 'Carrom doubles · Round 1 · Carrom 1', '')] },
+        { label: 'Tue 29 Dec', rows: [R('8:00 pm', 'Rahim & Kevin', 'Pablo & Dorian', 'Foosball doubles · QF 1 · Foosball 1', '')] }
       ]
     };
   }

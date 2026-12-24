@@ -121,7 +121,7 @@ export function tournamentStatus(
   return "RUNNING";
 }
 
-/** Avatar initials: "Kaushik Shah" → "KS", "Neha" → "N". */
+/** Avatar initials: "Kunal Shah" → "KS", "Neha" → "N". */
 export function initials(name: string): string {
   return name
     .split(/\s+/)

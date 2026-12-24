@@ -176,7 +176,7 @@ export function RetirePanel({
   );
 }
 
-/** "Round 1 over · Kaushik takes the round · 25 – 13 · Start round 2", or the match-over version. */
+/** "Round 1 over · Kunal takes the round · 25 – 13 · Start round 2", or the match-over version. */
 export function OverPanel({
   label,
   headline,

@@ -206,7 +206,7 @@ enum PartnerRequestStatus {
 }
 
 /**
- * "Kaushik wants to play Table Tennis doubles with you" (sign-up link, 17 Dec). The pair itself
+ * "Kunal wants to play Table Tennis doubles with you" (sign-up link, 17 Dec). The pair itself
  * is still the two registrations naming each other (partnerText = the other's email), so game
  * set-up pairs them exactly as it pairs people from the form. This row is the ask and its answer.
  */
@@ -451,7 +451,7 @@ model MatchEvent {
 }
 
 // ───────────────────────── Cricket history (2022 to 2025) ─────────────────────────
-// Cricket is parked until 2027 (requirements §2). The Coming soon page only shows each
+// Cricket is not scored here yet (requirements §2). The Coming soon page only shows each
 // signed-in person their own score, so this keeps one row per past player, imported from
 // a cricket history database by scripts/import-cricket-history.ts. It's a snapshot:
 // the totals are copied, not worked out here, until ball-by-ball cricket is built.

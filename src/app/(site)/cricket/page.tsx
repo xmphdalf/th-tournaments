@@ -10,11 +10,10 @@ import { cricketScoreName } from "@/lib/config";
 import { currentViewer } from "@/lib/guards";
 import { getCurrentTournament, getMyCricketPlayer } from "@/lib/queries/site";
 
-// Mocks: Cricket-Soon-2027.dc.html, M-Cricket-Soon-2027.dc.html (cards: CricketCard,
-// Cricket-Cards). This year's cricket is played off the platform; the feature is built for the
-// 2027 tournament, so the header keeps 2027. Everything else that names a year (the Hall of
-// winners tile, the score card and the cards' {year}) says the current year in the app time zone.
-// The cards and winners are the installation's own content (src/lib/cricket/content.ts).
+// Cricket is not scored on the platform yet; this page says so. Everything that names a year (the
+// Hall of winners tile, the score card and the cards' {year}) says the current year in the app
+// time zone. The line under the heading, the cards and the winners are the installation's own
+// content (src/lib/cricket/content.ts).
 
 function Trophy({ className }: { className?: string }) {
   return (
@@ -48,7 +47,7 @@ export default async function CricketPage() {
   const [tournament, viewer] = await Promise.all([getCurrentTournament(), currentViewer()]);
   const player = viewer ? await getMyCricketPlayer(viewer) : null;
   const year = localYear();
-  const { cards, winners } = cricketContent();
+  const { intro, cards, winners } = cricketContent();
   const back = tournament?.shortName ?? "Home";
   return (
     <>
@@ -75,8 +74,7 @@ export default async function CricketPage() {
                 </span>
               </div>
               <p className="m-0 mt-1.5 text-[13px] leading-[1.5] text-muted md:mt-1 md:text-[14px] md:leading-[normal]">
-                We’re building this for the 2027 tournament. While you wait, here’s something to
-                hype you up.
+                {intro}
               </p>
             </div>
           </div>

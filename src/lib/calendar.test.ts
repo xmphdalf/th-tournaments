@@ -9,7 +9,7 @@ import {
 
 const ev: CalendarEvent = {
   uid: "m1@tournaments",
-  title: "Table Tennis singles · QF 2 · Kaushik vs Mihir",
+  title: "Table Tennis singles · QF 2 · Kunal vs Manav",
   // Thu 3 Dec, 1:00 pm IST
   start: new Date("2026-12-03T07:30:00Z"),
   minutes: 30,
@@ -60,9 +60,9 @@ describe("icsFile", () => {
 
 describe("icsFeed", () => {
   it("holds every event under one calendar name", () => {
-    const feed = icsFeed("Tournaments · Kaushik", [ev, { ...ev, uid: "m2@tournaments" }]);
+    const feed = icsFeed("Tournaments · Kunal", [ev, { ...ev, uid: "m2@tournaments" }]);
     expect(feed.match(/BEGIN:VEVENT/g)).toHaveLength(2);
-    expect(feed).toContain("X-WR-CALNAME:Tournaments · Kaushik\r\n");
+    expect(feed).toContain("X-WR-CALNAME:Tournaments · Kunal\r\n");
     expect(feed).toContain("REFRESH-INTERVAL;VALUE=DURATION:PT1H\r\n");
   });
   it("is still a calendar with no events", () => {

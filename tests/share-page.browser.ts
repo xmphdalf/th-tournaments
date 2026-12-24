@@ -171,26 +171,26 @@ async function suite() {
       size,
     );
     await test(
-      `${mock}, Rahul picked`,
+      `${mock}, Rahim picked`,
       async (page) => {
-        await drawMock(page, mock, "", { who: "Rahul" });
+        await drawMock(page, mock, "", { who: "Rahim" });
         await page.addStyleTag({ content: FONT });
         const want = await texts(page);
-        await open(page, "?player=rahul");
+        await open(page, "?player=rahim");
         assert.deepEqual(differences(want, await texts(page)), []);
-        assert.equal(await search(page).inputValue(), "Rahul");
+        assert.equal(await search(page).inputValue(), "Rahim");
       },
       size,
     );
   }
 
-  await test("Share-Print-Player: Rahul's matches on A4", async (page) => {
+  await test("Share-Print-Player: Rahim's matches on A4", async (page) => {
     await page.setViewportSize(A4);
     await drawMock(page, "Share-Print-Player", `localhost:${PORT}/share/${CODE}`);
     await page.addStyleTag({ content: FONT });
     const want = await texts(page);
     await page.clock.install({ time: new Date(BOARD_NOW) });
-    await open(page, "?player=rahul");
+    await open(page, "?player=rahim");
     await onPaper(page);
     assert.deepEqual(differences(want, await texts(page)), []);
   });
@@ -281,8 +281,8 @@ async function suite() {
     await tab(page, "Foosball doubles").click();
     assert.equal(new URL(page.url()).search, "?game=foosball-doubles");
     const text = await list(page).innerText();
-    assert.match(text, /Mihir & Priyank/);
-    assert.doesNotMatch(text, /Kandarp & Dhrimil\n|Carrom|Table 1/);
+    assert.match(text, /Milo & Peter/);
+    assert.doesNotMatch(text, /Kevin & Dorian\n|Carrom|Table 1/);
     await page.reload();
     assert.equal(await tab(page, "Foosball doubles").getAttribute("aria-current"), "page");
   });
@@ -316,11 +316,11 @@ async function suite() {
   await test("typing lists names that start with it, with their games", async (page) => {
     await open(page);
     await search(page).pressSequentially("ra");
-    assert.deepEqual(await options(page), ["Rahul", "Raj", "Rajesh"]);
+    assert.deepEqual(await options(page), ["Rahim", "Rajan", "Rajeev"]);
     await search(page).pressSequentially("je");
-    assert.deepEqual(await options(page), ["Rajesh"]);
-    await search(page).fill("RAHUL ");
-    assert.deepEqual(await options(page), ["Rahul"]);
+    assert.deepEqual(await options(page), ["Rajeev"]);
+    await search(page).fill("RAHIM ");
+    assert.deepEqual(await options(page), ["Rahim"]);
     assert.match(
       await page.getByRole("option").innerText(),
       /TT doubles · Carrom doubles · Foosball doubles/,
@@ -330,15 +330,15 @@ async function suite() {
   await test("a pick shows only their matches, across every game", async (page) => {
     await open(page, `?game=${TABS.cs}`);
     await search(page).fill("ra");
-    await page.getByRole("option", { name: /^Rahul/ }).click();
-    assert.equal(await title(page), "Rahul");
-    assert.equal(query(page), "?player=rahul");
+    await page.getByRole("option", { name: /^Rahim/ }).click();
+    assert.equal(await title(page), "Rahim");
+    assert.equal(query(page), "?player=rahim");
     assert.equal(await page.getByRole("navigation", { name: "Games" }).count(), 0, "no tabs");
     assert.equal(await page.getByRole("group", { name: "Day" }).count(), 0, "no days");
     assert.deepEqual(await headings(page), ["Live now", "Today · Mon 28 Dec", "Tue 29 Dec"]);
     const rows = await list(page).locator(".min-h-\\[76px\\]:visible").allInnerTexts();
     assert.equal(rows.length, 3);
-    assert.ok(rows.every((r) => /\bRahul\b/.test(r)));
+    assert.ok(rows.every((r) => /\bRahim\b/.test(r)));
     assert.deepEqual(
       rows.map((r) => /TT|Carrom|Foosball/.exec(r)![0]),
       ["TT", "Carrom", "Foosball"],
@@ -350,9 +350,9 @@ async function suite() {
     await test(`"${how}" brings back the tab and day as they were`, async (page) => {
       await open(page, `?game=${TABS.ttd}`);
       await day(page, "Tue 29").click();
-      await search(page).fill("jay");
+      await search(page).fill("jake");
       await page.getByRole("option").first().click();
-      assert.equal(await title(page), "Jay");
+      assert.equal(await title(page), "Jake");
       await page.getByRole("button", { name: how }).click();
       assert.equal(await title(page), "Table Tennis doubles");
       assert.equal(await day(page, "Tue 29").getAttribute("aria-pressed"), "true");
@@ -361,7 +361,7 @@ async function suite() {
     });
 
   await test("deleting the name brings everything back too", async (page) => {
-    await open(page, "?player=rahul");
+    await open(page, "?player=rahim");
     await search(page).fill("");
     assert.equal(await page.getByRole("navigation", { name: "Games" }).count(), 1);
   });
@@ -376,33 +376,33 @@ async function suite() {
       const id = await search(page).getAttribute("aria-activedescendant");
       return page.locator(`[id="${id}"]`).innerText();
     };
-    assert.match(await marked(), /^Rahul/);
+    assert.match(await marked(), /^Rahim/);
     await page.keyboard.press("ArrowDown");
-    assert.match(await marked(), /^Raj\n/);
+    assert.match(await marked(), /^Rajan\n/);
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
-    assert.match(await marked(), /^Rahul/, "stops at the top");
+    assert.match(await marked(), /^Rahim/, "stops at the top");
     for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
-    assert.match(await marked(), /^Rajesh/, "stops at the end");
+    assert.match(await marked(), /^Rajeev/, "stops at the end");
     await page.keyboard.press("Escape");
     assert.equal(await page.getByRole("option").count(), 0);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    assert.equal(await title(page), "Rajesh");
+    assert.equal(await title(page), "Rajeev");
     // The cursor is still in the box: the next name replaces this one.
     await page.keyboard.type("dip");
     assert.equal(await search(page).inputValue(), "dip");
     await page.keyboard.press("Enter");
-    assert.equal(await title(page), "Dipali");
+    assert.equal(await title(page), "Dipika");
   });
 
   await test("the keyboard keeps its place on the way back", async (page) => {
-    await open(page, `?player=rahul`);
+    await open(page, `?player=rahim`);
     const at = () => page.evaluate(() => document.activeElement!.textContent);
     await page.getByRole("button", { name: "< All games" }).focus();
     await page.keyboard.press("Enter");
     assert.equal(await at(), "Today");
-    await search(page).fill("rahul");
+    await search(page).fill("rahim");
     await page.keyboard.press("Enter");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter"); // Clear search
@@ -416,18 +416,18 @@ async function suite() {
   });
 
   await test("from one player straight to another", async (page) => {
-    await open(page, "?player=rahul");
+    await open(page, "?player=rahim");
     await search(page).click(); // selects the name, so typing replaces it
     await page.keyboard.type("dip");
-    assert.equal(await title(page), "Rahul", "stays until someone is picked");
+    assert.equal(await title(page), "Rahim", "stays until someone is picked");
     await page.keyboard.press("Enter");
-    assert.equal(await title(page), "Dipali");
-    assert.equal(query(page), "?player=dipali");
+    assert.equal(await title(page), "Dipika");
+    assert.equal(query(page), "?player=dipika");
     // Letters left unpicked don't replace the name on the page.
     await search(page).click();
     await page.keyboard.type("zz");
     await page.locator("#tour").click();
-    assert.equal(await search(page).inputValue(), "Dipali");
+    assert.equal(await search(page).inputValue(), "Dipika");
   });
 
   await test("nobody by that name says so, whatever is typed", async (page) => {
@@ -451,34 +451,34 @@ async function suite() {
 
   await test("a surname, email or phone finds nobody", async (page) => {
     await open(page);
-    for (const q of ["Surnamesen", "rahul@example.com", "98765"]) {
+    for (const q of ["Surnamesen", "rahim@example.com", "98765"]) {
       await search(page).fill(q);
       assert.equal(await page.getByRole("option").count(), 0, q);
     }
   });
 
   await test("their link opens on them; one for nobody opens the tabs", async (page) => {
-    await open(page, "?player=jay");
-    assert.equal(await title(page), "Jay");
+    await open(page, "?player=jake");
+    assert.equal(await title(page), "Jake");
     await page.reload();
-    assert.equal(await title(page), "Jay");
-    for (const q of ["?player=nope", "?player=", "?player=jay&player=raj", "?player=%3Cb%3E"]) {
+    assert.equal(await title(page), "Jake");
+    for (const q of ["?player=nope", "?player=", "?player=jake&player=rajan", "?player=%3Cb%3E"]) {
       await open(page, q);
       assert.equal(await tab(page, "Today").getAttribute("aria-current"), "page", q);
     }
   });
 
   await test("their CSV and PDF have only their matches, and their name", async (page) => {
-    await open(page, "?player=rahul");
-    const f = await save(page, "Download CSV · Rahul");
-    assert.equal(f.name, "winter-games-dec-2026-rahul-fixtures.csv");
+    await open(page, "?player=rahim");
+    const f = await save(page, "Download CSV · Rahim");
+    assert.equal(f.name, "winter-games-dec-2026-rahim-fixtures.csv");
     assert.deepEqual(
       rowsOf(f.csv).map((r) => r.split(",")[0]),
       ["Table Tennis doubles", "Carrom doubles", "Foosball doubles"],
     );
     assert.equal((await pdf(page)).pages, 1);
     await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
-    assert.equal(await page.title(), "winter-games-dec-2026-rahul-fixtures");
+    assert.equal(await page.title(), "winter-games-dec-2026-rahim-fixtures");
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
     const res = await page.request.get(`${ORIGIN}/share/${CODE}/fixtures.csv?player=nobody`);
     assert.equal(res.status(), 404);
@@ -526,7 +526,7 @@ async function suite() {
     await search(page).tap();
     await page.keyboard.type("sat");
     await page.getByRole("option").first().tap();
-    assert.equal(await title(page), "Satyam");
+    assert.equal(await title(page), "Satoshi");
     assert.equal(await search(page).evaluate((e) => e === document.activeElement), false);
     await context.close();
   });
@@ -539,7 +539,7 @@ async function suite() {
     const rows = rowsOf(f.csv);
     assert.equal(rows.length, 10);
     assert.ok(rows.every((r) => r.startsWith("Table Tennis doubles,")));
-    assert.match(rows[0]!, /Mon,28 Dec 2026|Mon.*6:00 pm.*Kandarp & Dhrimil,Piyush & Chirag,Done/);
+    assert.match(rows[0]!, /Mon,28 Dec 2026|Mon.*6:00 pm.*Kevin & Dorian,Paul & Colin,Done/);
   });
   await test("today's CSV has every game's matches today", async (page) => {
     await open(page);
@@ -601,7 +601,7 @@ async function suite() {
           els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent),
         );
       assert.deepEqual(cut, []);
-      assert.ok(await page.getByText("Vikas & Priyank").locator("visible=true").count());
+      assert.ok(await page.getByText("Victor & Peter").locator("visible=true").count());
     },
     { width: 768, height: 1024 },
   );
@@ -638,9 +638,9 @@ async function suite() {
     await search(page).click();
     await page.keyboard.type("sat");
     await page.getByText("Round 2 · 10–8").waitFor({ timeout: 9000 });
-    assert.equal(await title(page), "Dhruman");
+    assert.equal(await title(page), "Dhruva");
     assert.equal(await search(page).inputValue(), "sat");
-    assert.deepEqual(await options(page), ["Satyam"]);
+    assert.deepEqual(await options(page), ["Satoshi"]);
     await page.getByRole("button", { name: "< All games" }).click();
     await day(page, "Tue 29").click();
     // It ends: the live card goes, the result and the next match fill in.

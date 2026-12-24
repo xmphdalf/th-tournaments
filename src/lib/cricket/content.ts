@@ -1,8 +1,9 @@
 /**
- * An installation's own cricket content for the Coming soon page: the "Did you know" cards and the
- * Hall of winners. Set CRICKET_CARDS to a JSON file's path, or to the JSON itself:
- *   { "cards": [CricketCard, ...], "winners": [{ "year", "team", "result", "potm"? }, ...] }
- * Without it the page shows only the viewer's own card and no Hall of winners.
+ * An installation's own cricket content for the Coming soon page: the line under the heading, the
+ * "Did you know" cards and the Hall of winners. Set CRICKET_CARDS to a JSON file's path, or to the
+ * JSON itself:
+ *   { "intro"?, "cards": [CricketCard, ...], "winners": [{ "year", "team", "result", "potm"? }, ...] }
+ * Without it the page shows a plain line, only the viewer's own card and no Hall of winners.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -17,13 +18,17 @@ const winner = z.object({
   potm: z.string().optional(),
 });
 const content = z.object({
+  intro: z.string().trim().min(1).optional(),
   cards: z.array(card).default([]),
   winners: z.array(winner).default([]),
 });
 
-export type CricketContent = { cards: CricketCard[]; winners: Winner[] };
+export type CricketContent = { intro: string; cards: CricketCard[]; winners: Winner[] };
 
-const EMPTY: CricketContent = { cards: [], winners: [] };
+/** The line under "Box cricket" when the installation sets none. */
+export const DEFAULT_INTRO =
+  "We’re still building this. While you wait, here’s something to hype you up.";
+const EMPTY: CricketContent = { intro: DEFAULT_INTRO, cards: [], winners: [] };
 let cached: { key: string; value: CricketContent } | null = null;
 
 export function cricketContent(): CricketContent {
@@ -34,7 +39,11 @@ export function cricketContent(): CricketContent {
     try {
       const text = raw.startsWith("{") ? raw : readFileSync(path.resolve(raw), "utf8");
       const parsed = content.parse(JSON.parse(text));
-      value = { cards: parsed.cards as CricketCard[], winners: parsed.winners };
+      value = {
+        intro: parsed.intro ?? DEFAULT_INTRO,
+        cards: parsed.cards as CricketCard[],
+        winners: parsed.winners,
+      };
       if (value.cards.some((c) => c.id === "mine")) {
         throw new Error('the card id "mine" is the viewer\'s own card');
       }
