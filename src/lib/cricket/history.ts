@@ -8,7 +8,7 @@ export type HistoryPlayer = {
   alsoCalled: string[];
   email: string | null;
   emailConfirmed: boolean;
-  thScore: number;
+  rating: number;
   matches: number;
   seasons: number;
   runs: number;
@@ -41,12 +41,12 @@ export function importProblems(players: readonly HistoryPlayer[]): string[] {
   const ids = new Set<number>();
   const emails = new Map<string, string>();
   for (const p of players) {
-    if (ids.has(p.id)) problems.push(`${p.name}: CricHeroes id ${p.id} appears twice.`);
+    if (ids.has(p.id)) problems.push(`${p.name}: player id ${p.id} appears twice.`);
     ids.add(p.id);
-    if (!Number.isInteger(p.thScore) || p.thScore < 0 || p.thScore > 100) {
-      problems.push(`${p.name}: TH Score ${p.thScore} isn't a whole number from 0 to 100.`);
+    if (!Number.isInteger(p.rating) || p.rating < 0 || p.rating > 100) {
+      problems.push(`${p.name}: rating ${p.rating} isn't a whole number from 0 to 100.`);
     }
-    if (p.matches < 1) problems.push(`${p.name}: has a TH Score but no matches.`);
+    if (p.matches < 1) problems.push(`${p.name}: has a rating but no matches.`);
     if (p.email === null) continue;
     if (p.email !== p.email.trim().toLowerCase() || !EMAIL.test(p.email)) {
       problems.push(`${p.name}: "${p.email}" isn't a lower-case email.`);

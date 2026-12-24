@@ -1,10 +1,10 @@
 import { THIS_YEAR, type CricketCard } from "./cards";
 import type { HistoryPlayer } from "./history";
 
-/** The numbers the TH Score card needs, from the CricketPlayer table. */
-export type ThPlayer = Pick<
+/** The numbers the score card needs, from the CricketPlayer table. */
+export type ScorePlayer = Pick<
   HistoryPlayer,
-  | "thScore"
+  | "rating"
   | "matches"
   | "seasons"
   | "runs"
@@ -20,14 +20,17 @@ export type ThPlayer = Pick<
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** The blue "Your TH Score" card for a player, or the "No TH Score yet" card for everyone else. */
-export function thScoreCard(player: ThPlayer | null): CricketCard {
-  const base = { id: "ts", chip: "Your TH Score", meta: "Only you see this", mine: true } as const;
+/**
+ * The blue "Your Score" card for a player, or the "No Score yet" card for everyone else. `name` is
+ * what the installation calls the rating (CRICKET_SCORE_NAME, default "Score").
+ */
+export function scoreCard(player: ScorePlayer | null, name = "Score"): CricketCard {
+  const base = { id: "mine", chip: `Your ${name}`, meta: "Only you see this", mine: true } as const;
   if (!player) {
     return {
       ...base,
-      head: "No TH Score yet.",
-      unit: "Your TH Score starts with your first match.",
+      head: `No ${name} yet.`,
+      unit: `Your ${name} starts with your first match.`,
       foot: "It’s built from every ball you play: runs, wickets, catches, and who you did it against.",
     };
   }
@@ -74,7 +77,7 @@ export function thScoreCard(player: ThPlayer | null): CricketCard {
   }
   return {
     ...base,
-    big: String(player.thScore),
+    big: String(player.rating),
     unit,
     stats,
     foot: `Play in ${THIS_YEAR} and it moves.`,

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CricketCard } from "@/components/site/cricket-card";
 import { cn } from "@/lib/cn";
 import {
-  DECK,
   markSeen,
   slideOrder,
   withYear,
@@ -12,13 +11,13 @@ import {
   type CricketCard as Card,
 } from "@/lib/cricket/cards";
 
-// The hype cards as a slider (requirements §13, Mihir 17 Dec): a new card every 10 seconds, the
+// The hype cards as a slider (requirements §13, 17 Dec): a new card every 10 seconds, the
 // box as tall as the tallest card so nothing below moves, < and > with a "3 / 20" count and a
-// pause button, swipe on phones. It opens on the viewer's own TH Score card on a first visit,
+// pause button, swipe on phones. It opens on the viewer's own score card on a first visit,
 // later on a card they haven't seen. It stops while hovered, touched or focused from the
 // keyboard and while the tab is hidden, and doesn't move by itself with reduced motion.
 
-const KEY = "th-cricket-cards";
+const KEY = "cricket-cards";
 const INTERVAL = 10_000;
 const FADE = 150;
 
@@ -65,9 +64,20 @@ function Control({
   );
 }
 
-/** `year` is the current year in the app time zone, from the server, so the cards say "this year". */
-export function CricketCardSlider({ mine, year }: { mine: Card; year: number }) {
-  const all = useMemo(() => [mine, ...DECK].map((c) => withYear(c, year)), [mine, year]);
+/**
+ * `year` is the current year in the app time zone, from the server, so the cards say "this year".
+ * `deck` is the installation's own cards (src/lib/cricket/content.ts); the viewer's card comes first.
+ */
+export function CricketCardSlider({
+  mine,
+  deck,
+  year,
+}: {
+  mine: Card;
+  deck: readonly Card[];
+  year: number;
+}) {
+  const all = useMemo(() => [mine, ...deck].map((c) => withYear(c, year)), [mine, deck, year]);
   // Until the browser has picked the order, the cards render hidden in a fixed order so the
   // box already has its final height.
   const [cards, setCards] = useState<Card[] | null>(null);
@@ -267,11 +277,23 @@ export function CricketCardSlider({ mine, year }: { mine: Card; year: number }) 
             }}
           >
             {stopped ? (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
                 <path d="M7 4.5v15l13-7.5z" />
               </svg>
             ) : (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
                 <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
               </svg>
             )}

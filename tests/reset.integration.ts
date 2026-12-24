@@ -36,7 +36,7 @@ async function run() {
       data: {
         id: 990001,
         name: "Test batter",
-        thScore: 50,
+        rating: 50,
         matches: 1,
         seasons: 1,
         runs: 10,

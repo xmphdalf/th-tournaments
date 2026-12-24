@@ -1,20 +1,48 @@
-import { describe, expect, it } from "vitest";
-import { DECK, markSeen, pickCard, slideOrder, withYear } from "./cards";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { markSeen, pickCard, slideOrder, withYear, type CricketCard } from "./cards";
+import { cricketContent, hallLine } from "./content";
 import { importProblems, linkPeople, type HistoryPlayer } from "./history";
-import { thScoreCard, type ThPlayer } from "./th-score";
+import { scoreCard, type ScorePlayer } from "./score";
 import { localYear } from "../format";
 
-const ids = ["ts", ...DECK.map((c) => c.id)];
+// A sample deck shaped like a real one: 19 cards, 6 of them about one star player.
+const STAR = "Sam Rivera";
+const DECK: CricketCard[] = [
+  ...Array.from({ length: 13 }, (_, i) => ({ id: `c${i + 1}`, chip: "Moment", meta: "2024" })),
+  ...Array.from({ length: 5 }, (_, i) => ({
+    id: `s${i + 1}`,
+    chip: "Moment",
+    meta: "2025",
+    star: STAR,
+  })),
+  {
+    id: "race",
+    chip: "Race for three",
+    meta: "{year}",
+    head: "Nobody has won three titles.",
+    race: [{ n: STAR, t: ["2022 Blue", "2024 Red"] }],
+    next: "{year}?",
+    star: STAR,
+  },
+];
+
+const ids = ["mine", ...DECK.map((c) => c.id)];
 const stars = Object.fromEntries(DECK.map((c) => [c.id, c.star]));
 
 describe("pickCard", () => {
   it("shows the viewer's own card on the first visit", () => {
-    expect(pickCard(ids, stars, null, () => 0.5)).toEqual({ id: "ts", memory: { seen: ["ts"] } });
+    expect(pickCard(ids, stars, null, () => 0.5)).toEqual({
+      id: "mine",
+      memory: { seen: ["mine"] },
+    });
   });
 
   it("shows every card once before any comes back, never two star cards in a row", () => {
     let memory = pickCard(ids, stars, null, Math.random).memory;
-    const shown = ["ts"];
+    const shown = ["mine"];
     for (let i = 1; i < ids.length; i++) {
       const pick = pickCard(ids, stars, memory, Math.random);
       const last = shown.at(-1)!;
@@ -46,14 +74,14 @@ describe("slideOrder", () => {
   it("opens on the viewer's own card on a first visit, then every card once", () => {
     for (let run = 0; run < 50; run++) {
       const { order, memory } = slideOrder(ids, stars, null, Math.random);
-      expect(order[0]).toBe("ts");
+      expect(order[0]).toBe("mine");
       expect([...order].sort()).toEqual([...ids].sort());
-      expect(memory).toEqual({ seen: ["ts"] });
+      expect(memory).toEqual({ seen: ["mine"] });
     }
   });
 
   it("opens on an unseen card later, and shows unseen cards before seen ones", () => {
-    const seen = ["ts", "m2", "m3", "d3"];
+    const seen = ["mine", "c2", "c3", "s3"];
     for (let run = 0; run < 50; run++) {
       const { order } = slideOrder(ids, stars, { seen }, Math.random);
       expect(seen).not.toContain(order[0]);
@@ -91,11 +119,11 @@ describe("markSeen", () => {
 
 const player = (p: Partial<HistoryPlayer>): HistoryPlayer => ({
   id: 1,
-  name: "Mihir Lathiya",
+  name: "Alex Morgan",
   alsoCalled: [],
-  email: "mihir.lathiya@techholding.co",
+  email: "alex.morgan@example.com",
   emailConfirmed: true,
-  thScore: 79,
+  rating: 79,
   matches: 16,
   seasons: 3,
   runs: 318,
@@ -126,14 +154,14 @@ describe("importProblems", () => {
   it("catches scores out of range, shared emails, bad emails and no players", () => {
     expect(importProblems([])).toHaveLength(1);
     const problems = importProblems([
-      player({ thScore: 101 }),
+      player({ rating: 101 }),
       player({ id: 2, name: "B" }),
-      player({ id: 3, name: "C", email: "C@techholding.co" }),
+      player({ id: 3, name: "C", email: "C@example.com" }),
     ]);
     expect(problems).toEqual([
-      "Mihir Lathiya: TH Score 101 isn't a whole number from 0 to 100.",
-      "B and Mihir Lathiya have the same email.",
-      'C: "C@techholding.co" isn\'t a lower-case email.',
+      "Alex Morgan: rating 101 isn't a whole number from 0 to 100.",
+      "B and Alex Morgan have the same email.",
+      'C: "C@example.com" isn\'t a lower-case email.',
     ]);
   });
 });
@@ -142,14 +170,14 @@ describe("linkPeople", () => {
   it("links by email or an earlier email, one history per person", () => {
     const links = linkPeople(
       [
-        { id: 1, email: "a@techholding.co" },
-        { id: 2, email: "old.b@techholding.co" },
+        { id: 1, email: "a@example.com" },
+        { id: 2, email: "old.b@example.com" },
         { id: 3, email: null },
-        { id: 4, email: "nobody@techholding.co" },
+        { id: 4, email: "nobody@example.com" },
       ],
       [
-        { id: "pa", email: "A@techholding.co", emailAliases: [] },
-        { id: "pb", email: "b@techholding.co", emailAliases: ["old.b@techholding.co"] },
+        { id: "pa", email: "A@example.com", emailAliases: [] },
+        { id: "pb", email: "b@example.com", emailAliases: ["old.b@example.com"] },
       ],
     );
     expect([...links]).toEqual([
@@ -159,17 +187,31 @@ describe("linkPeople", () => {
   });
 });
 
-describe("thScoreCard", () => {
-  const base: ThPlayer = player({});
+describe("scoreCard", () => {
+  const base: ScorePlayer = player({});
 
   it("says how a new player gets a score", () => {
-    const card = thScoreCard(null);
-    expect(card).toMatchObject({ id: "ts", mine: true, head: "No TH Score yet." });
+    const card = scoreCard(null);
+    expect(card).toMatchObject({
+      id: "mine",
+      mine: true,
+      chip: "Your Score",
+      head: "No Score yet.",
+      unit: "Your Score starts with your first match.",
+    });
     expect(card.big).toBeUndefined();
   });
 
+  it("uses the installation's name for the rating", () => {
+    expect(scoreCard(null, "Club Rating")).toMatchObject({
+      chip: "Your Club Rating",
+      head: "No Club Rating yet.",
+    });
+    expect(scoreCard(base, "Club Rating").chip).toBe("Your Club Rating");
+  });
+
   it("leads with batting when the runs outweigh the wickets", () => {
-    expect(thScoreCard(base)).toMatchObject({
+    expect(scoreCard(base)).toMatchObject({
       big: "79",
       unit: "Mostly your batting: 318 runs at a strike rate of 167.",
       stats: [
@@ -181,44 +223,86 @@ describe("thScoreCard", () => {
   });
 
   it("leads with bowling when the wickets outweigh the runs", () => {
-    expect(thScoreCard({ ...base, runs: 20, wickets: 9 }).unit).toBe(
+    expect(scoreCard({ ...base, runs: 20, wickets: 9 }).unit).toBe(
       "Mostly your bowling: 9 wickets at an economy of 8.00.",
     );
   });
 
   it("says bat and ball when both count", () => {
-    expect(thScoreCard({ ...base, runs: 150, wickets: 6 }).unit).toBe(
+    expect(scoreCard({ ...base, runs: 150, wickets: 6 }).unit).toBe(
       "Bat and ball: 150 runs and 6 wickets.",
     );
   });
 
   it("counts matches when there are no runs or wickets", () => {
-    expect(thScoreCard({ ...base, runs: 0, wickets: 0, matches: 1, seasons: 1 }).unit).toBe(
+    expect(scoreCard({ ...base, runs: 0, wickets: 0, matches: 1, seasons: 1 }).unit).toBe(
       "1 match over 1 season.",
     );
   });
 });
 
 describe("the current year on the cricket cards", () => {
-  it("takes the year from the IST calendar day", () => {
+  it("takes the year from the calendar day in the app time zone", () => {
     expect(localYear(new Date("2026-12-31T18:29:00Z"))).toBe(2026);
     expect(localYear(new Date("2026-12-31T18:31:00Z"))).toBe(2027);
   });
 
-  it("fills the year into the race card and the TH Score card", () => {
+  it("fills the year into the race card and the score card", () => {
     const race = withYear(
       DECK.find((c) => c.id === "race")!,
       2026,
     );
     expect(race).toMatchObject({ meta: "2026", next: "2026?" });
-    expect(withYear(thScoreCard(player({})), 2026).foot).toBe("Play in 2026 and it moves.");
+    expect(withYear(scoreCard(player({})), 2026).foot).toBe("Play in 2026 and it moves.");
   });
 
   it("leaves no fixed 2027 or unfilled year on any card", () => {
-    for (const card of [...DECK, thScoreCard(player({})), thScoreCard(null)]) {
+    for (const card of [...DECK, scoreCard(player({})), scoreCard(null)]) {
       const text = JSON.stringify(withYear(card, 2026));
       expect(text).not.toContain("2027");
       expect(text).not.toContain("{year}");
     }
+  });
+});
+
+describe("an installation's cricket content (CRICKET_CARDS)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("is empty when nothing is set", () => {
+    vi.stubEnv("CRICKET_CARDS", "");
+    expect(cricketContent()).toEqual({ cards: [], winners: [] });
+  });
+
+  it("reads inline JSON or a file", () => {
+    const json = JSON.stringify({
+      cards: [{ id: "c1", chip: "Moment", meta: "2024", head: "A big hit." }],
+      winners: [{ year: "2024", team: "Blue", result: "Beat Red by 4 runs" }],
+    });
+    vi.stubEnv("CRICKET_CARDS", json);
+    expect(cricketContent().cards[0]).toMatchObject({ id: "c1", head: "A big hit." });
+    expect(cricketContent().winners).toHaveLength(1);
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "cards-")), "cards.json");
+    writeFileSync(file, json);
+    vi.stubEnv("CRICKET_CARDS", file);
+    expect(cricketContent().winners[0]!.team).toBe("Blue");
+  });
+
+  it("ignores content it can't read, and a card that takes the viewer's own id", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("CRICKET_CARDS", "{ not json");
+    expect(cricketContent()).toEqual({ cards: [], winners: [] });
+    vi.stubEnv("CRICKET_CARDS", JSON.stringify({ cards: [{ id: "mine", chip: "x", meta: "y" }] }));
+    expect(cricketContent().cards).toEqual([]);
+    vi.stubEnv("CRICKET_CARDS", "/no/such/file.json");
+    expect(cricketContent().cards).toEqual([]);
+  });
+
+  it("words the Hall of winners line from the count", () => {
+    expect(hallLine(4)).toBe("Four years, four champions");
+    expect(hallLine(1)).toBe("One year, one champion");
+    expect(hallLine(12)).toBe("12 years, 12 champions");
   });
 });

@@ -4,15 +4,17 @@ import { CricketCardSlider } from "@/components/site/cricket-card-slider";
 import { SportIcon } from "@/components/ui/sport";
 import { cn } from "@/lib/cn";
 import { localYear } from "@/lib/format";
-import { HALL_OF_WINNERS } from "@/lib/cricket/cards";
-import { thScoreCard } from "@/lib/cricket/th-score";
+import { cricketContent, hallLine } from "@/lib/cricket/content";
+import { scoreCard } from "@/lib/cricket/score";
+import { cricketScoreName } from "@/lib/config";
 import { currentViewer } from "@/lib/guards";
 import { getCurrentTournament, getMyCricketPlayer } from "@/lib/queries/site";
 
 // Mocks: design/mock/Cricket-Soon-2027.dc.html, M-Cricket-Soon-2027.dc.html (cards: CricketCard,
 // Cricket-Cards). This year's cricket is played off the platform; the feature is built for the
 // 2027 tournament, so the header keeps 2027. Everything else that names a year (the Hall of
-// winners tile, the TH Score and Race for three cards) says the current year in the app time zone (Mihir, 17 Dec).
+// winners tile, the score card and the cards' {year}) says the current year in the app time zone.
+// The cards and winners are the installation's own content (src/lib/cricket/content.ts).
 
 function Trophy({ className }: { className?: string }) {
   return (
@@ -46,6 +48,7 @@ export default async function CricketPage() {
   const [tournament, viewer] = await Promise.all([getCurrentTournament(), currentViewer()]);
   const player = viewer ? await getMyCricketPlayer(viewer) : null;
   const year = localYear();
+  const { cards, winners } = cricketContent();
   const back = tournament?.shortName ?? "Home";
   return (
     <>
@@ -84,53 +87,59 @@ export default async function CricketPage() {
           aria-roledescription="carousel"
           className="flex flex-col px-5 md:px-0"
         >
-          <CricketCardSlider mine={thScoreCard(player)} year={year} />
+          <CricketCardSlider
+            mine={scoreCard(player, cricketScoreName())}
+            deck={cards}
+            year={year}
+          />
         </section>
 
-        <section aria-labelledby="hall" className="flex flex-col gap-3 md:gap-[18px]">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 md:px-0">
-            <h2 id="hall" className="m-0 text-[18px] font-bold md:text-[20px]">
-              Hall of winners
-            </h2>
-            <span className="text-[13px] text-muted md:hidden">Swipe</span>
-            <span className="hidden text-[14px] text-muted md:inline">
-              Four years, four champions
-            </span>
-          </div>
-          <ul className="m-0 flex list-none snap-x snap-mandatory scroll-px-5 gap-2.5 overflow-x-auto px-5 md:grid md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] md:gap-3 md:overflow-visible md:px-0">
-            {HALL_OF_WINNERS.map((h) => (
-              <li key={h.year} className={cn(tile, "border border-border")}>
-                <span className="flex items-center justify-between">
-                  <Trophy className="bg-surface" />
-                  <span className="text-[14px] font-bold text-muted tabular-nums">{h.year}</span>
-                </span>
-                <span>
-                  <span className="block text-[16px] font-bold">{h.team}</span>
-                  <span className="mt-1 block text-[13.5px] leading-[1.45] text-muted md:text-[14px] md:leading-[normal]">
-                    {h.result}
+        {winners.length > 0 && (
+          <section aria-labelledby="hall" className="flex flex-col gap-3 md:gap-[18px]">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 md:px-0">
+              <h2 id="hall" className="m-0 text-[18px] font-bold md:text-[20px]">
+                Hall of winners
+              </h2>
+              <span className="text-[13px] text-muted md:hidden">Swipe</span>
+              <span className="hidden text-[14px] text-muted md:inline">
+                {hallLine(winners.length)}
+              </span>
+            </div>
+            <ul className="m-0 flex list-none snap-x snap-mandatory scroll-px-5 gap-2.5 overflow-x-auto px-5 md:grid md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] md:gap-3 md:overflow-visible md:px-0">
+              {winners.map((h) => (
+                <li key={h.year} className={cn(tile, "border border-border")}>
+                  <span className="flex items-center justify-between">
+                    <Trophy className="bg-surface" />
+                    <span className="text-[14px] font-bold text-muted tabular-nums">{h.year}</span>
                   </span>
-                  {h.potm && (
-                    <span className="mt-2 block text-[13px] leading-[1.4] font-semibold text-brand md:leading-[normal]">
-                      {h.potm}
+                  <span>
+                    <span className="block text-[16px] font-bold">{h.team}</span>
+                    <span className="mt-1 block text-[13.5px] leading-[1.45] text-muted md:text-[14px] md:leading-[normal]">
+                      {h.result}
                     </span>
-                  )}
+                    {h.potm && (
+                      <span className="mt-2 block text-[13px] leading-[1.4] font-semibold text-brand md:leading-[normal]">
+                        {h.potm}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              ))}
+              <li
+                className={cn(tile, "border-[1.5px] border-dashed border-brand-dash bg-brand-tint")}
+              >
+                <span className="flex items-center justify-between">
+                  <Trophy className="bg-white" />
+                  <span className="text-[14px] font-bold text-brand-dark tabular-nums">{year}</span>
+                </span>
+                <span className="text-brand-dark">
+                  <span className="block text-[16px] font-bold">Could be yours.</span>
+                  <span className="mt-1 block text-[14px]">Play well.</span>
                 </span>
               </li>
-            ))}
-            <li
-              className={cn(tile, "border-[1.5px] border-dashed border-brand-dash bg-brand-tint")}
-            >
-              <span className="flex items-center justify-between">
-                <Trophy className="bg-white" />
-                <span className="text-[14px] font-bold text-brand-dark tabular-nums">{year}</span>
-              </span>
-              <span className="text-brand-dark">
-                <span className="block text-[16px] font-bold">Could be yours.</span>
-                <span className="mt-1 block text-[14px]">Play well.</span>
-              </span>
-            </li>
-          </ul>
-        </section>
+            </ul>
+          </section>
+        )}
       </main>
     </>
   );

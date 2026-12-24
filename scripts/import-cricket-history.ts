@@ -1,15 +1,17 @@
-// Imports past cricket players (2022 to 2025) from the all-years CricHeroes database into the
-// CricketPlayer table, for the TH Score card on the Coming soon page.
+// Imports past cricket players from a cricket history database (SQLite) into the CricketPlayer
+// table, for the score card on the Coming soon page.
 //
-//   npm run cricket:import -- path/to/th-box-all-years.db            # dry run: checks and counts
-//   npm run cricket:import -- path/to/th-box-all-years.db --apply    # writes, in one transaction
-//   npm run cricket:import -- path/to/th-box-all-years.db --export out.txt
-//   npm run cricket:import -- --from-env --apply                     # what `npm run release` runs
+//   npm run cricket:import -- path/to/cricket-history.db            # dry run: checks and counts
+//   npm run cricket:import -- path/to/cricket-history.db --apply    # writes, in one transaction
+//   npm run cricket:import -- path/to/cricket-history.db --export out.txt
+//   npm run cricket:import -- --from-env --apply                    # what `npm run release` runs
 //
-// The .db file holds mobile numbers and emails: keep it out of the repo. Mobile numbers are not
-// copied. The live database is only reachable inside Railway, so for it the players go in the
-// CRICKET_HISTORY variable (made by --export: gzipped JSON, base64) and the pre-deploy step
-// imports them. With no CRICKET_HISTORY it does nothing. Running it again is safe: rows are matched by CricHeroes id, a link an admin fixed is
+// The .db file has tables players, ratings (player_id, rating 0 to 100), matches, match_players,
+// batting, bowling, fielding and tournaments, and an optional about (name, value) with a
+// version. It may hold mobile numbers and emails: keep it out of the repo. Mobile numbers are not
+// copied. A hosted database is often only reachable from inside the host, so for it the players
+// go in the CRICKET_HISTORY variable (made by --export: gzipped JSON, base64) and the release
+// step imports them. With no CRICKET_HISTORY it does nothing. Running it again is safe: rows are matched by player id, a link an admin fixed is
 // kept, and players no longer in the file are removed.
 import "dotenv/config";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -66,8 +68,8 @@ async function readPlayers(path: string): Promise<Source> {
 
   const rows = all(`
     select p.id, p.name, p.also_seen_as, p.batting_hand, p.bowling_style, p.work_email,
-           ${columns.has("email_confirmed") ? "p.email_confirmed" : "0"} email_confirmed, s.th_score
-    from players p join th_scores s on s.player_id = p.id order by p.id`);
+           ${columns.has("email_confirmed") ? "p.email_confirmed" : "0"} email_confirmed, s.rating
+    from players p join ratings s on s.player_id = p.id order by p.id`);
   sqlite.close();
 
   const players = rows.map((r): HistoryPlayer => {
@@ -83,7 +85,7 @@ async function readPlayers(path: string): Promise<Source> {
       alsoCalled: (text(r.also_seen_as) ?? "").split(", ").filter(Boolean),
       email,
       emailConfirmed: email !== null && num(r.email_confirmed) === 1,
-      thScore: num(r.th_score),
+      rating: num(r.rating),
       matches: num(played.get(id)?.matches),
       seasons: num(played.get(id)?.seasons),
       runs: num(bat?.runs),
@@ -125,7 +127,7 @@ async function main() {
   } else if (path) {
     source = await readPlayers(path);
   } else {
-    throw new Error("Give the path to th-box-all-years.db, or --from-env.");
+    throw new Error("Give the path to the cricket history .db file, or --from-env.");
   }
   const { version, players } = source;
   const problems = importProblems(players);

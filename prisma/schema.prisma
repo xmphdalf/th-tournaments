@@ -452,13 +452,13 @@ model MatchEvent {
 
 // ───────────────────────── Cricket history (2022 to 2025) ─────────────────────────
 // Cricket is parked until 2027 (requirements §2). The Coming soon page only shows each
-// signed-in person their own TH Score, so this keeps one row per past player, imported from
-// the all-years CricHeroes database by scripts/import-cricket-history.ts. It's a snapshot:
+// signed-in person their own score, so this keeps one row per past player, imported from
+// a cricket history database by scripts/import-cricket-history.ts. It's a snapshot:
 // the totals are copied, not worked out here, until ball-by-ball cricket is built.
 // No mobile numbers: Person already holds the ones we have.
 
 model CricketPlayer {
-  /// The player's CricHeroes id (the merged one when they had two).
+  /// The player's id in the history database (the merged one when they had two).
   id             Int      @id
   name           String
   alsoCalled     String[] @default([])
@@ -469,8 +469,8 @@ model CricketPlayer {
   /// Set by the import when a Person has this email; an admin can fix a wrong one.
   personId       String?  @unique
   person         Person?  @relation(fields: [personId], references: [id], onDelete: SetNull)
-  /// 0 to 100, as shown.
-  thScore        Int
+  /// The rating, 0 to 100, as shown. The column keeps its first name.
+  rating         Int      @map("thScore")
   matches        Int
   seasons        Int
   runs           Int
