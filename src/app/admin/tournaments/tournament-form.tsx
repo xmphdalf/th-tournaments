@@ -141,9 +141,12 @@ function FileIcon() {
 export function TournamentForm({
   mode,
   initial,
+  siteHost = "",
 }: {
   mode: "new" | "edit";
   initial: TournamentFormValues;
+  /** The site's address without the scheme, for the sign-up link preview on New tournament. */
+  siteHost?: string;
 }) {
   const router = useRouter();
   const [sports, setSports] = useState<PlayableSport[]>(initial.sports);
@@ -598,7 +601,7 @@ export function TournamentForm({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14.5px] font-semibold md:text-[15px]">
-                  th-tournaments.up.railway.app/join/…
+                  {siteHost}/join/…
                 </span>
                 <span className="mt-0.5 block text-[12.5px] text-muted md:text-[13px]">
                   You get the link to share as soon as the tournament is created.

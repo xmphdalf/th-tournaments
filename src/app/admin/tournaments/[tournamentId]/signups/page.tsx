@@ -46,7 +46,7 @@ export default async function AdminSignupsPage({
   if (!data) notFound();
   const { tournament: t } = data;
   const here = `/admin/tournaments/${t.id}/signups`;
-  // The configured site address, not the request's Host header: behind Railway that reads
+  // The configured site address, not the request's Host header: behind a proxy that can read
   // localhost:3000 (17 Dec).
   const joinUrl = t.signupCode
     ? `${publicOrigin(process.env.BETTER_AUTH_URL, await headers())}/join/${t.signupCode}`

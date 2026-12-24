@@ -2,13 +2,13 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { allowedDomain, isAllowedEmail } from "@/lib/config";
 import { db } from "@/lib/db";
 import { devLoginEnabled, devLoginPlugin } from "@/lib/dev-login";
 
-const allowedDomain = (process.env.ALLOWED_EMAIL_DOMAIN ?? "techholding.co").toLowerCase();
-
+/** May sign in: in ALLOWED_EMAIL_DOMAIN, or any address when the install sets no domain. */
 export function isWorkEmail(email: string | null | undefined): boolean {
-  return !!email && email.trim().toLowerCase().endsWith(`@${allowedDomain}`);
+  return isAllowedEmail(email);
 }
 
 /** Google sign-in is on when its keys are set. The pilot runs without it. */
@@ -18,11 +18,11 @@ export function googleEnabled(): boolean {
 
 /**
  * Ways in, all linked to a Person by work email (src/lib/permissions.ts):
- * - Google, for techholding.co accounts (requirements §3), when GOOGLE_CLIENT_ID/SECRET are set.
- * - Email and password: any techholding.co member can create an account (/signup). If they're
+ * - Google, for accounts in the allowed domain (requirements §3), when GOOGLE_CLIENT_ID/SECRET are set.
+ * - Email and password: anyone in the allowed domain can create an account (/signup). If they're
  *   registered for the tournament they're a Player; otherwise a Viewer. Admin accounts are
  *   made by the operator (`npm run account:create`), never by sign-up.
- * Every user Better Auth creates (Google, sign-up, dev login) must have a work email.
+ * Every user Better Auth creates (Google, sign-up, dev login) must pass isWorkEmail.
  */
 export const auth = betterAuth({
   database: prismaAdapter(db, { provider: "postgresql" }),
@@ -41,7 +41,7 @@ export const auth = betterAuth({
       create: {
         before: async (user, ctx) => {
           if (!isWorkEmail(user.email)) {
-            throw new APIError("FORBIDDEN", { message: `Use your @${allowedDomain} account.` });
+            throw new APIError("FORBIDDEN", { message: `Use your @${allowedDomain()} account.` });
           }
           // Sign-up doesn't prove the email is yours, so nobody can sign up as an admin.
           if (ctx?.path === "/sign-up/email") {
@@ -60,7 +60,7 @@ export const auth = betterAuth({
       },
     },
   },
-  // Railway (and most hosts) put the client address in these headers; rate limiting needs it.
+  // Hosts behind a proxy put the client address in these headers; rate limiting needs it.
   advanced: { ipAddress: { ipAddressHeaders: ["x-real-ip", "x-forwarded-for"] } },
   // nextCookies() must stay last. The dev login is only registered when DEV_LOGIN=1 outside production.
   plugins: [...(devLoginEnabled() ? [devLoginPlugin()] : []), nextCookies()],

@@ -2,13 +2,13 @@
 
 import type { EventKey } from "@/lib/import/registrations";
 import { z } from "zod";
+import { allowedDomain } from "@/lib/config";
 import { db } from "@/lib/db";
 import { applyImport, personsByFormEmail, type ImportResult } from "@/lib/import/apply";
 import { planImport, type ImportPlan } from "@/lib/import/plan";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
-const allowedDomain = (process.env.ALLOWED_EMAIL_DOMAIN ?? "techholding.co").toLowerCase();
 
 const fileSchema = z
   .instanceof(File, { error: "Choose a CSV file." })
@@ -53,7 +53,7 @@ export async function previewRegistrations(
   try {
     await admin();
     const { file } = previewSchema.parse({ file: formData.get("file") });
-    const plan = planImport(await file.text(), allowedDomain);
+    const plan = planImport(await file.text(), allowedDomain());
     const emails = plan.people.map((p) => p.email);
     const found = personsByFormEmail(
       await db.person.findMany({
@@ -104,7 +104,7 @@ export async function importRegistrations(formData: FormData): Promise<ActionRes
     if (!(await db.tournament.findUnique({ where: { id: tournamentId }, select: { id: true } }))) {
       return { ok: false, error: "That tournament doesn't exist." };
     }
-    const plan = planImport(await file.text(), allowedDomain);
+    const plan = planImport(await file.text(), allowedDomain());
     const data = await db.$transaction(
       (tx) => applyImport(tx, { tournamentId, byId: viewer.personId, fileName: file.name, plan }),
       { timeout: 30_000 },

@@ -14,6 +14,7 @@
  */
 
 import type { Prisma } from "@/generated/prisma/client";
+import { allowedDomain, isAllowedEmail } from "@/lib/config";
 import { EVENT_GAMES } from "@/lib/import/plan";
 import { namedPerson, type EventKey } from "@/lib/import/registrations";
 import { registrationEvents, registrationEventsSelect, type FormEvent } from "./events";
@@ -24,9 +25,7 @@ type Tx = Prisma.TransactionClient;
 /** A refusal the person can act on, shown on the page. */
 export class SignupRefused extends Error {}
 
-const allowedDomain = () => (process.env.ALLOWED_EMAIL_DOMAIN ?? "techholding.co").toLowerCase();
-export const isWorkAddress = (email: string) =>
-  email.trim().toLowerCase().endsWith(`@${allowedDomain()}`);
+export const isWorkAddress = (email: string) => isAllowedEmail(email);
 
 const tournamentSelect = {
   id: true,

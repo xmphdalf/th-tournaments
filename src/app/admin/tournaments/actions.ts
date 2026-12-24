@@ -21,12 +21,12 @@ import { overlapping, whyNoNewTournament } from "@/lib/tournament-rules";
 import { istInstant } from "@/lib/signup/rules";
 import { setSignupLink } from "@/lib/signup/writes";
 import { changeShareLink } from "@/lib/share-link";
+import { allowedDomain } from "@/lib/config";
 
 /** A refusal the admin can act on, shown as the form error. */
 class Refused extends Error {}
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
-const allowedDomain = (process.env.ALLOWED_EMAIL_DOMAIN ?? "techholding.co").toLowerCase();
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date.");
 
@@ -112,7 +112,7 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
       if (closes >= istInstant(v.endsOn, 24 * 60))
         throw new Refused("Close sign-ups before the tournament ends.");
     }
-    const plan = v.file && !link ? planImport(await v.file.text(), allowedDomain) : null;
+    const plan = v.file && !link ? planImport(await v.file.text(), allowedDomain()) : null;
     const fileName = v.file?.name ?? "";
 
     const tournamentId = await db.$transaction(

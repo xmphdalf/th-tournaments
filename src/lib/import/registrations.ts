@@ -244,7 +244,7 @@ export function parseRegistrations(csv: string, allowedDomain: string): ParseRes
   const people = [...byEmail.values()];
 
   for (const p of people) {
-    if (!p.email.endsWith(`@${allowedDomain.toLowerCase()}`)) {
+    if (allowedDomain && !p.email.endsWith(`@${allowedDomain.toLowerCase()}`)) {
       issues.push({
         email: p.email,
         name: p.name,

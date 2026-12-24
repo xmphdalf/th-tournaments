@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { LIVE_ORIGIN, publicOrigin, withoutScheme } from "./site-origin";
+import { publicOrigin, withoutScheme } from "./site-origin";
 
 const h = (values: Record<string, string>) => ({ get: (n: string) => values[n] ?? null });
 
 describe("publicOrigin", () => {
   it("uses the configured address over the request's Host header", () => {
     expect(
-      publicOrigin("https://th-tournaments.up.railway.app/", h({ host: "localhost:3000" }), true),
-    ).toBe("https://th-tournaments.up.railway.app");
+      publicOrigin("https://tournaments.example.com/", h({ host: "localhost:3000" }), true),
+    ).toBe("https://tournaments.example.com");
   });
 
   it("uses the proxy's forwarded host when nothing is configured", () => {
@@ -16,20 +16,26 @@ describe("publicOrigin", () => {
         undefined,
         h({
           host: "localhost:3000",
-          "x-forwarded-host": "th.example.com",
+          "x-forwarded-host": "play.example.com",
           "x-forwarded-proto": "https",
         }),
         true,
       ),
-    ).toBe("https://th.example.com");
+    ).toBe("https://play.example.com");
   });
 
-  it("never gives a localhost link in production", () => {
-    for (const configured of [undefined, "http://localhost:3000", "not a url"]) {
-      const origin = publicOrigin(configured, h({ host: "localhost:3000" }), true);
-      expect(origin).not.toMatch(/localhost|127\.0\.0\.1/);
-      expect(origin).toBe(LIVE_ORIGIN);
+  it("prefers a real address over localhost in production", () => {
+    for (const configured of ["http://localhost:3000", "not a url"]) {
+      const origin = publicOrigin(
+        configured,
+        h({ host: "localhost:3000", "x-forwarded-host": "play.example.com" }),
+        true,
+      );
+      expect(origin).toBe("https://play.example.com");
     }
+    expect(
+      publicOrigin("https://tournaments.example.com", h({ host: "localhost:3000" }), true),
+    ).toBe("https://tournaments.example.com");
   });
 
   it("keeps localhost when developing", () => {
@@ -39,8 +45,8 @@ describe("publicOrigin", () => {
   });
 
   it("shows the link without its scheme", () => {
-    expect(withoutScheme("https://th-tournaments.up.railway.app/join/abc123")).toBe(
-      "th-tournaments.up.railway.app/join/abc123",
+    expect(withoutScheme("https://tournaments.example.com/join/abc123")).toBe(
+      "tournaments.example.com/join/abc123",
     );
   });
 });

@@ -4,13 +4,13 @@
  */
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
+import { isAllowedEmail } from "@/lib/config";
 
 export class PeopleError extends Error {}
 
-const allowedDomain = () => (process.env.ALLOWED_EMAIL_DOMAIN ?? "techholding.co").toLowerCase();
-
+/** In the allowed email domain (any address when the install sets none), so they can sign in. */
 export function isWorkAddress(email: string): boolean {
-  return email.trim().toLowerCase().endsWith(`@${allowedDomain()}`);
+  return isAllowedEmail(email);
 }
 
 const name = z.string().trim().min(1, "Write their name.").max(200);

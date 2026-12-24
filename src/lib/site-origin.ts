@@ -1,6 +1,3 @@
-/** The live site's address, used when nothing better is known. */
-export const LIVE_ORIGIN = "https://th-tournaments.up.railway.app";
-
 type HeaderReader = { get(name: string): string | null };
 
 const isLocal = (host: string) =>
@@ -8,9 +5,9 @@ const isLocal = (host: string) =>
 
 /**
  * The site's public address (https://host, no trailing slash) for links that people copy or
- * share, like the sign-up link (17 Dec). Behind Railway the request's Host header can read
+ * share, like the sign-up link (17 Dec). Behind a host's proxy the request's Host header can read
  * localhost:3000, so the configured BETTER_AUTH_URL comes first, then the proxy's forwarded host.
- * In production it never answers with a localhost address.
+ * In production it prefers any address over a localhost one.
  */
 export function publicOrigin(
   configured: string | undefined,
@@ -34,10 +31,10 @@ export function publicOrigin(
   for (const origin of candidates) {
     if (!production || !isLocal(new URL(origin).host)) return origin;
   }
-  return production ? LIVE_ORIGIN : (candidates[0] ?? "http://localhost:3000");
+  return candidates[0] ?? "http://localhost:3000";
 }
 
-/** "th-tournaments.up.railway.app/join/abc123": the link as shown on the page. */
+/** "tournaments.example.com/join/abc123": the link as shown on the page. */
 export function withoutScheme(url: string): string {
   return url.replace(/^https?:\/\//, "");
 }

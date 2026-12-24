@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { allowedDomain } from "@/lib/config";
 import { ApiError } from "./http";
 import { type EventKey } from "@/lib/import/registrations";
 import { planImport } from "@/lib/import/plan";
@@ -72,7 +73,7 @@ export const upload = z.object({
  */
 export async function importRegistrations(id: string, actorId: string, input: unknown) {
   const data = upload.parse(input);
-  const plan = planImport(data.csv, process.env.ALLOWED_EMAIL_DOMAIN ?? "techholding.co");
+  const plan = planImport(data.csv, allowedDomain());
   for (const field of ["name", "email", "timestamp", "games"]) {
     if (!plan.columnMap.some((c) => c.field === field))
       throw new ApiError(400, "Missing column: " + field);
