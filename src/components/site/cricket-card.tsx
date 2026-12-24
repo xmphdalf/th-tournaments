@@ -2,7 +2,7 @@ import { cn } from "@/lib/cn";
 import { LogoMark } from "@/components/ui/logo";
 import type { Ball, CricketCard as Card } from "@/lib/cricket/cards";
 
-// Mock: design/mock/CricketCard.dc.html. Below md it's the "compact" tweak (phone), from md up the full card.
+// Mock: CricketCard.dc.html. Below md it's the "compact" tweak (phone), from md up the full card.
 
 function BallDot({ t }: { t: Ball }) {
   const look =

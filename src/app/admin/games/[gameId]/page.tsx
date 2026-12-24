@@ -4,7 +4,7 @@ import { GameManage, readFilter } from "@/components/admin/game-manage";
 import { tournamentShort } from "@/components/admin/names";
 import { AppHeader } from "@/components/shell/app-header";
 
-// Mock: design/mock/Admin-Game.dc.html and M-Admin-Game.dc.html.
+// Mock: Admin-Game.dc.html and M-Admin-Game.dc.html.
 export default async function AdminGamePage({
   params,
   searchParams,

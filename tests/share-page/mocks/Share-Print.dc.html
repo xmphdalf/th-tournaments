@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Print · one player's matches</title>
+<title>Print · Table Tennis doubles fixtures</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -15,21 +15,21 @@ body{margin:0}
 </helmet>
 <div style="width: 794px; height: 1123px; box-sizing: border-box; padding: 56px 60px; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #1F2233; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; gap: 22px">
   <div style="display: flex; align-items: center; gap: 10px; padding-bottom: 16px; border-bottom: 2px solid #1F2233">
-    <svg width="26" height="29" viewBox="250 50 888 980" aria-hidden="true"><path fill="#3D50E1" fill-rule="evenodd" clip-rule="evenodd" d="M1077.99 251.802L752.443 65.5684C716.158 44.8105 671.686 44.8105 635.401 65.5684L309.858 251.802C272.855 272.97 250 312.494 250 355.312V724.687C250 767.508 272.855 807.03 309.858 828.198L635.401 1014.43C671.686 1035.19 716.158 1035.19 752.443 1014.43L1077.99 828.198C1114.99 807.03 1137.84 767.508 1137.84 724.687V355.312C1137.84 312.494 1114.99 272.97 1077.99 251.802ZM893.687 788.168V570.093L796.024 587.389V788.168H893.687ZM591.82 466.643V291.136L494.158 343.354V788.168H591.82V593.055L893.694 539.528V466.653L591.82 466.643ZM893.687 435.396V304.195L796.024 356.535V435.396H893.687Z"></path></svg>
-    <span style="font-size: 15px; font-weight: 600">TH Khel Mahakumbh · Dec 2026</span>
+    <svg width="26" height="29" viewBox="0 0 888 980" aria-hidden="true"><path fill="#2B59C3" fill-rule="evenodd" clip-rule="evenodd" d="M190 45H698A190 190 0 0 1 888 235V745A190 190 0 0 1 698 935H190A190 190 0 0 1 0 745V235A190 190 0 0 1 190 45ZM254 300H634V420C634 510 575 578 479 596V710H574V780H314V710H409V596C313 578 254 510 254 420Z"></path></svg>
+    <span style="font-size: 15px; font-weight: 600">Winter Games · Dec 2026</span>
     <span style="flex: 1"></span>
     <span style="font-size: 12px; color: #4A5068">28 Dec – 31 Dec · times in IST</span>
   </div>
   <div>
-    <h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em">Rahul</h1>
-    <p style="margin: 6px 0 0; font-size: 13px; color: #4A5068">TT doubles with Satyam · Carrom doubles with Tejas · Foosball doubles with Kandarp</p>
+    <h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em">Table Tennis doubles</h1>
+    <p style="margin: 6px 0 0; font-size: 13px; color: #4A5068">Knockout · 11 pairs · best of 3 rounds, final best of 5 · Table 1</p>
   </div>
   <div style="display: flex; flex-direction: column; gap: 16px">
     <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
       <div style="display: flex; flex-direction: column">
         <h2 style="margin: 0 0 4px; font-size: 13px; font-weight: 700; color: #4A5068; text-transform: uppercase; letter-spacing: 0.04em">{{g.label}}</h2>
         <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
-          <div style="display: grid; grid-template-columns: 62px minmax(0, 1fr) 232px 76px; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid #E4E6EE; font-size: 13px">
+          <div style="display: grid; grid-template-columns: 70px minmax(0, 1fr) 120px 90px; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid #E4E6EE; font-size: 13px">
             <span style="color: #4A5068">{{r.time}}</span>
             <span><b style="font-weight: {{r.wa}}">{{r.a}}</b> <span style="color: #4A5068">vs</span> <b style="font-weight: {{r.wb}}">{{r.b}}</b></span>
             <span style="color: #4A5068">{{r.round}}</span>
@@ -42,7 +42,7 @@ body{margin:0}
   <span style="flex: 1"></span>
   <div style="display: flex; justify-content: space-between; gap: 16px; padding-top: 12px; border-top: 1px solid #E4E6EE; font-size: 11.5px; color: #4A5068">
     <span style="flex: 1; min-width: 0">Printed Mon 28 Dec, 7:05 pm. Times can still change, so check the link.</span>
-    <span style="font-weight: 600; white-space: nowrap">th-tournaments.up.railway.app/share/[code]</span>
+    <span style="font-weight: 600; white-space: nowrap">tournaments.example.com/share/[code]</span>
   </div>
 </div>
 </x-dc>
@@ -52,8 +52,10 @@ class Component extends DCLogic {
     const R = (time, a, b, round, result, win) => ({ time, a, b, round, result, wa: win === 'b' || a.startsWith('Winner') ? 500 : 700, wb: win === 'a' || b.startsWith('Winner') ? 500 : 700 });
     return {
       groups: [
-        { label: 'Mon 28 Dec', rows: [R('6:30 pm', 'Rahul & Satyam', 'Dhruman & Tilak', 'TT doubles · Round 1 · Table 1', 'Live 1–0'), R('7:30 pm', 'Rahul & Tejas', 'Uzma & Karishma', 'Carrom doubles · Round 1 · Carrom 1', '')] },
-        { label: 'Tue 29 Dec', rows: [R('8:00 pm', 'Rahul & Kandarp', 'Pranjal & Dhrimil', 'Foosball doubles · QF 1 · Foosball 1', '')] }
+        { label: 'Mon 28 Dec', rows: [R('6:00 pm', 'Kandarp & Dhrimil', 'Piyush & Chirag', 'Round 1', 'Done 2–0', 'a'), R('6:30 pm', 'Rahul & Satyam', 'Dhruman & Tilak', 'Round 1', 'Live 1–0'), R('7:00 pm', 'Jay & Samarth', 'Raj & Akshay', 'Round 1', '')] },
+        { label: 'Tue 29 Dec', rows: [R('6:00 pm', 'Jainil & Prince', 'Kandarp & Dhrimil', 'QF 1', ''), R('6:30 pm', 'Pranjal & Siddharth', 'Winner of Round 1 · 2', 'QF 2', ''), R('7:00 pm', 'Priyank & Ankush', 'Kishan & Kaif', 'QF 3', ''), R('7:30 pm', 'Dipali & Rutvi', 'Winner of Round 1 · 3', 'QF 4', '')] },
+        { label: 'Wed 30 Dec', rows: [R('6:00 pm', 'Winner of QF 1', 'Winner of QF 2', 'SF 1', ''), R('6:30 pm', 'Winner of QF 3', 'Winner of QF 4', 'SF 2', '')] },
+        { label: 'Thu 31 Dec', rows: [R('7:00 pm', 'Winner of SF 1', 'Winner of SF 2', 'Final · best of 5', '')] }
       ]
     };
   }

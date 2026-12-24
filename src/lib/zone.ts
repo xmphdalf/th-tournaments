@@ -1,14 +1,14 @@
 /**
  * The one time zone the app shows and plans in (APP_TIME_ZONE, default Asia/Kolkata). Instants are
  * stored in UTC; calendar days ("YYYY-MM-DD") and minutes after midnight are read on this zone's
- * clock. Shared by server and browser code: the root layout passes the zone to the browser, so
- * both sides agree.
+ * clock. Shared by server and browser code: the root layout passes the zone to the browser
+ * through BrandProvider, so both sides agree.
  */
 
 export const DEFAULT_TIME_ZONE = "Asia/Kolkata";
 
 declare global {
-  // Set by the root layout before any client code runs (src/app/layout.tsx).
+  // Set in the browser by BrandProvider (src/components/brand.tsx) from the server's setting.
   var __APP_TIME_ZONE__: string | undefined;
 }
 
@@ -113,4 +113,9 @@ export function zoneLabel(at: Date = new Date(), zone = timeZone()): string {
     .formatToParts(at)
     .find((p) => p.type === "timeZoneName");
   return part?.value ?? zone;
+}
+
+/** In the browser: use the server's zone from now on (called by BrandProvider while it renders). */
+export function setBrowserTimeZone(zone: string | undefined): void {
+  if (typeof window !== "undefined" && valid(zone)) globalThis.__APP_TIME_ZONE__ = zone;
 }

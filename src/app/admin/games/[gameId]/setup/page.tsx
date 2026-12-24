@@ -10,7 +10,7 @@ import { firstMatchTimes } from "@/lib/fixtures";
 import { gameName } from "@/lib/games";
 import { rulesText, setupRulesOf } from "@/lib/scoring/rules";
 
-// Mock: design/mock/Admin-NewGame.dc.html and M-Admin-NewGame.dc.html.
+// Mock: Admin-NewGame.dc.html and M-Admin-NewGame.dc.html.
 export default async function GameSetupPage({ params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = await params;
   const game = await db.game.findUnique({ where: { id: gameId }, include: { tournament: true } });

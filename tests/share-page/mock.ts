@@ -1,4 +1,4 @@
-// Draws a design mock (design/mock/*.dc.html) in a test page: fills {{values}}, <sc-for> and
+// Draws a design mock (tests/share-page/mocks/*.dc.html) in a test page: fills {{values}}, <sc-for> and
 // <sc-if> from its renderVals(), so the app can be measured against the approved design itself.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -6,7 +6,10 @@ import type { Page } from "playwright-core";
 
 /** The mock's sample rows, with the app's round names ("Round 1" on the mock is "R16 1" here). */
 function source(name: string, link: string): string {
-  let t = readFileSync(path.join(process.cwd(), "design/mock", `${name}.dc.html`), "utf8")
+  let t = readFileSync(
+    path.join(process.cwd(), "tests/share-page/mocks", `${name}.dc.html`),
+    "utf8",
+  )
     .replace(/<script src="[^"]*"><\/script>/g, "")
     .replace(/<link [^>]*>/g, "")
     .replace(/Winner of (?:Round 1 · |R1 )(\d)/g, "Winner of R16 $1")

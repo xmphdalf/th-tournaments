@@ -15,7 +15,7 @@ import { requireAdminSession } from "@/lib/guards";
 import { findLogins, isWorkAddress, resetLoginPlan } from "@/lib/people";
 import { getPeople } from "@/lib/queries/site";
 
-// Mocks: design/mock/Admin-People.dc.html, M-Admin-People.dc.html.
+// Mocks: Admin-People.dc.html, M-Admin-People.dc.html.
 // Phone numbers show here only: this page is admin-only.
 
 function plural(n: number, one: string, many: string) {

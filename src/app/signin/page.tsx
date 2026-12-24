@@ -9,7 +9,7 @@ import { safeNext } from "@/lib/signup/rules";
 import { signIn } from "./actions";
 import { PasswordForm } from "./password-form";
 
-// Mocks: design/mock/Signin.dc.html (desktop card), M-Signin.dc.html (phone, button at the bottom).
+// Mocks: Signin.dc.html (desktop card), M-Signin.dc.html (phone, button at the bottom).
 export default async function SigninPage({
   searchParams,
 }: {

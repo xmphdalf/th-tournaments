@@ -10,7 +10,7 @@ import { cricketScoreName } from "@/lib/config";
 import { currentViewer } from "@/lib/guards";
 import { getCurrentTournament, getMyCricketPlayer } from "@/lib/queries/site";
 
-// Mocks: design/mock/Cricket-Soon-2027.dc.html, M-Cricket-Soon-2027.dc.html (cards: CricketCard,
+// Mocks: Cricket-Soon-2027.dc.html, M-Cricket-Soon-2027.dc.html (cards: CricketCard,
 // Cricket-Cards). This year's cricket is played off the platform; the feature is built for the
 // 2027 tournament, so the header keeps 2027. Everything else that names a year (the Hall of
 // winners tile, the score card and the cards' {year}) says the current year in the app time zone.

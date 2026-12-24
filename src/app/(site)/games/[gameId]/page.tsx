@@ -13,7 +13,7 @@ import { formatCalendarDate, formatDate, agree } from "@/lib/format";
 import { getGamePage, type GamePage, type TableRow } from "@/lib/queries/site";
 import type { TieBreak } from "@/lib/standings";
 
-// Mocks: design/mock/Game-TT.dc.html (bracket layout, also used for Foosball),
+// Mocks: Game-TT.dc.html (bracket layout, also used for Foosball),
 // Game-Carrom.dc.html (table layout, also used for Pickleball), M-Game-TT, M-Game-Carrom.
 
 const FORMAT: Record<string, string> = {

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { cancelPartnerRequest, withdrawFromSignup } from "../../actions";
 
-/** The person who asked withdraws their request (Mihir, 17 Dec). */
+/** The person who asked withdraws their request (17 Dec). */
 export function CancelAsk({ requestId }: { requestId: string }) {
   const router = useRouter();
   const [busy, start] = useTransition();

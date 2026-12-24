@@ -16,7 +16,7 @@ import { ShareButton } from "./share-forms";
 import { CopyButton } from "../signups/signup-forms";
 import { TournamentForm } from "../../tournament-form";
 
-// Mocks: design/mock/Admin-EditTournament.dc.html (= Admin-NewTournament in edit mode),
+// Mocks: Admin-EditTournament.dc.html (= Admin-NewTournament in edit mode),
 // M-Admin-EditTournament.dc.html.
 export default async function AdminTournamentEditPage({
   params,

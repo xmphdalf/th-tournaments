@@ -2,13 +2,13 @@
 
 Open `/docs` to sign in and try the API with your browser session. The OpenAPI 3.1 document is at `/api/openapi`. `GET /api/me` returns the signed-in identity, roster ID and role flags.
 
-## Pilot accounts
+## Accounts
 
-Run `make setup` locally and set BETTER_AUTH_URL and BETTER_AUTH_SECRET. To create an account, supply ACCOUNT_EMAIL, ACCOUNT_PASSWORD (12–128 characters), ACCOUNT_NAME and ACCOUNT_ROLE (viewer, scorer or admin) in the process environment and run `npm run account:create`. Clients can call `POST /api/auth/sign-in/email` with email and password, then `GET /api/me` using the session cookie. Use `POST /api/auth/sign-out` to end the session. Registrations link by email. Any techholding.co member can also create an account at /signup (POST /api/auth/sign-up/email); an admin's email can't be signed up, admins come from the operator. Sign-up doesn't verify the email address yet.
+Run `make setup` locally and set BETTER_AUTH_URL and BETTER_AUTH_SECRET. To create an account, supply ACCOUNT_EMAIL, ACCOUNT_PASSWORD (12–128 characters), ACCOUNT_NAME and ACCOUNT_ROLE (viewer, scorer or admin) in the process environment and run `npm run account:create`. Clients can call `POST /api/auth/sign-in/email` with email and password, then `GET /api/me` using the session cookie. Use `POST /api/auth/sign-out` to end the session. Registrations link by email. Anyone with an allowed email (any address when `ALLOWED_EMAIL_DOMAIN` is empty) can also create an account at /signup (POST /api/auth/sign-up/email); an admin's email can't be signed up, admins come from the operator. Sign-up doesn't verify the email address yet.
 
-## Railway
+## Deploying
 
-The pilot uses a dedicated web service and Postgres. The deployment uses docker/railway.Dockerfile and serves the whole app: the site, scorer and admin screens, the API and /docs. Without GOOGLE_CLIENT_ID/SECRET the sign-in page shows the email and password form for pilot accounts. Set DATABASE_URL to the private Postgres URL, BETTER_AUTH_URL to the public HTTPS origin and BETTER_AUTH_SECRET to a random secret. PILOT_ADMIN_EMAIL and PILOT_ADMIN_PASSWORD provision the first admin during pre-deploy after migrations (`npm run release`). Re-deploying preserves the existing password. Additional accounts can be created with the same provisioning command inside the running service. The health check is GET /api/health; it fails until the migrations have run.
+The app is one Docker image (`Dockerfile`) and one Postgres database, and runs on any host that runs a container: Railway, AWS, Google Cloud, a server with Docker. See [deploy.md](deploy.md). Set DATABASE_URL, BETTER_AUTH_URL (the public HTTPS address) and BETTER_AUTH_SECRET. Before each new version runs, `npm run release` applies migrations, creates the first admin from PILOT_ADMIN_EMAIL and PILOT_ADMIN_PASSWORD (once; re-deploying keeps the password) and imports cricket history if CRICKET_HISTORY is set. Without GOOGLE_CLIENT_ID/SECRET the sign-in page shows the email and password form. More accounts can be created with the same provisioning command inside the running service. The health check is GET /api/health; it fails until the migrations have run.
 
 ## Access
 
@@ -36,7 +36,7 @@ Send JSON with `Content-Type: application/json`. Routes below are relative to `/
 
 Event keys are TT_SINGLES, TT_DOUBLES, CARROM_SINGLES, CARROM_DOUBLES, FOOSBALL_SINGLES and PICKLEBALL_DOUBLES. Cricket is added as coming soon. The example seed includes a running tournament. Use its ID for imports while it is active.
 
-CSV previews default to true. Send the same body with preview set to false to save. The import is the same as the New tournament screen: it saves people and registrations, never entries. Use PUT /games/{id}/entries (or the Set up screen) to fix the players or pairs. Fixtures accept KNOCKOUT, GROUPS, GROUPS_THEN_KNOCKOUT, ROUND_ROBIN and ROUND_ROBIN_THEN_FINAL. Times include an offset. The scheduler treats the interval as continuous, so use an interval within office hours for a single-day event.
+CSV previews default to true. Send the same body with preview set to false to save. The import is the same as the New tournament screen: it saves people and registrations, never entries. Use PUT /games/{id}/entries (or the Set up screen) to fix the players or pairs. Fixtures accept KNOCKOUT, GROUPS, GROUPS_THEN_KNOCKOUT, ROUND_ROBIN and ROUND_ROBIN_THEN_FINAL. Times include an offset. The scheduler treats the interval as continuous, so use an interval within playing hours for a single-day event.
 
 ```json
 {"format":"ROUND_ROBIN_THEN_FINAL","startsAt":"2026-12-10T09:00:00+05:30","endsAt":"2026-12-10T17:00:00+05:30","slotMinutes":30,"venueCount":2,"preview":true}

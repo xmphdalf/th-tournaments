@@ -6,7 +6,7 @@ import { AccountMenu } from "./account-menu";
 
 /**
  * The one header, drawn from two mocks: TopBar (desktop, from md up) and MHeader (phone).
- * Mocks: design/mock/TopBar.dc.html, MHeader.dc.html.
+ * Mocks: TopBar.dc.html, MHeader.dc.html.
  *
  * - mode "site": links come from the role: Manage (admin), Score matches / Score (scorer).
  * - mode "admin": "Admin" label, Tournament / People tabs, and "View site" / "Site".

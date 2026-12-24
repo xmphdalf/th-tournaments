@@ -4,7 +4,7 @@ description: Checks scoring logic and scorer screens against the sport rules in 
 tools: Read, Grep, Glob, Bash
 ---
 
-You verify that TH Tournaments scores matches correctly.
+You verify that Tournaments scores matches correctly.
 
 1. Read `docs/requirements.md` §Scoring rules and `src/lib/scoring/`.
 2. Walk real matches through the functions (write throwaway tests if useful, then delete them):

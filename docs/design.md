@@ -1,13 +1,13 @@
-# TH Tournaments: Design
+# Tournaments: Design
 
 This file covers **how it looks**. For the rules and permissions behind each screen, see [requirements.md](requirements.md).
 
-**Mocks:** the original canvas is in Claude Design at https://claude.ai/artifact/4mK62ndUmJmV8te2Pra7mf. A copy lives in [`design/mock/`](../design/mock/) and is described in [design/README.md](../design/README.md).
+**Mocks:** the approved design mocks are kept outside this repository. The mock names in the screen map below refer to them; the screens as built are the reference here. The view-only share page's mocks are copied in [`tests/share-page/mocks/`](../tests/share-page/mocks/) for its browser test.
 
 ## 1. Principles
 
 - **Minimal.** Each screen has one main action. Use white space, not boxes inside boxes.
-- **#3D50E1 is the only strong colour.** Sport colours appear only as small tags. Status colours appear only on status chips.
+- **The brand colour is the only strong colour** (`--color-brand`, set per installation with `APP_BRAND_COLOR`). Sport colours appear only as small tags. Status colours appear only on status chips.
 - **The score is the hero.** Live scores are big, tabular and readable from across a table.
 - **Same product on phone and desktop.** Build one responsive component per screen. Phone mocks are `M-*`; scorer phone mocks are `Scorer-*` and scorer web mocks are `W-Scorer-*`.
 - **Plain words.** Write "Everyone plays everyone", not "round robin". Write "Can't continue?", not "Retire".
@@ -18,9 +18,9 @@ Put these in `src/app/globals.css` (`@theme`). Never use a hex that isn't a toke
 
 | Token | Value | Use |
 |---|---|---|
-| `--color-brand` | `#3D50E1` | Primary buttons, links, selected state |
-| `--color-brand-dark` | `#2F3FC4` | Hover, link hover |
-| `--color-brand-tint` | `#EEF0FC` | Selected backgrounds, admin chips |
+| `--color-brand` | `#2B59C3` (default; `APP_BRAND_COLOR`) | Primary buttons, links, selected state |
+| `--color-brand-dark` | `#21479F` (default; `APP_BRAND_COLOR_DARK`) | Hover, link hover |
+| `--color-brand-tint` | `#ECF1FB` (default; `APP_BRAND_COLOR_TINT`) | Selected backgrounds, admin chips |
 | `--color-ink` | `#1F2233` | Headings, scores |
 | `--color-text` | `#333333` | Body |
 | `--color-muted` | `#5F6577` | Secondary text |
@@ -50,7 +50,7 @@ Put these in `src/app/globals.css` (`@theme`). Never use a hex that isn't a toke
 - Radius: 12px for inputs and rows, 14–16px for cards and buttons, 999px for chips.
 - Buttons are 48–56px high on phone and 44px minimum everywhere.
 
-**Logo:** the TH hexagon "H" in brand blue is at `public/logo.svg`, taken from the mock top bar. The full brand sheet the user supplied is at `design/brand-logo-sheet.svg`.
+**Logo:** the built-in mark (a trophy cut out of a rounded square, in brand blue) is `LogoMark` in `src/components/ui/logo.tsx` and `public/logo.svg`. An installation can show its own logo with `APP_LOGO_URL`; the product name comes from `APP_NAME`.
 
 ## 3. Words
 
@@ -101,7 +101,7 @@ Routes are suggestions and match the folders in `src/app/`. "Tweaks" are mock pr
 | `/matches/[matchId]` | Match: score, games, info, who scores it | `Match-Live` (state: live / upcoming / done / walkover), `Match-Upcoming`, `Match-Done`, `Match-Walkover`, `Match-Carrom` | `M-Match-Live` (state), `M-Match-Upcoming`, `M-Match-Done`, `M-Match-Walkover`, `M-Match-Carrom` | All 4 states. Carrom shows rounds. Edited-result note. "Waiting for the organiser" while a no-show is open |
 | `/calendar` | Sync your matches to your calendar (no mock; the site header and Match page buttons) | — | — | iPhone, Android, laptop buttons; Copy link; Reset link |
 | `/share/[code]` | View-only fixtures and results, no sign-in: Today, then a tab per game | `Share-Fixtures` (tab; `q` typing, `who` a player picked), `Share-Print`, `Share-Print-Player` (A4) | `M-Share-Fixtures` (the same) | Live now, day buttons; find a player; CSV and print per tab or player; not in the mocks: no matches today, fixtures not out, no time yet, ended, "This link doesn't work any more". Round names follow the app ("R16 1"; the mock says "Round 1") |
-| `/cricket` | Box cricket: Coming soon (2027) | `Cricket-Soon-2027` | `M-Cricket-Soon-2027` | One card per visit (`CricketCard`, all cards on `Cricket-Cards`): the first visit shows the viewer's own TH Score card. `Cricket-Soon` is the older version |
+| `/cricket` | Box cricket: Coming soon (2027) | `Cricket-Soon-2027` | `M-Cricket-Soon-2027` | One card per visit (`CricketCard`, all cards on `Cricket-Cards`): the first visit shows the viewer's own score card. `Cricket-Soon` is the older version |
 
 ### Scorer
 

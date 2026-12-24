@@ -1,10 +1,10 @@
-# TH Tournaments: local commands. Run `make` to list them.
+# Tournaments: local commands. Run `make` to list them.
 #
 #   make setup && make dev   Postgres in Docker, the app on your machine (fastest reloads)
 #   make up                  everything in Docker, no local Node needed
 
 COMPOSE := docker compose
-DB_VOLUME := th-tournaments_db-data
+DB_VOLUME := tournaments_db-data
 
 .DEFAULT_GOAL := help
 .PHONY: help setup dev up down logs db migrate seed studio psql db-reset generate check test lint format
@@ -41,14 +41,14 @@ migrate: db ## Create and apply a migration after a schema change: make migrate 
 	npx prisma migrate dev $(if $(name),--name $(name),)
 	npx prisma generate
 
-seed: db ## Load the mock sample data (Kaushik, Neha, "TH Office Games · Dec 2026")
+seed: db ## Load the sample data (Kaushik, Neha, "Office Games · Dec 2026")
 	npm run db:seed
 
 studio: db ## Browse the data in Prisma Studio
 	npm run db:studio
 
 psql: db ## Open a psql shell on the local database
-	$(COMPOSE) exec db psql -U th -d th_tournaments
+	$(COMPOSE) exec db psql -U tournaments -d tournaments
 
 db-reset: ## Wipe the local database, then migrate and seed again
 	@printf "This deletes all data in the local Docker database. Continue? [y/N] "; \

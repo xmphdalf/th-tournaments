@@ -1,5 +1,5 @@
 /**
- * Seeds the sample data the mocks use (design/mock): 41 people, the four sports, and the games,
+ * Seeds the sample data the design mocks use: 41 people, the four sports, and the games,
  * brackets and matches in the states the screens show, so built screens can be compared 1:1.
  *
  * Run: npm run db:seed. It replaces all people, tournaments, games and matches each time

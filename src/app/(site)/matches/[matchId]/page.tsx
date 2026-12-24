@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { requireSession } from "@/lib/guards";
 import { getMatchPage, type MatchPage } from "@/lib/queries/site";
 
-// Mocks: design/mock/Match-Live.dc.html (live, upcoming, done, walkover states),
+// Mocks: Match-Live.dc.html (live, upcoming, done, walkover states),
 // Match-Carrom.dc.html, and the phone versions M-Match-*.dc.html.
 
 const TONE = { ink: "text-ink", live: "text-live-dark", muted: "text-muted" } as const;

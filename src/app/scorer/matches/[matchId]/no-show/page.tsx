@@ -7,7 +7,7 @@ import { requireSession } from "@/lib/guards";
 import { canScoreMatch } from "@/lib/permissions";
 import { getScorerMatch } from "@/lib/queries/scorer";
 
-// Mock: design/mock/Scorer-NoShow.dc.html (web: the same layout, centred).
+// Mock: Scorer-NoShow.dc.html (web: the same layout, centred).
 export default async function NoShowPage({ params }: { params: Promise<{ matchId: string }> }) {
   const { matchId } = await params;
   const viewer = await requireSession();

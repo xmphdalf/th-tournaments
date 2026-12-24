@@ -20,7 +20,7 @@ import { formatWhen } from "@/lib/format";
 import { gameName } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
 
-// Mock: design/mock/Admin-EditMatch.dc.html and M-Admin-EditMatch.dc.html (sheet over Admin-Game).
+// Mock: Admin-EditMatch.dc.html and M-Admin-EditMatch.dc.html (sheet over Admin-Game).
 export default async function EditMatchPage({
   params,
   searchParams,

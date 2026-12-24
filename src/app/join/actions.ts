@@ -85,7 +85,7 @@ export async function submitSignup(input: z.input<typeof SignupInput>): Promise<
   });
 }
 
-/** The person who asked withdraws their partner request (Mihir, 17 Dec). */
+/** The person who asked withdraws their partner request (17 Dec). */
 export async function cancelPartnerRequest(requestId: string): Promise<SignupResult> {
   return run(async () => {
     const id = z.string().min(1).max(64).parse(requestId);

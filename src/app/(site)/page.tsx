@@ -15,7 +15,7 @@ import { requireSession } from "@/lib/guards";
 import { getHome, type MyMatch } from "@/lib/queries/site";
 import { getHomeSignup } from "@/lib/signup/queries";
 
-// Mocks: design/mock/Main.dc.html (role: player / viewer / scorer), Home-Viewer;
+// Mocks: Main.dc.html (role: player / viewer / scorer), Home-Viewer;
 // M-Home.dc.html (role), M-Home-Viewer, M-Home-Scorer.
 export default async function HomePage({
   searchParams,

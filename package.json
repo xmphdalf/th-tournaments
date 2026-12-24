@@ -1,8 +1,8 @@
 {
-  "name": "th-tournaments",
+  "name": "tournaments",
   "version": "0.1.0",
   "private": true,
-  "description": "Internal app for running Tech Holding office sports tournaments.",
+  "description": "Self-hosted app for running an organisation's sports tournaments.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

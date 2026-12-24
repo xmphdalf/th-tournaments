@@ -4,7 +4,28 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const ROOTS = ["src", "scripts", "prisma/schema.prisma", "prisma/seed.ts", "tests", "public"];
+const ROOTS = [
+  "src",
+  "scripts",
+  "prisma/schema.prisma",
+  "prisma/seed.ts",
+  "tests",
+  "public",
+  "docs",
+  "design",
+  ".claude",
+  ".github",
+  "README.md",
+  "CLAUDE.md",
+  "package.json",
+  "compose.yaml",
+  "Makefile",
+  ".env.example",
+  "Dockerfile",
+  "docker",
+];
+// Words that stand alone as "TH" in prose and config (not the <th> table cell in JSX).
+const PROSE = /\.(md|ya?ml|json|example|toml)$|Makefile$|Dockerfile$/;
 const SKIP = new Set(["generated", "node_modules"]);
 const BANNED = [
   /tech\s*holding/i,
@@ -33,7 +54,9 @@ describe("no organisation in the code", () => {
         if (file.endsWith("neutral.test.ts")) continue;
         const text = readFileSync(file, "utf8");
         text.split("\n").forEach((line, i) => {
-          if (BANNED.some((re) => re.test(line))) hits.push(`${file}:${i + 1}: ${line.trim()}`);
+          const banned =
+            BANNED.some((re) => re.test(line)) || (PROSE.test(file) && /\bTH\b/.test(line));
+          if (banned) hits.push(`${file}:${i + 1}: ${line.trim()}`);
         });
       }
     }

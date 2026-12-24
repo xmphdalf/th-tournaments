@@ -164,7 +164,7 @@ async function run() {
     );
     assert.equal((await pairs("TT_DOUBLES")).get(bea.id)?.id, ada.id);
 
-    // Cid asks Dee, then withdraws the request (Mihir, 17 Dec). Only Cid may withdraw it.
+    // Cid asks Dee, then withdraws the request (17 Dec). Only Cid may withdraw it.
     const dee = await person("dee@example.com", "Dee Iyer");
     await save(dee.id, form([{ event: "TT_DOUBLES", partner: null }]));
     await save(cid.id, form([{ event: "TT_DOUBLES", partner: { personId: dee.id } }]));

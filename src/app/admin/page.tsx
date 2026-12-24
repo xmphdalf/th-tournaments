@@ -3,7 +3,7 @@ import { currentTournament } from "@/components/admin/data";
 import { AppHeader } from "@/components/shell/app-header";
 import { ButtonLink } from "@/components/ui/button";
 
-// Mock: design/mock/Admin-Games.dc.html and M-Admin-Games.dc.html.
+// Mock: Admin-Games.dc.html and M-Admin-Games.dc.html.
 export default async function AdminPage() {
   const tournament = await currentTournament();
   return (

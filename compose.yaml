@@ -1,21 +1,21 @@
 # Local development only. Use the Makefile:
 #   make dev   Postgres here, the app on your machine
 #   make up    Postgres and the app both here
-name: th-tournaments
+name: tournaments
 
 services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: th
-      POSTGRES_PASSWORD: th
-      POSTGRES_DB: th_tournaments
+      POSTGRES_USER: tournaments
+      POSTGRES_PASSWORD: tournaments
+      POSTGRES_DB: tournaments
     ports:
       - "${POSTGRES_PORT:-5442}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U th -d th_tournaments"]
+      test: ["CMD-SHELL", "pg_isready -U tournaments -d tournaments"]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -29,7 +29,7 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: postgresql://th:th@db:5432/th_tournaments
+      DATABASE_URL: postgresql://tournaments:tournaments@db:5432/tournaments
     ports:
       - "3000:3000"
     volumes:

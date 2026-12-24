@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 /**
- * Take over a live match from its scorer (21 Dec). Not in the mocks: Mihir asked that any
+ * Take over a live match from its scorer (21 Dec). Not in the mocks: the ask was that any
  * scorer can pick up any match, so the button sits where the Start screen's button does.
  */
 export function TakeOverForm({ matchId, scorer }: { matchId: string; scorer: string }) {

@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { formatDate, formatTime, formatWhen, localDayKey } from "@/lib/format";
 import { gameName } from "@/lib/games";
 
-// Mock: design/mock/Admin-NoShow.dc.html and M-Admin-NoShow.dc.html (sheet over Admin-Games).
+// Mock: Admin-NoShow.dc.html and M-Admin-NoShow.dc.html (sheet over Admin-Games).
 export default async function NoShowPage({ params }: { params: Promise<{ matchId: string }> }) {
   const { matchId } = await params;
   const entry = {

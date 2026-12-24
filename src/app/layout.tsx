@@ -36,16 +36,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   } as React.CSSProperties;
   return (
     <html lang={locale()} className={inter.variable} style={style}>
-      <head>
-        {/* The app's time zone for code in the browser (src/lib/zone.ts), before anything renders. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `globalThis.__APP_TIME_ZONE__=${JSON.stringify(timeZone())};`,
-          }}
-        />
-      </head>
       <body className="min-h-dvh">
-        <BrandProvider brand={{ name: appName(), logoUrl: logoUrl(), domain: allowedDomain() }}>
+        <BrandProvider
+          brand={{
+            name: appName(),
+            logoUrl: logoUrl(),
+            domain: allowedDomain(),
+            timeZone: timeZone(),
+          }}
+        >
           {children}
         </BrandProvider>
       </body>

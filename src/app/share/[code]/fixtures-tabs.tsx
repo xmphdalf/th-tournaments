@@ -105,7 +105,7 @@ export function FixturesTabs({
       {/* Sits under the title: 10px on a desktop, where the page's gap is 28. */}
       <div className="md:-mt-[18px] md:flex md:flex-wrap md:items-center md:gap-x-6 md:gap-y-3 print:hidden">
         <p className="m-0 hidden text-[15px] text-muted md:block md:flex-[1_1_420px]">
-          Fixtures and results, view only. Times are in {zoneLabel()}. Scores update while a match is live.
+          {`Fixtures and results, view only. Times are in ${zoneLabel()}. Scores update while a match is live.`}
         </p>
         {players.length > 0 && <PlayerSearch players={players} picked={player} onPick={find} />}
       </div>

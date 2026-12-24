@@ -1,6 +1,6 @@
-# TH Tournaments: Requirements
+# Tournaments: Requirements
 
-This file is the source of truth for **what** to build. [design.md](design.md) and [`design/mock/`](../design/mock/) cover **how it looks**.
+This file is the source of truth for **what** to build. [design.md](design.md) covers **how it looks**.
 If the mock and this file disagree, this file wins. Note the difference in your PR.
 
 Status: design approved (reviewer green, 7 Dec 2026). Version 1.0.
@@ -9,14 +9,14 @@ Status: design approved (reviewer green, 7 Dec 2026). Version 1.0.
 
 ## 1. What it is
 
-TH Tournaments is an internal web app for Tech Holding's office sports tournaments.
+Tournaments is a web app for running an organisation's own sports tournaments, such as office games. Each installation sets its own name, logo, colour, email domain and time zone (see `.env.example`).
 
 People use it to:
 - see what's running, follow live scores and check results;
 - know when they play next.
 
 The organisers use it to:
-- import registrations from the Google Form;
+- take sign-ups through a link, or import them from a sign-up form's CSV;
 - generate fixtures;
 - assign scorers;
 - handle no-shows and fix results.
@@ -28,8 +28,8 @@ It works on desktop and phone. Scorers mostly use phones and sometimes a laptop.
 ## 2. Hierarchy
 
 ```
-Tournament  (e.g. "TH Office Games · Dec 2026", 30 Nov – 18 Dec 2026)
- ├─ Registrations   ← one Google Form CSV per tournament (re-uploadable)
+Tournament  (e.g. "Office Games · Dec 2026", 30 Nov – 18 Dec 2026)
+ ├─ Registrations   ← the sign-up link, or one form CSV per tournament (re-uploadable)
  └─ Games (events)  ← e.g. "Table Tennis singles", "Carrom doubles"
      └─ Matches     ← e.g. "QF 2 · Kaushik vs Mihir · Thu 3 Dec 1:00 pm · Table 1"
 ```
@@ -42,7 +42,7 @@ Tournament  (e.g. "TH Office Games · Dec 2026", 30 Nov – 18 Dec 2026)
 
 ## 3. Roles and permissions
 
-Everyone signs in with Google. Only `@techholding.co` accounts are allowed (`ALLOWED_EMAIL_DOMAIN`). A person's role comes from their data, not from a role picker.
+People sign in with email and password, or with Google when its keys are set. When `ALLOWED_EMAIL_DOMAIN` is set, only addresses in that domain can sign in and imports flag other addresses; when it is empty, any address can. A person's role comes from their data, not from a role picker.
 
 | Role | Who | Can see | Can do |
 |---|---|---|---|
@@ -69,14 +69,14 @@ Rules:
 | Carrom doubles | pair | In scope |
 | Foosball singles | 1 player (1v1) | In scope |
 | Foosball doubles | pair (2v2) | In scope (decided 22 Dec) |
-| Pickleball doubles | pair | In scope. It's not on the Google Form yet, so organisers add it. |
-| Box cricket | team | **Coming soon.** Only the "Coming soon" page and the disabled tick box exist. Don't build teams, auction or ball-by-ball scoring. The parked designs are in `design/mock/` (canvas page "Cricket · parked for later"). |
+| Pickleball doubles | pair | In scope. If it isn't on the sign-up form, organisers add it. |
+| Box cricket | team | **Coming soon.** Only the "Coming soon" page and the disabled tick box exist. Don't build teams, auction or ball-by-ball scoring. The parked designs are kept outside this repository (canvas page "Cricket · parked for later"). |
 
-## 5. Registrations (Google Form CSV)
+## 5. Registrations (form CSV)
 
 Registrations are imported **at tournament level**, on the *New tournament* page (step 3), and again on *Edit tournament & registrations*. They are not imported per game or on People.
 
-**Where the file comes from:** Google Forms › Responses › Download responses (.csv). Each row is one form submission.
+**Where the file comes from:** the sign-up form's responses, downloaded as a .csv (most form tools offer this). Each row is one form submission.
 
 **Columns matched** (by header text, case-insensitive and trimmed; show the match to the admin):
 
@@ -263,7 +263,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
 ## 12. Non-functional
 
 - **Stack:** Next.js (App Router) and React; TypeScript; Tailwind v4; Prisma with Postgres; Better Auth with Google; zod; Vitest. See `package.json`.
-- **Time zone:** store UTC and display in **Asia/Kolkata**. The format follows the mock: "Thu 3 Dec, 1:00 pm" and "Today, 5:30 pm".
+- **Time zone:** store UTC and display in the app time zone (**`APP_TIME_ZONE`**, default Asia/Kolkata). The format follows the mock: "Thu 3 Dec, 1:00 pm" and "Today, 5:30 pm".
 - **Accessibility:**
   - Touch targets ≥ 44px and text contrast ≥ 4.5:1.
   - Real buttons and labels, with `aria-label` on icon buttons.
@@ -282,7 +282,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
 - Players never enter scores.
 - Carrom has **no 8-round limit**. Games go to 25.
 - Cricket is parked as "Coming soon".
-- **Sign-in on the pilot (8 Dec):** until Google keys are set, techholding.co members create an account with email and password (/signup): registered for the tournament → Player, otherwise Viewer. Admin accounts are made by the operator, never by sign-up. Sign-up doesn't verify the email address, so switch to Google (or add email verification) before a wide rollout. The header avatar opens Sign out.
+- **Sign-in without Google (8 Dec):** until Google keys are set, people with an allowed email create an account with email and password (/signup): registered for the tournament → Player, otherwise Viewer. Admin accounts are made by the operator, never by sign-up. Sign-up doesn't verify the email address, so switch to Google (or add email verification) before a wide rollout. The header avatar opens Sign out.
 
 - **E2E test fixes (8 Dec, plan approved):**
   - A scorer who comes into their own match as a player (a winner moving on, a replacement) can't score it. The admin page shows "[Name] can't score [match]", and the scorer's list leaves the match out.
@@ -319,7 +319,7 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - **Reset tournament (17 Dec):** in the same section, between End and Delete, while the tournament hasn't ended. It takes the tournament back to just after it was made: every game that was set up goes back to **Not set up**, and all its matches, results, scores, times, scorers, no-show reports, pairs, replacements and withdrawals are removed (Redo the draw for every game, played or not). The tournament, its dates and hours, people, registrations and uploads stay, and each game keeps its rules and set-up choices as the starting point. Cricket stays Coming soon. The dialog counts what goes and asks the admin to type "reset [tournament name]" (same rules as delete). It can't be undone.
     - To rehearse a real tournament, create it, simulate it, then Delete it (or Redo the draw per game) and start clean. Only one tournament runs at a time (§2); two at once was considered and not chosen.
   - **Admins (10 Dec):** an admin can make someone an admin, or remove another admin's access, with the Admin tick in People › Edit. Rules: nobody removes their own admin access ("Ask another admin"); only someone who already has an account can be made admin (sign-up refuses admin emails, so marking first would lock them out); there is always at least one admin. The change applies on their next page load.
-  - **Reset login (17 Dec):** People › Edit shows a **Login** row with the person's login addresses and **Reset login**, which opens "Reset [Name]'s login" with "What changes". It removes their logins, both their address and any "+tag" copy of it (name+1@techholding.co reaches the same inbox, so people who forgot their password sometimes sign up that way), and signs them out everywhere. Their person, games and results stay, and they sign up again with their own email and a new password. It stands in for "Forgot password" on the pilot. Not offered for your own login or an admin's (sign-up refuses admin emails, so untick Admin first), and refused for a non-work email.
+  - **Reset login (17 Dec):** People › Edit shows a **Login** row with the person's login addresses and **Reset login**, which opens "Reset [Name]'s login" with "What changes". It removes their logins, both their address and any "+tag" copy of it (name+1@the allowed domain reaches the same inbox, so people who forgot their password sometimes sign up that way), and signs them out everywhere. Their person, games and results stay, and they sign up again with their own email and a new password. It stands in for "Forgot password" on the pilot. Not offered for your own login or an admin's (sign-up refuses admin emails, so untick Admin first), and refused for a non-work email.
   - **Tournament hours, days off and match length (10 Dec):**
     - New/Edit tournament sets **Matches from** and **Matches end by** (6:00–10:00 pm by default). Every game's matches go inside these hours; a game can still start later ("First match").
     - **Days off:** tap dates inside the tournament to keep them free (e.g. 29 Dec between 28 and 30 Dec). No game puts a match on them. Edit tournament refuses a day off that still has matches to play; move them first (Edit match, or Redo the draw if nothing is played).
@@ -330,44 +330,44 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
     - **Carrom, Pick the winner:** the simplest scoring, where the scorer only picks who won each round (§7). New carrom games use it; knockout 1 round, semi-finals and final best of 3. The rules editor has a **Semi-finals** best-of row for every sport (it starts equal to the knockout matches, so nothing changes elsewhere).
     - **Default scorers** in game set-up (§6 step 4): pick several; generating shares the matches out. Kept for Redo the draw.
   - **Bracket lines (10 Dec):** on desktop the bracket joins each match to the next with thin grey lines; a finished match's line to the next round is dark (the winner's path), and draws itself in once when a result arrives while the page is open. A live match's line is dashed in the live card's red, flowing slowly, and stops at the join (the winner isn't known). Nothing moves with reduced motion. This is the one place a status colour goes beyond a chip: it extends the live card's own border. Phones keep one round at a time, with "Winner plays [Name] in [SF 1]" or "Winner goes to [SF 1]" under each match not yet decided.
-  - **Shared first names (10 Dec):** lists show first names, but when two people share one, every screen adds the surname's initial ("Raj N." and "Raj L."), or the whole surname if the initials match too. Found with the real Khel Mahakumbh list (two Rajs, two Priyanks, two Rutviks).
-  - **Cricket Coming soon for 2027 (17 Dec):** the page hypes up the 2027 tournament instead of a plain notice. It shows one cricket card per visit, picked in the browser: the first visit shows the viewer's own TH Score card, then every card once before any comes back, never the same card twice in a row, and two cards about the same player not back to back when another is left. Under it, a Hall of winners for 2022 to 2025 and a dashed 2027 tile. Still no sign-ups, teams, auction or scoring.
-    - **Card slider (17 Dec):** the cards now move by themselves, a new one every 10 seconds, sliding sideways. The box is as tall as the tallest card, so nothing below it moves. Under it: "A new card every 10 seconds." ("Paused. Use the arrows to see more." while paused), then < and > with a "3 / 20" count and a pause button; phones can swipe. It opens on the viewer's own TH Score card on a first visit and later on a card they haven't seen, then shows every other card once (unseen first, a player's cards never back to back). It stops while hovered, touched or focused from the keyboard and while the tab is hidden; with reduced motion it doesn't move by itself until the viewer presses play. Replaces "A new card each time you open this page."
-    - **TH Score card:** only the signed-in person ever sees their own score ("Only you see this"); nobody else's row is read. People with no cricket history see "No TH Score yet".
-    - **Cricket history data:** one `CricketPlayer` row per past player (2022 to 2025) with their TH Score and career totals, imported from the all-years CricHeroes database by `npm run cricket:import` (dry run unless `--apply`). The live database is only reachable inside Railway, so there the players go in the `CRICKET_HISTORY` variable (made with `--export`) and `npm run release` imports them before each deploy; with no variable it does nothing. Mobile numbers are not copied. A row links to a Person by work email (or an earlier email); the page falls back to the sign-in email. The database file stays out of the repo.
-  - **Sign-up link (17 Dec, replaces the Google Form; CSV stays):** a tournament can take sign-ups through its own link (`/join/[code]`) instead of a form and CSV. Mocks: Admin-New, Admin-Signups, M-Signup-Join, -Form, -Partner, -Done, -Home.
-    - **New tournament** asks "How do people sign up?": **Sign-up link** (default) or **Upload a CSV** (the old flow, unchanged). The link closes the day before the tournament at 6:00 pm IST by default; the admin can pick another date and time (on the half hour) before the tournament ends, and choose whether it asks for phone (on) and gender (off). **Edit tournament** offers **Open a sign-up link** for a tournament made from a CSV, for late sign-ups; people from the CSV keep their games.
-    - **Sign-ups page** (admin): the link and a Slack message to copy, closing time (change, close now, reopen), counts by game, people still waiting for a partner with **Pick partner**, and the people list with search and **Add someone** (signs a person up with no partners). Admins pair anyone still unpaired when sign-ups close; there's no automatic pairing.
+  - **Shared first names (10 Dec):** lists show first names, but when two people share one, every screen adds the surname's initial ("Raj N." and "Raj L."), or the whole surname if the initials match too. Found with a real sign-up list (two Rajs, two Priyanks, two Rutviks).
+  - **Cricket Coming soon for 2027 (17 Dec):** the page hypes up the 2027 tournament instead of a plain notice. It shows one cricket card per visit, picked in the browser: the first visit shows the viewer's own score card, then every card once before any comes back, never the same card twice in a row, and two cards about the same player not back to back when another is left. Under it, a Hall of winners and a dashed tile for this year. The cards and winners are the installation's own content (`CRICKET_CARDS`); without it the page shows the viewer's own card and no Hall of winners. Still no sign-ups, teams, auction or scoring.
+    - **Card slider (17 Dec):** the cards now move by themselves, a new one every 10 seconds, sliding sideways. The box is as tall as the tallest card, so nothing below it moves. Under it: "A new card every 10 seconds." ("Paused. Use the arrows to see more." while paused), then < and > with a "3 / 20" count and a pause button; phones can swipe. It opens on the viewer's own score card on a first visit and later on a card they haven't seen, then shows every other card once (unseen first, a player's cards never back to back). It stops while hovered, touched or focused from the keyboard and while the tab is hidden; with reduced motion it doesn't move by itself until the viewer presses play. Replaces "A new card each time you open this page."
+    - **Score card:** only the signed-in person ever sees their own score ("Only you see this"); nobody else's row is read. People with no cricket history see "No Score yet". The rating's name is `CRICKET_SCORE_NAME` (default "Score").
+    - **Cricket history data:** one `CricketPlayer` row per past player with their rating and career totals, imported from a cricket history database (SQLite, format in `scripts/import-cricket-history.ts`) by `npm run cricket:import` (dry run unless `--apply`). A hosted database is often only reachable from inside the host, so there the players go in the `CRICKET_HISTORY` variable (made with `--export`) and `npm run release` imports them before each deploy; with no variable it does nothing. Mobile numbers are not copied. A row links to a Person by work email (or an earlier email); the page falls back to the sign-in email. The database file stays out of the repo.
+  - **Sign-up link (17 Dec, replaces the form; CSV stays):** a tournament can take sign-ups through its own link (`/join/[code]`) instead of a form and CSV. Mocks: Admin-New, Admin-Signups, M-Signup-Join, -Form, -Partner, -Done, -Home.
+    - **New tournament** asks "How do people sign up?": **Sign-up link** (default) or **Upload a CSV** (the old flow, unchanged). The link closes the day before the tournament at 6:00 pm (app time zone) by default; the admin can pick another date and time (on the half hour) before the tournament ends, and choose whether it asks for phone (on) and gender (off). **Edit tournament** offers **Open a sign-up link** for a tournament made from a CSV, for late sign-ups; people from the CSV keep their games.
+    - **Sign-ups page** (admin): the link and a message to copy for the group chat, closing time (change, close now, reopen), counts by game, people still waiting for a partner with **Pick partner**, and the people list with search and **Add someone** (signs a person up with no partners). Admins pair anyone still unpaired when sign-ups close; there's no automatic pairing.
     - **Signing in:** "Continue with Google" when Google sign-in is set up, otherwise the email and password sign-in or sign-up, and both come back to the link (only `/join/…` addresses are followed back). Only work emails can sign up.
     - **The form:** name, phone and gender if asked, then each game with a tick. Doubles games pick a partner from the people already signed up (each shows "Looking for a partner", "Already playing with X" or "Your partner") or invite a work email that hasn't signed up yet. A returning player starts from last tournament's games and partners. "Days you're away" are taps on the tournament's days (not its days off); there's a free note. A game already set up can't be added or dropped ("Already set up"). Box cricket shows Coming soon.
-    - **Pairs** still follow §5: two people are partners only when each names the other. Naming someone sends them a request (one at a time per game); they **Accept** or **Decline** from the home page or the request page. If they already play that game with someone, the request offers **Keep playing with X** or **Switch to Y**, and X goes back to looking for a partner. The person who asked can **Cancel request** from the form and from "You're in" (Mihir, 17 Dec). Choosing someone who already asked you pairs you at once.
+    - **Pairs** still follow §5: two people are partners only when each names the other. Naming someone sends them a request (one at a time per game); they **Accept** or **Decline** from the home page or the request page. If they already play that game with someone, the request offers **Keep playing with X** or **Switch to Y**, and X goes back to looking for a partner. The person who asked can **Cancel request** from the form and from "You're in" (17 Dec). Choosing someone who already asked you pairs you at once.
     - **You're in:** each game as In, Waiting for X or Looking for a partner (Organiser pairs you, once closed), with **Change my sign-up** and **Withdraw** (two steps; refused once one of their games is set up).
     - **Home page:** while sign-ups are open, a partner's request shows with **Answer**, then **Sign up to play** (closing time) or **You're signed up · N games** with Change. Before the tournament starts, its name shows with a "Sign-ups open" chip and the games with how many signed up.
-    - No email or Slack messages are sent (§13 Open): people see requests on the home page, and the Slack message is for the admin to post.
+    - No email or chat messages are sent (§13 Open): people see requests on the home page, and the group chat message is for the admin to post.
     - **CSV and link together:** the latest answer wins per person, as in §5. A CSV upload replaces that person's link sign-up and marks it CSV; a later link sign-up replaces it again. Registrations remember where they came from (CSV, link, admin).
     - **Data:** additive migration only: the tournament's link code, closing time and what it asks; a registration's source, days away and note; a new PartnerRequest table (asked, accepted, declined, cancelled, ended). Nothing else changes.
   - **Sharing fixtures without signing in (21 Dec, organiser feedback):** a **view-only link** (`/share/[code]`) and a **CSV download**, so people who don't want to sign in can still see who plays whom and when.
     - An admin turns the link on in Edit tournament › **Share fixtures** (off by default), then **Copy link**, **New link** (the old one stops working) or **Turn off**. Anyone with the link sees every game's matches by day, with times (IST), places and results; it refreshes while a match is live. It shows only what the signed-in site shows: first names, times, places and scores. Never emails or phone numbers, and no links into the signed-in pages. Search engines are asked not to index it.
     - **Download CSV** (one row per match: game, round, day, date, time, place, both sides, status, rounds, winner, note) from the link's page and for admins in Edit tournament. **Print or save as PDF** on the link's page gives a clean print-out for WhatsApp or a notice board.
     - Cricket while "Coming soon" is left out. Data: one additive column, the tournament's share code.
-    - **Tabs per game (23 Dec, Mihir):** one long list of every game was too much. Mocks: Share-Fixtures, M-Share-Fixtures, Share-Print.
-      - **Today** first (every game playing today, by time), then a tab per game. The link opens on Today when something plays, otherwise on the first game with matches; `?game=table-tennis-doubles` opens one game, so its address can be shared. Once the tournament has ended there's no Today tab. A game gets a tab once it has fixtures (Mihir, 23 Dec); while none has, one line says when the tournament starts.
+    - **Tabs per game (23 Dec):** one long list of every game was too much. Mocks: Share-Fixtures, M-Share-Fixtures, Share-Print.
+      - **Today** first (every game playing today, by time), then a tab per game. The link opens on Today when something plays, otherwise on the first game with matches; `?game=table-tennis-doubles` opens one game, so its address can be shared. Once the tournament has ended there's no Today tab. A game gets a tab once it has fixtures (23 Dec); while none has, one line says when the tournament starts.
       - Inside a game: its line (format, pairs, match length, places), day buttons for the days it plays on, **Live now**, then the matches by day. No counts on the tabs.
       - **Export per tab:** Download CSV and Print give the open tab only: that game, or today. A print is one clean A4 list of all the game's days, whatever day is picked, and a saved PDF gets the game's name. The footer still downloads every game.
       - A match with an open no-show shows "Waiting for the organiser" here too (§9).
-    - **Find a player (23 Dec, Mihir):** a search box above the tabs shows one person's matches **across every game**. Mocks: the same, plus Share-Print-Player.
+    - **Find a player (23 Dec):** a search box above the tabs shows one person's matches **across every game**. Mocks: the same, plus Share-Print-Player.
       - Typing lists the names that start with it, each with the games they play. It searches only the names the page shows ("Rahul", "Raj N."), so a surname, email or phone finds nobody. People are listed once they have a match.
       - A pick replaces the tabs with their matches by day, live ones on top, and their partner in each game. The x or "< All games" brings back the tab and day as they were. `?player=rahul` opens someone's matches, so it can be shared.
       - Only matches they're in are shown. While they're still in a knockout, a line says later rounds show once they're decided.
       - Download CSV and Print give only their matches, named after them.
-  - **The next tournament on the site, Private or Public (23 Dec, Mihir):** people who sign in can check the next tournament in the same view as a running one, once an admin shows it.
+  - **The next tournament on the site, Private or Public (23 Dec):** people who sign in can check the next tournament in the same view as a running one, once an admin shows it.
     - **Visibility** on the tournament page in Manage, until the first day: **Private** (every new tournament) or **Public**. It saves at once and can be changed back. On the first day (midnight IST) it goes public by itself. Reset tournament makes it Private again, so a new draw isn't shown early.
     - **Public:** Home shows the tournament with "Coming soon", each sport with "Starts [day of its first match]", and "Your matches" with Add to calendar. Game and match pages open as usual. A sport without fixtures is left out while another has them. While sign-ups are open and there are no fixtures yet, the sign-up view stays.
     - **Private:** nobody but admins gets it from Home, a game or match address, the API or a synced calendar. Admins see the full view with a "Private" chip. A scorer still gets the matches assigned to them, and no others. One ended before its first day never shows under Past tournaments.
     - The **share link** keeps its own switch: when it's on, anyone with it sees the fixtures while the tournament is Private, and Manage says so. **Sign-ups** work as before: while they're open, everyone who signs in sees its name, dates and games on Home, and Manage says so.
     - A game that isn't set up and that nobody signed up for isn't mentioned on the site (Home's sport line, the Singles/Doubles switch).
     - The API gives the share and sign-up codes to admins only. Data: one additive column, `Tournament.isPublic`; `src/lib/visibility.ts` is the one rule.
-  - **Any scorer can score any match (21 Dec, Mihir):** "any scorer can see any scorer's match and start by themselves", because scorers sort out among themselves who scores on the day and changing the scorer in Manage was too slow. Built as:
+  - **Any scorer can score any match (21 Dec):** "any scorer can see any scorer's match and start by themselves", because scorers sort out among themselves who scores on the day and changing the scorer in Manage was too slow. Built as:
     - **Who:** anyone in the scorer pool or assigned to a match, and admins, never someone playing in the match. Players still never score.
     - **My matches** adds **Other matches today** under the scorer's own: today's matches of other scorers and ones with no scorer, live first, each with "Scorer: [Name]" or "No scorer yet" and **Start match**, or for a live one "[Name] is scoring" and **Take over**. "Any scorer can start one, and it moves to your list."
     - **Start** on someone else's match says "[Name] is down to score it. Starting makes it yours." Starting makes the starter the match's scorer, so their list, the game page in Manage and calendars show who really scores. If two scorers press Start together, one starts it and the other sees who did.
@@ -376,5 +376,5 @@ Events and tournaments use **Running**, **Not set up**, **Coming soon** and **En
   - **Import wording (9 Dec):** a named partner who filled in the form but didn't tick that game is flagged "[Name] didn't sign up for [game]", not "isn't on the form".
 
 **Open (ask before building)**
-- Do players get any notification (email or Slack) for their next match? **Not in v1** unless asked. Instead, "Add to calendar" (decided 8 Dec, below).
+- Do players get any notification (email or chat) for their next match? **Not in v1** unless asked. Instead, "Add to calendar" (decided 8 Dec, below).
 - Should past tournaments keep player phone numbers after they end? The suggested default is to clear them 30 days after the end.

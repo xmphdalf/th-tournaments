@@ -14,7 +14,7 @@ import type { EventKey, Issue } from "@/lib/import/registrations";
 import type { EntryType, Sport } from "@/generated/prisma/client";
 import { saveTournament } from "./actions";
 
-// Mocks: design/mock/Admin-NewTournament.dc.html (mode new and edit), M-Admin-NewTournament.dc.html.
+// Mocks: Admin-NewTournament.dc.html (mode new and edit), M-Admin-NewTournament.dc.html.
 
 export type TournamentFormValues = {
   id?: string;

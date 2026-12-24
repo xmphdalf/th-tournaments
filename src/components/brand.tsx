@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import { setBrowserTimeZone } from "@/lib/zone";
 
 /** What this installation is called, its logo and email domain (src/lib/config.ts), for any component. */
 export type Brand = {
@@ -8,11 +9,16 @@ export type Brand = {
   logoUrl: string | null;
   /** The email domain people sign in with ("example.com"), or "" when any address may. */
   domain: string;
+  /** The app's time zone (src/lib/zone.ts); optional so tests can leave it out. */
+  timeZone?: string;
 };
 
 const BrandContext = createContext<Brand>({ name: "Tournaments", logoUrl: null, domain: "" });
 
 export function BrandProvider({ brand, children }: { brand: Brand; children: React.ReactNode }) {
+  // Code in the browser reads the zone from here (src/lib/zone.ts). Set while rendering, so it's
+  // in place before any child renders a date.
+  setBrowserTimeZone(brand.timeZone);
   return <BrandContext.Provider value={brand}>{children}</BrandContext.Provider>;
 }
 

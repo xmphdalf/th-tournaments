@@ -5,7 +5,7 @@ import { formatDay, formatTime, formatWhen } from "@/lib/format";
 import { requirePerson } from "@/lib/guards";
 import { getScorerHome } from "@/lib/queries/scorer";
 
-// Mocks: design/mock/Scorer-Home.dc.html (phone), W-Scorer-Home.dc.html (web).
+// Mocks: Scorer-Home.dc.html (phone), W-Scorer-Home.dc.html (web).
 export default async function ScorerPage() {
   const viewer = await requirePerson();
   const home = await getScorerHome(viewer);
