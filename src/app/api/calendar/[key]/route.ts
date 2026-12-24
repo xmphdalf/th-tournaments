@@ -16,7 +16,7 @@ export async function GET(request: Request, ctx: Context) {
   return new Response(icsFeed(feed.name, feed.events), {
     headers: {
       "content-type": "text/calendar; charset=utf-8",
-      "content-disposition": 'inline; filename="th-tournaments.ics"',
+      "content-disposition": 'inline; filename="tournaments.ics"',
       "cache-control": "private, max-age=300",
     },
   });

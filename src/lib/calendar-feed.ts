@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { gameName } from "@/lib/games";
 import { canSeeTournament, visibilitySelect } from "@/lib/visibility";
 import { matchDetails, type CalendarEvent } from "./calendar";
+import { appName } from "@/lib/config";
 
 const newKey = () => randomBytes(24).toString("base64url");
 
@@ -102,7 +103,7 @@ export async function feedFor(key: string, origin: string, now = new Date()) {
     // While it's private its match page is closed to its scorer, but the scoring page isn't.
     const page = canSeeTournament(person, m.game.tournament, now) ? "matches" : "scorer/matches";
     return {
-      uid: `${m.id}@th-tournaments`,
+      uid: `${m.id}@tournaments`,
       title: [
         !plays && m.scorerId === person.id ? "Scoring" : null,
         game,
@@ -117,5 +118,5 @@ export async function feedFor(key: string, origin: string, now = new Date()) {
       details: matchDetails(`${origin}/${page}/${m.id}`),
     };
   });
-  return { name: `TH Tournaments · ${person.name.split(" ")[0]}`, events };
+  return { name: `${appName()} · ${person.name.split(" ")[0]}`, events };
 }

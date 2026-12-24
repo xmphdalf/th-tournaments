@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BrandName } from "@/components/brand";
 import { LogoMark } from "@/components/ui/logo";
+import { appTagline } from "@/lib/config";
 import { googleEnabled } from "@/lib/auth";
 import { currentViewer } from "@/lib/guards";
 import { safeNext } from "@/lib/signup/rules";
@@ -24,11 +26,9 @@ export default async function SigninPage({
         <LogoMark className="h-[71px] w-16 md:h-[62px] md:w-14" />
         <div>
           <h1 className="m-0 text-[28px] text-text md:tracking-[-0.01em]">
-            <b className="font-extrabold">TH</b> <span className="font-normal">Tournaments</span>
+            <BrandName />
           </h1>
-          <p className="mt-2.5 mb-0 text-[15px] leading-normal text-muted">
-            Office games at Tech Holding. Follow live scores, see your matches.
-          </p>
+          <p className="mt-2.5 mb-0 text-[15px] leading-normal text-muted">{appTagline()}</p>
         </div>
         {google ? (
           <SignInButton className="hidden md:flex" next={next} />

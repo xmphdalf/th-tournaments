@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { BrandName } from "@/components/brand";
 import { LogoMark } from "@/components/ui/logo";
 import { AccountMenu } from "./account-menu";
 
@@ -104,7 +105,7 @@ export function Header({
     >
       <LogoMark className="h-[27px] w-6 md:h-[31px] md:w-7" />
       <span className={cn("text-base md:inline md:text-[17px]", phoneWord ? "" : "hidden")}>
-        <b className="font-extrabold">TH</b> <span className="font-normal">Tournaments</span>
+        <BrandName />
       </span>
     </Link>
   );

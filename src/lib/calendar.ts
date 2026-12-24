@@ -78,7 +78,7 @@ function eventLines(e: CalendarEvent, now: Date): string[] {
 const HEAD = [
   "BEGIN:VCALENDAR",
   "VERSION:2.0",
-  "PRODID:-//Tech Holding//TH Tournaments//EN",
+  "PRODID:-//Tournaments//Tournaments//EN",
   "CALSCALE:GREGORIAN",
   "METHOD:PUBLISH",
 ];

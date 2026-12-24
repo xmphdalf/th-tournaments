@@ -4,9 +4,10 @@
 @theme {
   --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  --color-brand: #3d50e1;
-  --color-brand-dark: #2f3fc4;
-  --color-brand-tint: #eef0fc;
+  /* Brand defaults; an installation sets its own (APP_BRAND_COLOR*, src/app/layout.tsx). */
+  --color-brand: #2b59c3;
+  --color-brand-dark: #21479f;
+  --color-brand-tint: #ecf1fb;
 
   --color-ink: #1f2233;
   --color-text: #333333;

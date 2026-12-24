@@ -3,7 +3,9 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/site/auto-refresh";
+import { BrandName } from "@/components/brand";
 import { LogoMark } from "@/components/ui/logo";
+import { appName } from "@/lib/config";
 import { cn } from "@/lib/cn";
 import { formatDateRange } from "@/lib/format";
 import { getTournamentFixtures } from "@/lib/queries/site";
@@ -29,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { code } = await params;
   const t = await load(code);
   return {
-    title: t ? `${t.name} · Fixtures` : "TH Tournaments",
+    title: t ? `${t.name} · Fixtures` : appName(),
     robots: { index: false, follow: false },
     referrer: "no-referrer",
   };
@@ -52,7 +54,7 @@ export default async function SharedFixturesPage({ params, searchParams }: Props
         <div className="mx-auto flex h-14 max-w-[1104px] items-center gap-2 pr-2 pl-4 md:h-[72px] md:gap-2.5 md:px-8">
           <LogoMark className="h-[27px] w-6 md:h-[31px] md:w-7" />
           <span className="text-[16px] md:text-[17px]">
-            <b className="font-extrabold">TH</b> Tournaments
+            <BrandName />
           </span>
           <span className="flex-1" />
           <Link

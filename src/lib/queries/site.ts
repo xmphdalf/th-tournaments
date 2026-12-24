@@ -1103,7 +1103,7 @@ function calendarFor(
 ): Omit<CalendarEvent, "details"> | null {
   if (m.status !== "UPCOMING" || !m.scheduledAt || m.noShowAt) return null;
   return {
-    uid: `${m.id}@th-tournaments`,
+    uid: `${m.id}@tournaments`,
     title: [game, m.stage === "KNOCKOUT" ? m.label : null, `${a} vs ${b}`]
       .filter(Boolean)
       .join(" · "),

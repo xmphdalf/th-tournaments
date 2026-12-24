@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { BrandProvider } from "@/components/brand";
+import { appName, appTagline, brandColors, locale, logoUrl } from "@/lib/config";
 import { timeZone } from "@/lib/zone";
 
 const inter = Inter({
@@ -9,21 +11,31 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
-export const metadata: Metadata = {
-  title: "TH Tournaments",
-  description: "Tech Holding office games: live scores, fixtures and results.",
-  icons: { icon: "/logo.svg" },
-};
+// Name, logo, colour and time zone come from the environment when the server runs, not when the
+// image is built, so one build serves any installation.
+export const dynamic = "force-dynamic";
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  themeColor: "#3D50E1",
-};
+export function generateMetadata(): Metadata {
+  return {
+    title: appName(),
+    description: `${appName()}: ${appTagline()}`,
+    icons: { icon: logoUrl() ?? "/logo.svg" },
+  };
+}
+
+export function generateViewport(): Viewport {
+  return { width: "device-width", initialScale: 1, themeColor: brandColors().brand };
+}
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const colors = brandColors();
+  const style = {
+    "--color-brand": colors.brand,
+    "--color-brand-dark": colors.dark,
+    "--color-brand-tint": colors.tint,
+  } as React.CSSProperties;
   return (
-    <html lang="en-IN" className={inter.variable}>
+    <html lang={locale()} className={inter.variable} style={style}>
       <head>
         {/* The app's time zone for code in the browser (src/lib/zone.ts), before anything renders. */}
         <script
@@ -32,7 +44,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        <BrandProvider brand={{ name: appName(), logoUrl: logoUrl() }}>{children}</BrandProvider>
+      </body>
     </html>
   );
 }
