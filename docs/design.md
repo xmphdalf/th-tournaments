@@ -50,7 +50,7 @@ Put these in `src/app/globals.css` (`@theme`). Never use a hex that isn't a toke
 - Radius: 12px for inputs and rows, 14–16px for cards and buttons, 999px for chips.
 - Buttons are 48–56px high on phone and 44px minimum everywhere.
 
-**Logo:** the built-in mark (a trophy cut out of a rounded square, in brand blue) is `LogoMark` in `src/components/ui/logo.tsx` and `public/logo.svg`. An installation can show its own logo with `APP_LOGO_URL`; the product name comes from `APP_NAME`.
+**Logo:** the built-in mark, "Versus" (two sides joined by one line, one filled and one outlined, cut out of a rounded square), is drawn in `src/lib/brand-mark.ts` and shown by `LogoMark` in the brand colour; the tab icon (`/brand/mark.svg`) follows `APP_BRAND_COLOR` too, and `public/logo.svg` is a static copy in the default blue. An installation can show its own logo with `APP_LOGO_URL`; the product name comes from `APP_NAME`.
 
 ## 3. Words
 

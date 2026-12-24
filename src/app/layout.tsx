@@ -19,7 +19,7 @@ export function generateMetadata(): Metadata {
   return {
     title: appName(),
     description: `${appName()}: ${appTagline()}`,
-    icons: { icon: logoUrl() ?? "/logo.svg" },
+    icons: { icon: logoUrl() ?? "/brand/mark.svg" },
   };
 }
 
