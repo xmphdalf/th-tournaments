@@ -361,7 +361,7 @@ export default async function AdminSignupsPage({
                 <tr key={p.id} className="border-t border-divider align-top">
                   <td className="py-3 pr-3 font-semibold">{p.name}</td>
                   <td className="py-3 pr-3 leading-normal text-muted-2">
-                    {p.games.join(", ") || "Box cricket only"}
+                    {p.games.join(", ") || "Cricket only"}
                   </td>
                   <td className="py-3 pr-3 text-muted-2">{formatWhen(p.submittedAt)}</td>
                   <td className="py-3">
@@ -377,7 +377,7 @@ export default async function AdminSignupsPage({
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-semibold">{p.name}</span>
                   <span className="mt-0.5 block text-[13px] leading-normal text-muted-2">
-                    {p.games.join(", ") || "Box cricket only"}
+                    {p.games.join(", ") || "Cricket only"}
                   </span>
                 </span>
                 <From source={p.source} />

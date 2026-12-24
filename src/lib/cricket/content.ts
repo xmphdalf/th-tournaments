@@ -25,7 +25,7 @@ const content = z.object({
 
 export type CricketContent = { intro: string; cards: CricketCard[]; winners: Winner[] };
 
-/** The line under "Box cricket" when the installation sets none. */
+/** The line under "Cricket" when the installation sets none. */
 export const DEFAULT_INTRO =
   "We’re still building this. While you wait, here’s something to hype you up.";
 const EMPTY: CricketContent = { intro: DEFAULT_INTRO, cards: [], winners: [] };
@@ -37,7 +37,13 @@ export function cricketContent(): CricketContent {
   let value = EMPTY;
   if (raw) {
     try {
-      const text = raw.startsWith("{") ? raw : readFileSync(path.resolve(raw), "utf8");
+      // The file is the installation's, named at run time: nothing for the build to trace.
+      const text = raw.startsWith("{")
+        ? raw
+        : readFileSync(
+            /* turbopackIgnore: true */ path.resolve(/* turbopackIgnore: true */ raw),
+            "utf8",
+          );
       const parsed = content.parse(JSON.parse(text));
       value = {
         intro: parsed.intro ?? DEFAULT_INTRO,

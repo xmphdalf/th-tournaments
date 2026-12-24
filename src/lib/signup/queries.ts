@@ -45,17 +45,24 @@ export async function getSignupTournament(code: string, now = new Date()) {
   if (!SIGNUP_CODE.test(code)) return null;
   const t = await db.tournament.findUnique({
     where: { signupCode: code },
-    select: tournamentSelect,
+    select: {
+      ...tournamentSelect,
+      // Cricket shows on the form, greyed out, while its game is Coming soon: the same rule as
+      // the home page and Manage (24 Dec). It used to follow the ticked sports, which never
+      // include cricket, so the form left it out while everything else counted it.
+      games: { where: { sport: "CRICKET", status: "COMING_SOON" }, select: { id: true } },
+    },
   });
   if (!t) return null;
   const sports = PLAYABLE_SPORTS.filter((s) => t.sports.includes(s)) as PlayableSport[];
+  const { games, ...rest } = t;
   return {
-    ...t,
+    ...rest,
     sports,
     events: eventsFor(t.sports),
     state: signupState(t, now),
     dates: formatDateRange(t.startsOn, t.endsOn),
-    cricketSoon: t.sports.includes("CRICKET"),
+    cricketSoon: games.length > 0,
   };
 }
 

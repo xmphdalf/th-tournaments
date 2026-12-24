@@ -209,7 +209,7 @@ export async function tournamentOverview(tournamentId: string) {
   let noScorerCount = 0;
 
   for (const g of games) {
-    const name = g.sport === "CRICKET" ? "Box cricket" : gameName(g.sport, g.entryType);
+    const name = g.sport === "CRICKET" ? "Cricket" : gameName(g.sport, g.entryType);
     const href = `/admin/games/${g.id}`;
     if (g.status === "COMING_SOON") {
       rows.push({

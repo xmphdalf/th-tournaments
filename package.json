@@ -24,7 +24,8 @@
     "cricket:import": "node --disable-warning=ExperimentalWarning --import tsx scripts/import-cricket-history.ts",
     "db:deploy": "prisma migrate deploy",
     "release": "npm run db:deploy && npm run account:create -- --bootstrap && npm run cricket:import -- --from-env --apply",
-    "test:share-page": "node --import tsx tests/share-page.browser.ts"
+    "test:share-page": "node --import tsx tests/share-page.browser.ts",
+    "test:cricket-page": "node --import tsx tests/cricket-page.browser.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

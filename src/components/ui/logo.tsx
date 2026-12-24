@@ -1,7 +1,7 @@
 "use client";
 
 import { useBrand } from "@/components/brand";
-import { MARK_PATH, MARK_VIEWBOX } from "@/lib/brand-mark";
+import { GLYPH_PATH, GLYPH_VIEWBOX, MARK_PATH, MARK_VIEWBOX } from "@/lib/brand-mark";
 import { cn } from "@/lib/cn";
 
 /**
@@ -30,6 +30,39 @@ export function LogoMark({ className }: { className?: string }) {
       className={cn("flex-none text-brand", className)}
     >
       <path fill="currentColor" fillRule="evenodd" clipRule="evenodd" d={MARK_PATH} />
+    </svg>
+  );
+}
+
+/**
+ * The logo as a faint white watermark on a brand-coloured card: the built-in mark's two sides and
+ * line without the square, or the installation's logo as a white silhouette. Whole, never cut off.
+ */
+export function LogoWatermark({ className }: { className?: string }) {
+  const { logoUrl } = useBrand();
+  if (logoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={logoUrl}
+        alt=""
+        aria-hidden="true"
+        data-watermark=""
+        className={cn(
+          "pointer-events-none flex-none object-contain brightness-0 invert",
+          className,
+        )}
+      />
+    );
+  }
+  return (
+    <svg
+      viewBox={GLYPH_VIEWBOX}
+      aria-hidden="true"
+      data-watermark=""
+      className={cn("pointer-events-none flex-none text-white", className)}
+    >
+      <path fill="currentColor" fillRule="evenodd" clipRule="evenodd" d={GLYPH_PATH} />
     </svg>
   );
 }

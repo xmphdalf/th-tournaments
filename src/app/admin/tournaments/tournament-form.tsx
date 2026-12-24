@@ -423,10 +423,23 @@ export function TournamentForm({
               </label>
             );
           })}
+          {/* Every tournament has cricket, coming soon (it's made with the tournament and counts
+              who's interested), so it shows ticked and can't be unticked, like a running sport. */}
           <label className="flex h-12 items-center gap-3 rounded-xl border border-border bg-surface px-3.5 text-[15px] font-semibold text-muted md:h-[52px] md:px-4">
-            <input type="checkbox" disabled className="size-5 accent-brand" />
-            Box cricket
-            <span className="ml-auto text-[12.5px] font-medium text-muted md:text-[13px]">
+            <input
+              type="checkbox"
+              checked
+              disabled
+              readOnly
+              aria-label="Cricket"
+              aria-describedby="kind-CRICKET"
+              className="size-5 accent-brand"
+            />
+            Cricket
+            <span
+              id="kind-CRICKET"
+              className="ml-auto text-[12.5px] font-medium text-muted md:text-[13px]"
+            >
               <span className="md:hidden">Soon</span>
               <span className="hidden md:inline">Coming soon</span>
             </span>
@@ -658,7 +671,7 @@ export function TournamentForm({
                 <div className="rounded-[14px] bg-surface px-4 py-3.5 text-[13.5px] leading-[1.6] text-muted-2 md:hidden">
                   <b className="text-ink">Matched:</b> {matched}.
                   {preview.columnMap.some((c) => c.field === "cricketOwner") &&
-                    " The box cricket question is saved for later."}
+                    " The cricket question is saved for later."}
                 </div>
                 <div className="hidden rounded-[14px] bg-surface px-5 py-[18px] md:block">
                   <div className="mb-2.5 text-[14px] font-bold">Form questions we matched</div>
@@ -815,7 +828,7 @@ function Summary({
     if (e === "CRICKET") {
       return {
         e,
-        name: "Box cricket",
+        name: "Cricket",
         n: `${signedUp} interested`,
         ready: `Saved for later · ${preview.cricketOwners} want to own a team`,
         readyShort: "Saved for later",

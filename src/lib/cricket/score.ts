@@ -1,4 +1,4 @@
-import { THIS_YEAR, type CricketCard } from "./cards";
+import type { CricketCard } from "./cards";
 import type { HistoryPlayer } from "./history";
 
 /** The numbers the score card needs, from the CricketPlayer table. */
@@ -80,6 +80,6 @@ export function scoreCard(player: ScorePlayer | null, name = "Score"): CricketCa
     big: String(player.rating),
     unit,
     stats,
-    foot: `Play in ${THIS_YEAR} and it moves.`,
+    foot: "Play again and it moves.",
   };
 }

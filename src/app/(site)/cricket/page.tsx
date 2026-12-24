@@ -67,7 +67,7 @@ export default async function CricketPage() {
             <div className="min-w-0 flex-[1_1_320px]">
               <div className="flex flex-wrap items-center gap-2.5 md:gap-3">
                 <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] md:text-[32px]">
-                  Box cricket
+                  Cricket
                 </h1>
                 <span className="inline-flex h-6 items-center rounded-full bg-brand-tint px-[9px] text-[12px] font-bold text-brand-dark md:h-[26px] md:px-2.5 md:text-[12.5px]">
                   Coming soon
@@ -81,8 +81,8 @@ export default async function CricketPage() {
         </div>
 
         <section
-          aria-label="Did you know"
-          aria-roledescription="carousel"
+          aria-label={cards.length ? "Did you know" : "Your score"}
+          aria-roledescription={cards.length ? "carousel" : undefined}
           className="flex flex-col px-5 md:px-0"
         >
           <CricketCardSlider

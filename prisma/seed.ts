@@ -461,7 +461,7 @@ async function main() {
   };
   for (const [g, ps] of Object.entries(pbPairs)) for (const p of ps) await entry("g-pb-d", p, g);
 
-  // Box cricket: 24 interested, 6 would own a team.
+  // Cricket: 24 interested, 6 would own a team.
   const cricket = [
     "Kunal",
     "Ananya",

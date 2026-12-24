@@ -1,8 +1,9 @@
 import { cn } from "@/lib/cn";
-import { LogoMark } from "@/components/ui/logo";
+import { LogoWatermark } from "@/components/ui/logo";
 import type { Ball, CricketCard as Card } from "@/lib/cricket/cards";
 
 // Mock: CricketCard.dc.html. Below md it's the "compact" tweak (phone), from md up the full card.
+// A card is as tall as what it holds (24 Dec): the slider's box follows the card on show.
 
 function BallDot({ t }: { t: Ball }) {
   const look =
@@ -21,7 +22,7 @@ function BallDot({ t }: { t: Ball }) {
   return (
     <span
       className={cn(
-        "flex size-[34px] flex-none items-center justify-center rounded-full font-extrabold md:size-10",
+        "flex size-8 flex-none items-center justify-center rounded-full font-extrabold md:size-10",
         look,
       )}
     >
@@ -38,12 +39,13 @@ export function CricketCard({ card }: { card: Card }) {
   return (
     <article
       className={cn(
-        "relative flex flex-col gap-[18px] overflow-hidden rounded-[24px] p-6 tabular-nums md:min-h-[400px] md:gap-[22px] md:rounded-[28px] md:p-10",
+        "relative flex flex-col gap-[18px] overflow-hidden rounded-[24px] p-6 tabular-nums md:gap-[22px] md:rounded-[28px] md:p-10",
         mine ? "bg-brand text-white" : "bg-surface text-ink",
       )}
     >
       {mine && (
-        <LogoMark className="pointer-events-none absolute -top-10 -right-[50px] h-[287px] w-[260px] text-white opacity-[0.08]" />
+        // Bottom right, beside the last line (which leaves it room), so it never sits behind words.
+        <LogoWatermark className="absolute right-6 bottom-6 h-[38px] w-[88px] opacity-[0.16] md:right-10 md:bottom-10 md:h-[86px] md:w-[200px]" />
       )}
 
       <div className="relative flex flex-wrap items-center justify-between gap-2">
@@ -105,13 +107,18 @@ export function CricketCard({ card }: { card: Card }) {
       {card.balls && (
         <div className="relative flex flex-col gap-2.5">
           {card.balls.map((o, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-2">
+            // Phone: the over's name above its balls, so up to 8 balls fit on one row.
+            <div key={i} className="flex flex-col gap-1.5 md:flex-row md:items-center md:gap-2">
               {o.label && (
-                <span className="w-16 text-[13px] font-semibold text-muted">{o.label}</span>
+                <span className="text-[13px] font-semibold text-muted md:w-16 md:flex-none">
+                  {o.label}
+                </span>
               )}
-              {o.b.map((t, j) => (
-                <BallDot key={j} t={t} />
-              ))}
+              <span data-over="" className="flex flex-wrap gap-1.5 md:gap-2">
+                {o.b.map((t, j) => (
+                  <BallDot key={j} t={t} />
+                ))}
+              </span>
             </div>
           ))}
         </div>
@@ -222,9 +229,16 @@ export function CricketCard({ card }: { card: Card }) {
         </ul>
       )}
 
-      <span className="flex-1" aria-hidden="true" />
       {card.foot && (
-        <p className={cn("relative m-0 text-[14px] leading-normal", sub)}>{card.foot}</p>
+        <p
+          className={cn(
+            "relative m-0 text-[14px] leading-normal",
+            sub,
+            mine && "pr-[104px] md:pr-[224px]",
+          )}
+        >
+          {card.foot}
+        </p>
       )}
     </article>
   );

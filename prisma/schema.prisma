@@ -280,7 +280,7 @@ enum ScoringMode {
   DETAILED
 }
 
-/// One sport with one entry type. The name is derived ("Table Tennis singles", "Box cricket").
+/// One sport with one entry type. The name is derived ("Table Tennis singles", "Cricket").
 model Game {
   id                 String      @id @default(cuid())
   tournamentId       String

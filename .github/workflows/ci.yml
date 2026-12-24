@@ -35,3 +35,5 @@ jobs:
       # The view-only link in a real browser: same as the mocks, PDFs, CSVs and every state.
       - run: npx playwright-core install --with-deps chromium
       - run: npm run test:share-page
+      # The cricket page with no cards and with many, at three widths, and cricket in the forms.
+      - run: npm run test:cricket-page

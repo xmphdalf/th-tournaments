@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CricketCard } from "@/components/site/cricket-card";
 import { cn } from "@/lib/cn";
 import {
@@ -11,11 +11,13 @@ import {
   type CricketCard as Card,
 } from "@/lib/cricket/cards";
 
-// The hype cards as a slider (requirements §13, 17 Dec): a new card every 10 seconds, the
-// box as tall as the tallest card so nothing below moves, < and > with a "3 / 20" count and a
-// pause button, swipe on phones. It opens on the viewer's own score card on a first visit,
-// later on a card they haven't seen. It stops while hovered, touched or focused from the
-// keyboard and while the tab is hidden, and doesn't move by itself with reduced motion.
+// The hype cards as a slider (requirements §13, 17 Dec): a new card every 10 seconds, < and >
+// with a "3 / 20" count and a pause button, swipe on phones. It opens on the viewer's own score
+// card on a first visit, later on a card they haven't seen. It stops while hovered, touched or
+// focused from the keyboard and while the tab is hidden, and doesn't move by itself with reduced
+// motion. Since 24 Dec the box is as tall as the card on show, not the tallest card, and the
+// controls sit above it so they stay put as it changes. With one card there's nothing to move
+// to: no controls, and it never turns by itself.
 
 const KEY = "cricket-cards";
 const INTERVAL = 10_000;
@@ -78,8 +80,8 @@ export function CricketCardSlider({
   year: number;
 }) {
   const all = useMemo(() => [mine, ...deck].map((c) => withYear(c, year)), [mine, deck, year]);
-  // Until the browser has picked the order, the cards render hidden in a fixed order so the
-  // box already has its final height.
+  // Until the browser has picked the order, only the first card renders, hidden, so the box
+  // already has that card's height (the viewer's own card, which a first visit opens on).
   const [cards, setCards] = useState<Card[] | null>(null);
   const [index, setIndex] = useState(0);
   // The viewer's own pause or play; until they press it, reduced motion decides.
@@ -131,6 +133,7 @@ export function CricketCardSlider({
   }, []);
 
   const count = cards?.length ?? all.length;
+  const several = count > 1;
   const stopped = paused ?? reduced;
 
   /** Where slide `i` starts in the track. */
@@ -187,7 +190,20 @@ export function CricketCardSlider({
     }
   };
 
-  const playing = !!cards && !stopped && !hover && !touch && !focus && !hidden;
+  const playing = !!cards && several && !stopped && !hover && !touch && !focus && !hidden;
+
+  // The box's height: the card on show. Measured again whenever that card's size changes
+  // (a narrower window, a font loading).
+  const [height, setHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const slide = track.current?.children[index] as HTMLElement | undefined;
+    if (!slide) return;
+    const measure = () => setHeight(slide.offsetHeight);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(slide);
+    return () => watch.disconnect();
+  }, [index, cards]);
 
   useEffect(() => {
     if (!playing) return;
@@ -202,7 +218,7 @@ export function CricketCardSlider({
     saveMemory(memory.current);
   }, [cards, index]);
 
-  const shown = cards ?? all;
+  const shown = cards ?? all.slice(0, 1);
   return (
     <div
       className="flex flex-col gap-1.5 md:gap-2"
@@ -213,7 +229,61 @@ export function CricketCardSlider({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocus(false);
       }}
     >
-      <div className="relative">
+      {several && (
+        <div data-controls="" className="flex items-center justify-between gap-3">
+          <p className="m-0 text-[13px] leading-[1.4] text-muted">
+            {stopped ? "Paused. Use the arrows to see more." : "A new card every 10 seconds."}
+          </p>
+          <div className="-mr-1 flex flex-none items-center">
+            <Control label="Previous card" onClick={() => move(-1)}>
+              &lt;
+            </Control>
+            <span className="min-w-[52px] text-center text-[13px] font-semibold text-muted-2 tabular-nums">
+              {index + 1} / {count}
+            </span>
+            <Control label="Next card" onClick={() => move(1)}>
+              &gt;
+            </Control>
+            <Control
+              label={stopped ? "Play cards" : "Pause cards"}
+              onClick={() => {
+                setPaused(!stopped);
+                setNudge((n) => n + 1);
+              }}
+            >
+              {stopped ? (
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M7 4.5v15l13-7.5z" />
+                </svg>
+              ) : (
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
+                </svg>
+              )}
+            </Control>
+          </div>
+        </div>
+      )}
+      <div
+        data-cards-box=""
+        className={cn(
+          "relative overflow-hidden",
+          cards && !reduced && "transition-[height] duration-200",
+        )}
+        style={height === null ? undefined : { height }}
+      >
         {!cards && (
           <div
             aria-busy="true"
@@ -235,7 +305,7 @@ export function CricketCardSlider({
           onTouchCancel={() => setTouch(false)}
           aria-live={playing ? "off" : "polite"}
           className={cn(
-            "relative flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+            "relative flex items-start snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
             "transition-opacity duration-150",
             !cards && "invisible",
             fading && "opacity-0",
@@ -246,58 +316,13 @@ export function CricketCardSlider({
               key={card.id}
               role="group"
               aria-roledescription="slide"
-              aria-label={`${i + 1} of ${count}`}
+              aria-label={several ? `${i + 1} of ${count}` : undefined}
               aria-hidden={i !== index}
               className="grid w-full flex-none snap-start"
             >
               <CricketCard card={card} />
             </div>
           ))}
-        </div>
-      </div>
-      <div className="flex items-center justify-between gap-3">
-        <p className="m-0 text-[13px] leading-[1.4] text-muted">
-          {stopped ? "Paused. Use the arrows to see more." : "A new card every 10 seconds."}
-        </p>
-        <div className="-mr-1 flex flex-none items-center">
-          <Control label="Previous card" onClick={() => move(-1)}>
-            &lt;
-          </Control>
-          <span className="min-w-[52px] text-center text-[13px] font-semibold text-muted-2 tabular-nums">
-            {index + 1} / {count}
-          </span>
-          <Control label="Next card" onClick={() => move(1)}>
-            &gt;
-          </Control>
-          <Control
-            label={stopped ? "Play cards" : "Pause cards"}
-            onClick={() => {
-              setPaused(!stopped);
-              setNudge((n) => n + 1);
-            }}
-          >
-            {stopped ? (
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d="M7 4.5v15l13-7.5z" />
-              </svg>
-            ) : (
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
-              </svg>
-            )}
-          </Control>
         </div>
       </div>
     </div>

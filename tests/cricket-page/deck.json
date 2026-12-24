@@ -1,0 +1,96 @@
+{
+  "cards": [
+    {
+      "id": "short",
+      "chip": "Did you know?",
+      "meta": "All years",
+      "big": "9",
+      "unit": "sixes in one over",
+      "who": "Sam Norwood · Blue Comets"
+    },
+    {
+      "id": "bars",
+      "chip": "Did you know?",
+      "meta": "2022 to {year}",
+      "big": "1,204",
+      "unit": "sixes, the most ever",
+      "bars": [
+        { "l": "Sam Norwood", "v": "88", "p": 100 },
+        { "l": "Ava Reyes", "v": "61", "p": 69 },
+        { "l": "Leo Kent", "v": "40", "p": 45 }
+      ],
+      "foot": "Counted from every league and final."
+    },
+    {
+      "id": "overs",
+      "chip": "Moment",
+      "meta": "2024 final",
+      "big": "1",
+      "unit": "run in two overs, with 4 wickets",
+      "who": "Max Rowe · Red Rockets",
+      "balls": [
+        { "label": "Over 3", "b": ["0", "wd", "0", "W", "RO", "0", "wd", "W"] },
+        { "label": "Over 5", "b": ["0", "0", "W", "6", "0", "W"] }
+      ],
+      "foot": "Two wides, so eight balls in the first over."
+    },
+    {
+      "id": "list",
+      "chip": "Moment",
+      "meta": "2025",
+      "head": "Lost by 40. Then won the title.",
+      "who": "Blue Comets vs Red Rockets",
+      "list": [
+        { "l": "League", "r": "Red Rockets won by 40 runs" },
+        { "l": "Final", "r": "Blue Comets won by 3 wickets" }
+      ]
+    },
+    {
+      "id": "race",
+      "chip": "Race for three",
+      "meta": "{year}",
+      "head": "Nobody has won three titles.",
+      "race": [
+        { "n": "Sam Norwood", "t": ["2022 Blue Comets", "2024 Blue Comets"] },
+        { "n": "Ava Reyes", "t": ["2023 Green Hornets", "2025 Red Rockets"] },
+        { "n": "Ivy Zhou", "t": ["2022 Blue Comets", "2023 Green Hornets"] }
+      ],
+      "next": "{year}?",
+      "foot": "Next season decides who gets there first."
+    },
+    {
+      "id": "duel",
+      "chip": "Moment",
+      "meta": "2023 final",
+      "head": "Two hundreds in one final.",
+      "duel": [
+        { "n": "Sam Norwood", "s": "104*", "sub": "38 balls · Blue Comets" },
+        { "n": "Ava Reyes", "s": "101", "sub": "41 balls · Green Hornets" }
+      ]
+    },
+    {
+      "id": "scale",
+      "chip": "What is the Score?",
+      "meta": "Every season",
+      "head": "One number, built from every ball.",
+      "scale": true,
+      "points": ["Runs, wickets and catches count.", "Recent seasons count more."],
+      "foot": "The top score so far is 97."
+    }
+  ],
+  "winners": [
+    {
+      "year": "2023",
+      "team": "Green Hornets",
+      "result": "Beat Blue Comets by 12 runs",
+      "potm": "Ava Reyes"
+    },
+    { "year": "2024", "team": "Blue Comets", "result": "Beat Red Rockets by 5 wickets" },
+    {
+      "year": "2025",
+      "team": "Red Rockets",
+      "result": "Beat Blue Comets by 2 runs",
+      "potm": "Max Rowe"
+    }
+  ]
+}

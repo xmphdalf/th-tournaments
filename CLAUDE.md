@@ -1,6 +1,6 @@
 # Tournaments
 
-A neutral, self-hosted app for running sports tournaments: Table Tennis, Carrom, Foosball and Pickleball. Box cricket is coming later. It names no organisation: each installation brings its name, logo, colour, email domain and time zone through its environment (`src/lib/config.ts`, `.env.example`).
+A neutral, self-hosted app for running sports tournaments: Table Tennis, Carrom, Foosball and Pickleball. Cricket is coming later. It names no organisation: each installation brings its name, logo, colour, email domain and time zone through its environment (`src/lib/config.ts`, `.env.example`).
 
 ## Read first
 

@@ -253,7 +253,9 @@ describe("the current year on the cricket cards", () => {
       2026,
     );
     expect(race).toMatchObject({ meta: "2026", next: "2026?" });
-    expect(withYear(scoreCard(player({})), 2026).foot).toBe("Play in 2026 and it moves.");
+    // The score card's last line names no year, so it never goes out of date (24 Dec).
+    expect(withYear(scoreCard(player({})), 2026).foot).toBe("Play again and it moves.");
+    expect(scoreCard(player({})).foot).not.toMatch(/\d{4}|\{year\}/);
   });
 
   it("leaves no fixed 2027 or unfilled year on any card", () => {

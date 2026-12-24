@@ -24,6 +24,18 @@ export const MARK_PATH = [
   circle(96, 70, 13),
 ].join("");
 
+/**
+ * The two sides and the line on their own, without the square: for a watermark, where the square
+ * would show as a pale block. The box fits them exactly (x 26 to 115, y 51 to 89).
+ */
+export const GLYPH_VIEWBOX = "26 51 89 38";
+export const GLYPH_PATH = [
+  circle(44, 70, 18),
+  "M62 67H77V73H62Z",
+  circle(96, 70, 19),
+  circle(96, 70, 13),
+].join("");
+
 /** The mark as a standalone SVG file in one colour (the favicon). */
 export function markSvg(color: string, size = 64): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${MARK_VIEWBOX}"><path fill="${color}" fill-rule="evenodd" d="${MARK_PATH}"/></svg>`;
