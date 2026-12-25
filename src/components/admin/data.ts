@@ -5,7 +5,13 @@ import type { EntryType } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { computeStandings } from "@/lib/standings";
 import { formatCalendarDate, formatTime, localDayKey } from "@/lib/format";
-import { gameName, PLAYABLE_SPORTS, SPORT_ENTRY_TYPES, SPORT_NAME } from "@/lib/games";
+import {
+  gameName,
+  PLAYABLE_SPORTS,
+  SPORT_ENTRY_TYPES,
+  SPORT_NAME,
+  isParkedCricket,
+} from "@/lib/games";
 import { eventOf } from "@/lib/import/plan";
 import { mutualPairs, type EventKey } from "@/lib/import/registrations";
 import { openTournament } from "@/lib/tournament-rules";
@@ -22,9 +28,9 @@ import {
 } from "./names";
 
 const person = { select: { name: true } } as const;
-const entrySelect = { select: { id: true, members: { select: { person } } } } as const;
+const entrySelect = { select: { id: true, name: true, members: { select: { person } } } } as const;
 const entryWithIds = {
-  select: { id: true, members: { select: { personId: true, person } } },
+  select: { id: true, name: true, members: { select: { personId: true, person } } },
 } as const;
 
 /** The tournament the admin works on: the one that isn't over yet, else the latest. */
@@ -209,26 +215,10 @@ export async function tournamentOverview(tournamentId: string) {
   let noScorerCount = 0;
 
   for (const g of games) {
-    const name = g.sport === "CRICKET" ? "Cricket" : gameName(g.sport, g.entryType);
+    const name = gameName(g.sport, g.entryType);
     const href = `/admin/games/${g.id}`;
-    if (g.status === "COMING_SOON") {
-      rows.push({
-        id: g.id,
-        sport: g.sport,
-        name,
-        status: g.status,
-        format: "Coming soon",
-        players: `${g._count.registrations} interested`,
-        playersPhone: `${g._count.registrations} interested`,
-        progress: "Not started",
-        progressPhone: "Coming soon",
-        pct: 0,
-        scorers: "—",
-        cta: null,
-        phoneHref: "/cricket",
-      });
-      continue;
-    }
+    // Left from before cricket was built: the tournament never ticked cricket (25 Dec).
+    if (isParkedCricket(g)) continue;
     if (g.status === "NOT_SET_UP") {
       const regs = await registrationsFor(g.id);
       const n = registeredCount(g.entryType, regs);
@@ -485,6 +475,7 @@ const matchSelect = {
       id: true,
       group: true,
       withdrawnAt: true,
+      name: true,
       members: { select: { personId: true, person } },
     },
   },
@@ -493,6 +484,7 @@ const matchSelect = {
       id: true,
       group: true,
       withdrawnAt: true,
+      name: true,
       members: { select: { personId: true, person } },
     },
   },
@@ -552,6 +544,7 @@ async function levelTies(gameId: string) {
         group: true,
         withdrawnAt: true,
         replacesId: true,
+        name: true,
         members: { select: { person: { select: { name: true } } } },
       },
     }),

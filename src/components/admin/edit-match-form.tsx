@@ -7,6 +7,8 @@ import { cn } from "@/lib/cn";
 import { NAME_FIT } from "@/components/ui/fit";
 import { WhenPicker } from "@/components/ui/when-picker";
 import { listLabels } from "./names";
+import { CricketResult, draftOf, inningsOf, type CricketDraft } from "./cricket-result";
+import type { InningsSummary } from "@/lib/scoring/cricket";
 
 type Game = { a: string; b: string };
 
@@ -22,6 +24,8 @@ export function EditMatchForm(props: {
   /** Carrom scored by picking the winner: each round is 1–0. */
   pickWinner?: boolean;
   games: { a: number; b: number }[];
+  /** Cricket: the saved innings totals; the result is runs, wickets and overs, not rounds. */
+  cricket?: { innings: InningsSummary[] } | null;
   when: string;
   /** The match's time as an ISO instant, for the calendar. */
   at: string | null;
@@ -44,6 +48,11 @@ export function EditMatchForm(props: {
     [props.bestOf, props.games],
   );
   const [games, setGames] = useState<Game[]>(start);
+  const cricketStart = useMemo(
+    () => (props.cricket ? draftOf(props.cricket.innings) : null),
+    [props.cricket],
+  );
+  const [cricket, setCricket] = useState<CricketDraft | null>(cricketStart);
   const [when, setWhen] = useState(props.when);
   const [venue, setVenue] = useState(props.venue);
   // A scorer who now plays in the match can't keep it: start from "—" so a new one is picked.
@@ -54,7 +63,13 @@ export function EditMatchForm(props: {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const touched = games.some((g, i) => g.a !== start[i]!.a || g.b !== start[i]!.b);
+  const cricketTouched =
+    !!cricket && !!cricketStart && JSON.stringify(cricket) !== JSON.stringify(cricketStart);
+  const touched = cricket
+    ? cricketTouched
+    : games.some((g, i) => g.a !== start[i]!.a || g.b !== start[i]!.b);
+  const read = useMemo(() => (cricket ? inningsOf(cricket) : null), [cricket]);
+  const innings = read && "innings" in read ? read.innings : null;
   const filled = useMemo(
     () =>
       games
@@ -67,7 +82,8 @@ export function EditMatchForm(props: {
     if (!touched || withdrew) return;
     let live = true;
     const t = setTimeout(() => {
-      previewMatchEdit(props.matchId, filled)
+      if (cricket && !innings) return setPreview(null);
+      previewMatchEdit(props.matchId, cricket ? [] : filled, innings)
         .then((p) => live && setPreview(p))
         .catch(() => live && setPreview(null));
     }, 250);
@@ -75,7 +91,7 @@ export function EditMatchForm(props: {
       live = false;
       clearTimeout(t);
     };
-  }, [filled, touched, withdrew, props.matchId]);
+  }, [filled, innings, cricket, touched, withdrew, props.matchId]);
 
   // Warn (don't block) when the new time or place is already taken (#34).
   const [clash, setClash] = useState<string | null>(null);
@@ -108,12 +124,17 @@ export function EditMatchForm(props: {
   function save() {
     setError(null);
     startTransition(async () => {
+      if (cricket && touched && !withdrew && read && "problem" in read) {
+        setError(read.problem);
+        return;
+      }
       const result = await saveMatchEdit({
         matchId: props.matchId,
         when,
         venue,
         scorerId,
-        games: touched && !withdrew ? filled : null,
+        games: touched && !withdrew && !cricket ? filled : null,
+        innings: touched && !withdrew && cricket ? innings : null,
         withdrew,
       });
       if (result?.error) setError(result.error);
@@ -189,44 +210,65 @@ export function EditMatchForm(props: {
           <h3 id="res" className="m-0 text-base font-bold">
             Result
           </h3>
-          {props.pickWinner && (
+          {cricket && cricketStart && (
+            <CricketResult
+              names={props.names}
+              draft={cricket}
+              start={cricketStart}
+              onChange={(d) => {
+                setCricket(d);
+                setWithdrew(null);
+              }}
+            />
+          )}
+          {touched &&
+            !withdrew &&
+            cricket &&
+            (read && "problem" in read ? read.problem : shown?.problem) && (
+              <p role="status" className="m-0 text-[13.5px] text-muted">
+                {read && "problem" in read ? read.problem : shown?.problem}
+              </p>
+            )}
+          {!cricket && props.pickWinner && (
             <p id="pick-hint" className="m-0 -mt-1 text-[13px] text-muted">
               The scorer picks each round&apos;s winner, so a round is 1–0.
             </p>
           )}
-          <div className="tabular grid grid-cols-[64px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2 md:grid-cols-[70px_minmax(0,1fr)_minmax(0,1fr)] md:gap-x-3">
-            <span />
-            <span className="text-[13px] leading-tight font-semibold [overflow-wrap:anywhere] text-muted">
-              {props.names.a}
-            </span>
-            <span className="text-[13px] leading-tight font-semibold [overflow-wrap:anywhere] text-muted">
-              {props.names.b}
-            </span>
-            {games.map((g, i) => (
-              <div key={i} className="contents">
-                <span className="text-[13.5px] text-muted md:text-sm">Round {i + 1}</span>
-                {(["a", "b"] as const).map((side) => (
-                  <input
-                    key={side}
-                    type="number"
-                    min={0}
-                    max={props.pickWinner ? 1 : undefined}
-                    aria-describedby={props.pickWinner ? "pick-hint" : undefined}
-                    inputMode="numeric"
-                    value={g[side]}
-                    aria-label={`Round ${i + 1} ${side === "a" ? props.names!.a : props.names!.b}`}
-                    onChange={(e) => setGame(i, side, e.target.value)}
-                    className={cn(
-                      "h-11 min-w-0 rounded-[10px] bg-white px-2.5 text-base font-semibold text-ink md:px-3",
-                      g.a !== start[i]!.a || g.b !== start[i]!.b
-                        ? "border-2 border-brand"
-                        : "border border-border-strong",
-                    )}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
+          {!cricket && (
+            <div className="tabular grid grid-cols-[64px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2 md:grid-cols-[70px_minmax(0,1fr)_minmax(0,1fr)] md:gap-x-3">
+              <span />
+              <span className="text-[13px] leading-tight font-semibold [overflow-wrap:anywhere] text-muted">
+                {props.names.a}
+              </span>
+              <span className="text-[13px] leading-tight font-semibold [overflow-wrap:anywhere] text-muted">
+                {props.names.b}
+              </span>
+              {games.map((g, i) => (
+                <div key={i} className="contents">
+                  <span className="text-[13.5px] text-muted md:text-sm">Round {i + 1}</span>
+                  {(["a", "b"] as const).map((side) => (
+                    <input
+                      key={side}
+                      type="number"
+                      min={0}
+                      max={props.pickWinner ? 1 : undefined}
+                      aria-describedby={props.pickWinner ? "pick-hint" : undefined}
+                      inputMode="numeric"
+                      value={g[side]}
+                      aria-label={`Round ${i + 1} ${side === "a" ? props.names!.a : props.names!.b}`}
+                      onChange={(e) => setGame(i, side, e.target.value)}
+                      className={cn(
+                        "h-11 min-w-0 rounded-[10px] bg-white px-2.5 text-base font-semibold text-ink md:px-3",
+                        g.a !== start[i]!.a || g.b !== start[i]!.b
+                          ? "border-2 border-brand"
+                          : "border border-border-strong",
+                      )}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
           {shown && (shown.changesWinner || resets.length > 0) && (
             <div
               role="alert"
@@ -283,8 +325,9 @@ export function EditMatchForm(props: {
           {withdrew && props.names && (
             <p role="status" className="m-0 rounded-xl bg-surface px-4 py-3 text-sm text-ink-2">
               <b className="text-ink">What changes:</b> a walkover to{" "}
-              <b className="text-ink">{withdrew === "A" ? props.names.b : props.names.a}</b>, with
-              no rounds played. A walkover counts as a win (2 pts).
+              <b className="text-ink">{withdrew === "A" ? props.names.b : props.names.a}</b>, with{" "}
+              {cricket ? "no balls bowled" : "no rounds played"}. A walkover counts as a win (2
+              pts).
             </p>
           )}
         </section>

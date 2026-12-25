@@ -142,21 +142,22 @@ export function RetirePanel({
   onPick,
   onCancel,
   className = PANEL_EDGE,
+  hint = "The other player wins the match.",
 }: {
   nameA: string;
   nameB: string;
   onPick: (side: Side) => void;
   onCancel: () => void;
   className?: string;
+  /** Cricket: "The other team wins the match." */
+  hint?: string;
 }) {
   const pick =
     "h-[52px] touch-manipulation rounded-[14px] border border-border-strong bg-white text-[16px] font-semibold text-ink md:min-w-40";
   return (
     <div className={cn(panel, "gap-3 bg-surface md:gap-3.5", className)}>
       <span className="text-[20px] font-bold md:text-[26px]">Who can&apos;t continue?</span>
-      <span className="mb-2 text-[14px] text-muted md:mb-0 md:text-[15px]">
-        The other player wins the match.
-      </span>
+      <span className="mb-2 text-[14px] text-muted md:mb-0 md:text-[15px]">{hint}</span>
       <div className="contents md:mt-2 md:flex md:gap-2.5">
         <button type="button" onClick={() => onPick("A")} className={pick}>
           {nameA}

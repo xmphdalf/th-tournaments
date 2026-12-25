@@ -23,11 +23,40 @@ import {
 const side = z.enum(["A", "B"]);
 const mode = z.enum(["SIMPLE", "DETAILED"]);
 const game = z.object({ a: z.number().int().min(0), b: z.number().int().min(0) });
+const person = z.string().min(1).max(64);
+
+/** One cricket delivery. The cricket rules (src/lib/scoring/cricket.ts) check the rest. */
+const ball = z.object({
+  type: z.literal("BALL"),
+  runs: z.number().int().min(0).max(7),
+  extra: z.enum(["WD", "NB", "B", "LB"]).optional(),
+  extraRuns: z.number().int().min(0).max(7).optional(),
+  wicket: z
+    .object({
+      kind: z.enum(["BOWLED", "CAUGHT", "LBW", "RUN_OUT", "STUMPED", "HIT_WICKET", "OUT"]),
+      out: z.enum(["STRIKER", "NON_STRIKER"]).optional(),
+      fielder: person.optional(),
+    })
+    .optional(),
+  striker: person.optional(),
+  nonStriker: person.optional(),
+  bowler: person.optional(),
+});
+
+/** An admin's cricket result: each innings' totals, in batting order. */
+const inningsSummary = z.object({
+  batting: side,
+  runs: z.number().int().min(0).max(999),
+  wickets: z.number().int().min(0).max(15),
+  balls: z.number().int().min(0).max(600),
+});
 
 /** Body of POST /api/matches/:matchId/events. One scorer action = one append-only MatchEvent. */
 export const EventInput = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("START"), mode, first: side.optional() }),
+  // Cricket: `first` bats first, `toss` won the toss.
+  z.object({ type: z.literal("START"), mode, first: side.optional(), toss: side.optional() }),
   z.object({ type: z.literal("POINT"), side }),
+  ball,
   z.object({
     type: z.literal("ROUND"),
     winner: side,
@@ -82,11 +111,39 @@ export const AdminEventInput = z.discriminatedUnion("type", [
     games: z.array(game),
     winner: side,
     resetMatchIds: z.array(z.string()),
+    innings: z.array(inningsSummary).max(12).optional(),
   }),
   /** Clears the result; the reducer ignores everything before this event. */
   z.object({ type: z.literal("RESET") }),
 ]);
 export type AdminEventInput = z.infer<typeof AdminEventInput>;
+
+/** What the reducer knows about a match: its sport, rules, and for cricket each team's squad. */
+export function matchInfoOf(match: {
+  bestOf: number;
+  rules: unknown;
+  entryAId: string | null;
+  entryBId: string | null;
+  game: { sport: string };
+  entryA?: { members: { personId: string }[] } | null;
+  entryB?: { members: { personId: string }[] } | null;
+}): MatchInfo {
+  const sport = match.game.sport as Sport;
+  return {
+    sport,
+    bestOf: match.bestOf,
+    rules: matchRulesOf(sport, match.rules),
+    bothSidesKnown: !!match.entryAId && !!match.entryBId,
+    ...(sport === "CRICKET"
+      ? {
+          teams: {
+            A: match.entryA?.members.map((m) => m.personId) ?? [],
+            B: match.entryB?.members.map((m) => m.personId) ?? [],
+          },
+        }
+      : {}),
+  };
+}
 
 /** A stored UNDO carries the seq it takes back. */
 const StoredUndo = z.object({ type: z.literal("UNDO"), undoesSeq: z.number().int().min(1) });
@@ -152,19 +209,15 @@ export async function appendMatchEvent(
       score: true,
       game: { select: { sport: true, tournament: { select: { endedAt: true } } } },
       events: { orderBy: { seq: "asc" } },
+      entryA: { select: { name: true, members: { select: { personId: true } } } },
+      entryB: { select: { name: true, members: { select: { personId: true } } } },
     },
   });
-  if (match.game.sport === "CRICKET") throw new ScoringError("Cricket isn't scored here.");
   // An ended tournament is read-only (requirements §2); Reopen it to change a match.
   if (match.game.tournament.endedAt) {
     throw new ScoringError("This tournament has ended. Reopen it to change its matches.");
   }
-  const info: MatchInfo = {
-    sport: match.game.sport as Sport,
-    bestOf: match.bestOf,
-    rules: matchRulesOf(match.game.sport as Sport, match.rules),
-    bothSidesKnown: !!match.entryAId && !!match.entryBId,
-  };
+  const info = matchInfoOf(match);
   const events = match.events.map(toReducerEvent);
   const seq = (match.events.at(-1)?.seq ?? 0) + 1;
   const at = new Date();

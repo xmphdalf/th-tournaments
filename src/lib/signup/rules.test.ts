@@ -89,11 +89,12 @@ describe("group chat message", () => {
 });
 
 describe("events and names", () => {
-  it("offers both kinds for Table Tennis and Carrom, and no cricket", () => {
+  it("offers both kinds for Table Tennis and Carrom, and one cricket row", () => {
     expect(eventsFor(["TABLE_TENNIS", "PICKLEBALL", "CRICKET"])).toEqual([
       "TT_SINGLES",
       "TT_DOUBLES",
       "PICKLEBALL_DOUBLES",
+      "CRICKET",
     ]);
     expect(eventsFor(["FOOSBALL"])).toEqual(["FOOSBALL_SINGLES", "FOOSBALL_DOUBLES"]);
     expect(firstName("Rohan Mehta")).toBe("Rohan");

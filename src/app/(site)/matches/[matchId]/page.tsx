@@ -7,7 +7,7 @@ import { MatchChip } from "@/components/ui/chip";
 import { calendarLinks, type CalendarLinks } from "@/lib/calendar-links";
 import { cn } from "@/lib/cn";
 import { requireSession } from "@/lib/guards";
-import { getMatchPage, type MatchPage } from "@/lib/queries/site";
+import { getMatchPage, type CricketCard, type MatchPage } from "@/lib/queries/site";
 
 // Mocks: Match-Live.dc.html (live, upcoming, done, walkover states),
 // Match-Carrom.dc.html, and the phone versions M-Match-*.dc.html.
@@ -43,7 +43,9 @@ export default async function MatchPageRoute({ params }: { params: Promise<{ mat
 
         <Score m={m} carrom={carrom} calendar={calendar} />
 
-        {carrom ? (
+        {m.cricket ? (
+          <Cricket c={m.cricket} live={m.status === "LIVE"} />
+        ) : carrom ? (
           <div className="grid gap-5 md:grid-cols-[repeat(auto-fit,minmax(380px,1fr))] md:gap-8">
             {m.games.length > 0 && <CarromGames m={m} />}
             {m.rounds && (
@@ -113,6 +115,14 @@ function Score({
   carrom: boolean;
   calendar: CalendarLinks | null;
 }) {
+  // Cricket: runs and wickets each side, smaller so "154/7 : 98/3" fits a phone.
+  const runs = m.cricket && (
+    <div className="text-[52px] leading-none font-extrabold tracking-[-0.03em] whitespace-nowrap lg:text-[80px]">
+      {m.cricket.a}
+      <span className="mx-2.5 font-normal text-faint lg:mx-3.5">:</span>
+      {m.cricket.b}
+    </div>
+  );
   const number = m.scoreline && (
     <div className="text-[96px] leading-none font-extrabold tracking-[-0.04em] lg:text-[120px]">
       {m.scoreline.a}
@@ -120,7 +130,7 @@ function Score({
       {m.scoreline.b}
     </div>
   );
-  const big = !m.scoreline && m.big && (
+  const big = !m.scoreline && !m.cricket && m.big && (
     <>
       <div className="text-center text-[30px] leading-[1.2] font-extrabold lg:hidden">
         {m.bigLines?.map((l) => (
@@ -146,6 +156,7 @@ function Score({
         </div>
       </div>
       <div className="flex flex-col items-center gap-[18px] text-center lg:order-2 lg:block">
+        {runs}
         {number}
         {big}
         <div className="text-[14px] text-muted lg:mt-3.5 lg:text-[15px]">{m.sub}</div>
@@ -247,6 +258,216 @@ function CarromGames({ m }: { m: MatchPage }) {
           <span className={cn("font-semibold md:text-[14px]", TONE[g.tone])}>{g.status}</span>
         </div>
       ))}
+    </section>
+  );
+}
+
+/** Cricket (25 Dec): who is in and this over while it's live, then each innings' card. */
+function Cricket({ c, live }: { c: NonNullable<MatchPage["cricket"]>; live: boolean }) {
+  // While it's on, the innings in play comes first; afterwards, in batting order.
+  const cards = live ? [...c.cards].reverse() : c.cards;
+  return (
+    <div className="flex flex-col gap-6 md:gap-8">
+      {c.now && (
+        <section aria-labelledby="now" className="flex flex-col gap-2">
+          <h2 id="now" className="m-0 text-[17px] font-bold md:text-[18px]">
+            {c.now.batters.length ? "At the crease" : "Now"}
+          </h2>
+          {c.now.batters.map((x) => (
+            <div
+              key={x.name}
+              className="flex items-center justify-between border-t border-divider py-3 text-[15px] md:text-[16px]"
+            >
+              <span className="font-semibold">
+                {x.name}
+                {x.strike && (
+                  <span className="ml-2 text-[12px] font-bold text-brand">On strike</span>
+                )}
+              </span>
+              <span className="tabular-nums">
+                <b>{x.runs}</b> <span className="text-muted">({x.balls})</span>
+              </span>
+            </div>
+          ))}
+          {c.now.bowler && (
+            <div className="flex items-center justify-between border-t border-divider py-3 text-[15px] md:text-[16px]">
+              <span className="text-muted">Bowling</span>
+              <span className="font-semibold tabular-nums">{c.now.bowler}</span>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-divider pt-3">
+            <span className="mr-1 text-[13.5px] text-muted">This over</span>
+            {c.now.over.length ? (
+              c.now.over.map((l, i) => <Ball key={i} label={l} />)
+            ) : (
+              <span className="text-[13.5px] text-muted">not started</span>
+            )}
+          </div>
+          {c.now.rates && <p className="m-0 text-[13px] text-muted">{c.now.rates}</p>}
+        </section>
+      )}
+      {cards.map((card, i) => (
+        <Scorecard key={live ? cards.length - i : i} card={card} />
+      ))}
+    </div>
+  );
+}
+
+/** One ball in an over: a dot for 0, the runs, or W / wd / nb. */
+function Ball({ label }: { label: string }) {
+  const wicket = /W|RO/.test(label);
+  const boundary = label === "4" || label === "6";
+  return (
+    <span
+      className={cn(
+        "inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-[13px] font-bold tabular-nums",
+        wicket
+          ? "bg-live-bg text-live-dark"
+          : boundary
+            ? "bg-brand-tint text-brand-dark"
+            : "border border-border text-ink",
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
+function Scorecard({ card }: { card: CricketCard }) {
+  const th = "pb-2 font-semibold";
+  return (
+    <section aria-label={`${card.title} innings`} className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="m-0 text-[17px] font-bold md:text-[18px]">{card.title}</h2>
+        <span className="text-[15px] tabular-nums">
+          <b className="text-[17px]">{card.total}</b>{" "}
+          <span className="text-muted">
+            ({card.overs} · run rate {card.runRate})
+          </span>
+        </span>
+      </div>
+      {card.batting.length > 0 && (
+        <table className="w-full border-collapse text-[14.5px] tabular-nums md:text-[15px]">
+          <thead>
+            <tr className="text-right text-[12.5px] text-muted md:text-[13px]">
+              <th scope="col" className={cn(th, "text-left")}>
+                Batter
+              </th>
+              <th scope="col" className={cn(th, "w-10")}>
+                R
+              </th>
+              <th scope="col" className={cn(th, "w-10")}>
+                B
+              </th>
+              <th scope="col" className={cn(th, "hidden w-10 md:table-cell")}>
+                4s
+              </th>
+              <th scope="col" className={cn(th, "hidden w-10 md:table-cell")}>
+                6s
+              </th>
+              <th scope="col" className={cn(th, "w-12")}>
+                SR
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {card.batting.map((x) => (
+              <tr key={x.name} className="border-t border-divider text-right">
+                <td className="py-2.5 text-left">
+                  <span className="block font-semibold">
+                    {x.name}
+                    {x.batting && <span className="ml-1.5 text-brand">*</span>}
+                  </span>
+                  <span className="block text-[12.5px] text-muted md:text-[13px]">{x.how}</span>
+                </td>
+                <td className="py-2.5 font-bold">{x.runs}</td>
+                <td className="py-2.5 text-muted-2">{x.balls}</td>
+                <td className="hidden py-2.5 text-muted-2 md:table-cell">{x.fours}</td>
+                <td className="hidden py-2.5 text-muted-2 md:table-cell">{x.sixes}</td>
+                <td className="py-2.5 text-muted-2">{x.sr}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div className="flex justify-between border-t border-divider pt-2.5 text-[14px] md:text-[14.5px]">
+        <span className="text-muted">Extras</span>
+        <span className="tabular-nums">{card.extras}</span>
+      </div>
+      {card.rest && (
+        <p className="m-0 text-[13.5px] text-muted">
+          {card.rest.title}: {card.rest.names.join(", ")}
+        </p>
+      )}
+      {card.fow && (
+        <p className="m-0 text-[13.5px] leading-[1.5] text-muted">Fall of wickets: {card.fow}</p>
+      )}
+      {card.bowling.length > 0 && (
+        <table className="mt-1 w-full border-collapse text-[14.5px] tabular-nums md:text-[15px]">
+          <thead>
+            <tr className="text-right text-[12.5px] text-muted md:text-[13px]">
+              <th scope="col" className={cn(th, "text-left")}>
+                Bowler
+              </th>
+              <th scope="col" className={cn(th, "w-10")}>
+                O
+              </th>
+              <th scope="col" className={cn(th, "hidden w-10 md:table-cell")}>
+                M
+              </th>
+              <th scope="col" className={cn(th, "w-10")}>
+                R
+              </th>
+              <th scope="col" className={cn(th, "w-10")}>
+                W
+              </th>
+              <th scope="col" className={cn(th, "w-14")}>
+                Econ
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {card.bowling.map((x) => (
+              <tr key={x.name} className="border-t border-divider text-right">
+                <td className="py-2.5 text-left font-semibold">{x.name}</td>
+                <td className="py-2.5 text-muted-2">{x.overs}</td>
+                <td className="hidden py-2.5 text-muted-2 md:table-cell">{x.maidens}</td>
+                <td className="py-2.5 text-muted-2">{x.runs}</td>
+                <td className="py-2.5 font-bold">{x.wickets}</td>
+                <td className="py-2.5 text-muted-2">{x.econ}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {card.simple && (
+        <p className="m-0 text-[13px] text-muted">
+          Scored in Simple: runs, extras and wickets only.
+        </p>
+      )}
+      {card.overList.length > 0 && (
+        <details className="border-t border-divider pt-2.5">
+          <summary className="flex min-h-11 cursor-pointer items-center text-[14px] font-semibold text-brand">
+            Over by over
+          </summary>
+          <ol className="m-0 mt-1 flex list-none flex-col p-0">
+            {card.overList.map((o) => (
+              <li
+                key={o.n}
+                className="flex flex-wrap items-center gap-1.5 border-t border-divider py-2"
+              >
+                <span className="w-16 flex-none text-[13px] text-muted">Over {o.n}</span>
+                {o.balls.map((l, i) => (
+                  <Ball key={i} label={l} />
+                ))}
+                <span className="ml-auto text-[13px] text-muted tabular-nums">
+                  {o.runs} {o.runs === 1 ? "run" : "runs"}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
     </section>
   );
 }

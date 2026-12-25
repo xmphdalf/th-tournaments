@@ -23,7 +23,13 @@ function stored(info: MatchInfo, events: MatchEvent[], input: EventInput): Match
     return undoesSeq === null ? null : { ...base, type: "UNDO", undoesSeq };
   }
   if (input.type === "START")
-    return { ...base, type: "START", mode: input.mode, first: input.first };
+    return {
+      ...base,
+      type: "START",
+      mode: input.mode,
+      first: input.first,
+      ...(input.toss ? { toss: input.toss } : {}),
+    };
   if (input.type === "MODE_CHANGE") return { ...base, type: "MODE_CHANGE", mode: input.mode };
   return { ...base, ...input } as MatchEvent;
 }

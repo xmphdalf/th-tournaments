@@ -2,18 +2,24 @@ import { matchRulesOf } from "@/lib/scoring/rules";
 import { db } from "@/lib/db";
 import { gameName } from "@/lib/games";
 import { localDayKey } from "@/lib/format";
-import { toReducerEvent } from "@/lib/match-events";
+import { matchInfoOf, toReducerEvent } from "@/lib/match-events";
+import { shortLine, liveLine } from "@/lib/cricket/view";
+import { isParkedCricket } from "@/lib/games";
 import { canReadMatch, visibilitySelect } from "@/lib/visibility";
 import { reduce, type MatchEvent, type MatchInfo, type Sport } from "@/lib/scoring/reduce";
+import { firstName as shortName } from "@/components/admin/names";
 import { endOfDay, startOfDay } from "@/lib/zone";
 
 /** Data for the scorer screens (stream B). Server only. */
 
 const entrySelect = {
-  select: { members: { select: { person: { select: { id: true, name: true } } } } },
+  select: { name: true, members: { select: { person: { select: { id: true, name: true } } } } },
 } as const;
 
-type EntryRow = { members: { person: { id: string; name: string } }[] } | null;
+type EntryRow = {
+  name?: string | null;
+  members: { person: { id: string; name: string } }[];
+} | null;
 
 const firstName = (name: string) => name.split(/\s+/)[0] ?? name;
 
@@ -55,6 +61,7 @@ const matchSelect = {
     select: {
       sport: true,
       entryType: true,
+      status: true,
       defaultScoringMode: true,
       tournament: { select: visibilitySelect },
     },
@@ -82,9 +89,12 @@ function sides(m: Omit<NonNullable<MatchRow>, "events">) {
   };
   const a = memberNames(m.entryA);
   const b = memberNames(m.entryB);
+  // A cricket team goes by its own name.
+  const named = (e: EntryRow, names: string[]) =>
+    e?.name ?? (names.length ? names.join(" & ") : null);
   return {
-    nameA: a.length ? a.join(" & ") : (nobody("A") ?? sourceName(m.seedA, feeder("A"))),
-    nameB: b.length ? b.join(" & ") : (nobody("B") ?? sourceName(m.seedB, feeder("B"))),
+    nameA: named(m.entryA, a) ?? nobody("A") ?? sourceName(m.seedA, feeder("A")),
+    nameB: named(m.entryB, b) ?? nobody("B") ?? sourceName(m.seedB, feeder("B")),
     membersA: a,
     membersB: b,
   };
@@ -130,13 +140,24 @@ export type HomeMatch = {
   who: string;
 };
 
-type LiveScore = { games: [number, number]; current: { a: number; b: number } | null };
+type LiveScore = {
+  games: [number, number];
+  current: { a: number; b: number } | null;
+  /** Cricket: "Lions 54/3 (5.2) · need 23 off 16 balls" in place of rounds. */
+  cricket: string | null;
+};
 
 export type ScorerHome = {
   live: (HomeMatch & LiveScore)[];
   /** `reported`: a no-show is with the admin, so it waits for their decision (requirements §9.2). */
   upNext: (HomeMatch & { startable: boolean; waitingFor: string | null; reported: boolean })[];
-  doneToday: (HomeMatch & { winner: string; loser: string; games: [number, number] })[];
+  doneToday: (HomeMatch & {
+    winner: string;
+    loser: string;
+    games: [number, number];
+    /** Cricket: "54/3 – 32/1". */
+    cricket: string | null;
+  })[];
   /**
    * Other scorers' matches today, and ones with no scorer (21 Dec): any scorer may start one
    * (it becomes theirs) or take over a live one. `scorer` is the first name, null for none.
@@ -146,11 +167,16 @@ export type ScorerHome = {
     ))[];
 };
 
-function liveScore(m: { score: unknown; rules: unknown; game: { sport: string } }): LiveScore {
+function liveScore(m: Omit<NonNullable<MatchRow>, "events">): LiveScore {
   const score = m.score as Score | null;
   // Carrom scored by picking the winner has no in-round score (10 Dec).
   const pick = m.game.sport === "CARROM" && Boolean(matchRulesOf("CARROM", m.rules).pickWinner);
-  return { games: gamesWon(score), current: pick ? null : (score?.current ?? null) };
+  const { nameA, nameB } = sides(m);
+  return {
+    games: gamesWon(score),
+    current: pick ? null : (score?.current ?? null),
+    cricket: m.game.sport === "CRICKET" ? liveLine(m.score, nameA, nameB) || "Started" : null,
+  };
 }
 
 /** The day `key` ("2026-12-21") in the app's time zone as an instant range. */
@@ -167,7 +193,6 @@ export async function getScorerHome(
   const rows = await db.match.findMany({
     where: {
       scorerId: personId,
-      game: { sport: { not: "CRICKET" } },
       // A match they now play in isn't theirs to score (requirements §3); the admin reassigns it.
       NOT: {
         OR: [
@@ -190,6 +215,7 @@ export async function getScorerHome(
   });
   const home: ScorerHome = { live: [], upNext: [], doneToday: [], others: [] };
   for (const m of rows) {
+    if (isParkedCricket(m.game)) continue;
     const score = m.score as Score | null;
     if (m.status === "LIVE") {
       home.live.push({ ...base(m), ...liveScore(m) });
@@ -211,6 +237,7 @@ export async function getScorerHome(
         winner: aWon ? nameA : nameB,
         loser: aWon ? nameB : nameA,
         games: aWon ? [ga, gb] : [gb, ga],
+        cricket: m.game.sport === "CRICKET" ? shortLine(m.score) : null,
       });
     }
   }
@@ -221,7 +248,7 @@ export async function getScorerHome(
   const others = await db.match.findMany({
     where: {
       OR: [{ scorerId: null }, { scorerId: { not: personId } }],
-      game: { sport: { not: "CRICKET" }, tournament: { endedAt: null } },
+      game: { tournament: { endedAt: null } },
       AND: [
         { OR: [{ status: "LIVE" }, { status: "UPCOMING", scheduledAt: localDay(today) }] },
         // Never a match they play in (requirements §3).
@@ -269,6 +296,9 @@ export type ScorerMatch = {
   nameB: string;
   membersA: string[];
   membersB: string[];
+  /** Cricket: each squad with short names, for picking batters, bowlers and fielders. */
+  squadA: { id: string; name: string }[];
+  squadB: { id: string; name: string }[];
   events: PadEvent[];
   status: string;
   noShowOpen: boolean;
@@ -283,13 +313,14 @@ export async function getScorerMatch(
   viewer: { personId: string | null; isAdmin: boolean },
 ): Promise<ScorerMatch | null> {
   const m = await loadMatch(matchId);
-  if (!m || m.game.sport === "CRICKET" || !canReadMatch(viewer, m)) return null;
-  const info: MatchInfo = {
-    sport: m.game.sport as Sport,
-    bestOf: m.bestOf,
-    rules: matchRulesOf(m.game.sport as Sport, m.rules),
-    bothSidesKnown: !!m.entryAId && !!m.entryBId,
-  };
+  if (!m || isParkedCricket(m.game) || !canReadMatch(viewer, m)) return null;
+  const info: MatchInfo = matchInfoOf({
+    ...m,
+    entryA: m.entryA && { members: m.entryA.members.map((x) => ({ personId: x.person.id })) },
+    entryB: m.entryB && { members: m.entryB.members.map((x) => ({ personId: x.person.id })) },
+  });
+  const squad = (e: EntryRow) =>
+    (e?.members ?? []).map((x) => ({ id: x.person.id, name: shortName(x.person.name) }));
   const events = m.events.map(toReducerEvent);
   const projection = reduce(info, events);
   const s = sides(m);
@@ -303,6 +334,8 @@ export async function getScorerMatch(
     scheduledAt: m.scheduledAt,
     defaultMode: m.game.defaultScoringMode,
     ...s,
+    squadA: squad(m.entryA),
+    squadB: squad(m.entryB),
     events: events.map((e) => ({ ...e, at: e.at.toISOString() })),
     status: projection.status,
     noShowOpen: !!projection.noShowAt,

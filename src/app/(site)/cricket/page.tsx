@@ -8,12 +8,18 @@ import { cricketContent, hallLine } from "@/lib/cricket/content";
 import { scoreCard } from "@/lib/cricket/score";
 import { cricketScoreName } from "@/lib/config";
 import { currentViewer } from "@/lib/guards";
-import { getCurrentTournament, getMyCricketPlayer } from "@/lib/queries/site";
+import {
+  getCricketGame,
+  getCurrentTournament,
+  getMyCricketHere,
+  getMyCricketPlayer,
+} from "@/lib/queries/site";
 
-// Cricket is not scored on the platform yet; this page says so. Everything that names a year (the
-// Hall of winners tile, the score card and the cards' {year}) says the current year in the app
-// time zone. The line under the heading, the cards and the winners are the installation's own
-// content (src/lib/cricket/content.ts).
+// The cricket page (25 Dec: cricket is scored here now): the viewer's own card, with their history
+// and the matches scored in the app, then "Did you know" cards and the Hall of winners, and a
+// link to this tournament's cricket. Everything that names a year says the current year in the
+// app time zone. The line under the heading, the cards and the winners are the installation's
+// own content (src/lib/cricket/content.ts).
 
 function Trophy({ className }: { className?: string }) {
   return (
@@ -45,7 +51,11 @@ const tile =
 
 export default async function CricketPage() {
   const [tournament, viewer] = await Promise.all([getCurrentTournament(), currentViewer()]);
-  const player = viewer ? await getMyCricketPlayer(viewer) : null;
+  const [player, here, game] = await Promise.all([
+    viewer ? getMyCricketPlayer(viewer) : null,
+    getMyCricketHere(viewer?.personId ?? null),
+    getCricketGame(tournament?.id),
+  ]);
   const year = localYear();
   const { intro, cards, winners } = cricketContent();
   const back = tournament?.shortName ?? "Home";
@@ -69,14 +79,20 @@ export default async function CricketPage() {
                 <h1 className="m-0 text-[26px] font-bold tracking-[-0.02em] md:text-[32px]">
                   Cricket
                 </h1>
-                <span className="inline-flex h-6 items-center rounded-full bg-brand-tint px-[9px] text-[12px] font-bold text-brand-dark md:h-[26px] md:px-2.5 md:text-[12.5px]">
-                  Coming soon
-                </span>
               </div>
               <p className="m-0 mt-1.5 text-[13px] leading-[1.5] text-muted md:mt-1 md:text-[14px] md:leading-[normal]">
                 {intro}
               </p>
             </div>
+            {game && (
+              <Link
+                href={`/games/${game.id}`}
+                className="inline-flex h-12 items-center rounded-xl bg-brand px-5 text-[15px] font-bold text-white no-underline hover:bg-brand-dark hover:text-white md:h-11"
+              >
+                {game.status === "NOT_SET_UP" ? "This tournament's cricket" : "Fixtures and scores"}{" "}
+                &gt;
+              </Link>
+            )}
           </div>
         </div>
 
@@ -86,7 +102,7 @@ export default async function CricketPage() {
           className="flex flex-col px-5 md:px-0"
         >
           <CricketCardSlider
-            mine={scoreCard(player, cricketScoreName())}
+            mine={scoreCard(player, cricketScoreName(), here)}
             deck={cards}
             year={year}
           />

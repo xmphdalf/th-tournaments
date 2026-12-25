@@ -49,7 +49,7 @@ export default async function SportSetupPage({
     const signedUp = n?.signedUp ?? 0;
     return {
       kind: k,
-      label: k === "SINGLES" ? "Singles" : "Doubles",
+      label: k === "SINGLES" ? "Singles" : k === "TEAM" ? "Teams" : "Doubles",
       meta:
         k === "DOUBLES"
           ? `${signedUp} signed up · ${n?.pairs ?? 0} ${n?.pairs === 1 ? "pair" : "pairs"}`

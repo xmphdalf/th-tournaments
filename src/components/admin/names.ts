@@ -3,8 +3,14 @@
  * stage names and the "Quarterfinals · 2 of 4" progress line. Pure: no database.
  */
 import type { EntryType, GameFormat, MatchStatus, Stage } from "@/generated/prisma/enums";
+import { shortLine } from "@/lib/cricket/view";
 
-export type NamedEntry = { id: string; members: { person: { name: string } }[] };
+/** A player, a pair, or a cricket team (which has its own `name`). */
+export type NamedEntry = {
+  id: string;
+  name?: string | null;
+  members: { person: { name: string } }[];
+};
 
 function plainFirst(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
@@ -59,9 +65,10 @@ export function firstName(name: string): string {
   return same?.get(name.trim().replace(/\s+/g, " ").toLowerCase()) ?? f;
 }
 
-/** "Ananya", "Rahul & Vikram". */
+/** "Ananya", "Rahul & Vikram", or a cricket team's name ("Lions"). */
 export function entryName(entry: NamedEntry | null | undefined): string {
   if (!entry) return "";
+  if (entry.name) return entry.name;
   return entry.members.map((m) => firstName(m.person.name)).join(" & ");
 }
 
@@ -235,8 +242,9 @@ type Scored = {
   walkover?: { withdrew: "A" | "B" | "BOTH"; bye?: boolean };
 } | null;
 
-/** Games won by each side: "1–0". */
+/** Games won by each side: "1–0". Cricket: runs and wickets, "54/3 – 32/1". */
 export function gamesWon(score: unknown): string {
+  if ((score as { cricket?: unknown } | null)?.cricket) return shortLine(score);
   const games = (score as Scored)?.games ?? [];
   const a = games.filter((g) => g.a > g.b).length;
   const b = games.filter((g) => g.b > g.a).length;

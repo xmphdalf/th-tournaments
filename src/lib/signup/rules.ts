@@ -14,7 +14,7 @@ import { DOUBLES, mutualPairs, type EventKey } from "@/lib/import/registrations"
 import type { EntryType, Sport } from "@/generated/prisma/client";
 import { zonedTime } from "@/lib/zone";
 
-/** The form events a sport offers, in the mocks' order (cricket shows as Coming soon). */
+/** The form events a sport offers, in the mocks' order. Cricket is one tick: teams come later. */
 export const SIGNUP_EVENTS: EventKey[] = [
   "TT_SINGLES",
   "TT_DOUBLES",
@@ -23,6 +23,7 @@ export const SIGNUP_EVENTS: EventKey[] = [
   "FOOSBALL_SINGLES",
   "FOOSBALL_DOUBLES",
   "PICKLEBALL_DOUBLES",
+  "CRICKET",
 ];
 
 export const isDoubles = (e: EventKey) => DOUBLES.includes(e);

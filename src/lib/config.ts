@@ -68,7 +68,7 @@ export function configuredOrigin(): string | undefined {
   return env("BETTER_AUTH_URL");
 }
 
-/** The name of the cricket rating on the Coming soon page ("Your Score"). */
+/** The name of the cricket rating on the cricket card page ("Your Score"). */
 export function cricketScoreName(): string {
   return env("CRICKET_SCORE_NAME") ?? "Score";
 }

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { DAY_END_TIMES, FIRST_MATCH_TIMES } from "@/lib/fixtures";
 import { formatDate } from "@/lib/format";
-import { PLAYABLE_SPORTS, SPORT_ENTRY_TYPES, SPORT_NAME } from "@/lib/games";
+import { isParkedCricket, PLAYABLE_SPORTS, SPORT_ENTRY_TYPES, SPORT_NAME } from "@/lib/games";
 import { applyImport, fillAddedGames } from "@/lib/import/apply";
 import { planImport } from "@/lib/import/plan";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
@@ -75,10 +75,11 @@ export type SaveResult = { ok: true; tournamentId: string } | { ok: false; error
 
 /**
  * New tournament / edit tournament. In one transaction: saves the tournament and its sports,
- * adds the game of each ticked sport that has only one kind (Pickleball doubles) plus box
- * cricket, coming soon, removes games of unticked sports that aren't set up yet, then saves the
- * CSV's registrations with `applyImport`. Table Tennis, Carrom and Foosball get their games in
- * the sport's own set-up, where the admin picks singles, doubles or both (#53).
+ * adds the game of each ticked sport that has only one kind (Pickleball doubles, Cricket teams),
+ * removes games of unticked sports that aren't set up yet, then saves the CSV's registrations
+ * with `applyImport`. Table Tennis, Carrom and Foosball get their games in the sport's own
+ * set-up, where the admin picks singles, doubles or both (#53). A cricket game left from before
+ * cricket was built ("Coming soon") becomes a real one when cricket is ticked (25 Dec).
  */
 export async function saveTournament(formData: FormData): Promise<SaveResult> {
   try {
@@ -195,9 +196,11 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
             _count: { select: { matches: true } },
           },
         });
-        const ticked = new Set<string>([...v.sports, "CRICKET"]);
+        const ticked = new Set<string>(v.sports);
         for (const g of existing) {
           if (ticked.has(g.sport)) continue;
+          // Left from before cricket was built: hidden everywhere, and kept with its sign-ups.
+          if (isParkedCricket(g)) continue;
           if (g.status !== "NOT_SET_UP" || g._count.matches > 0) {
             throw new Refused(`${SPORT_NAME[g.sport]} is already set up, so it can't be unticked.`);
           }
@@ -210,8 +213,13 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
               ? [{ sport, entryType: SPORT_ENTRY_TYPES[sport][0]! }]
               : [],
           ),
-          { sport: "CRICKET" as const, entryType: "TEAM" as const },
         ];
+        const parked = existing.find(isParkedCricket);
+        if (parked && ticked.has("CRICKET")) {
+          await tx.game.update({ where: { id: parked.id }, data: { status: "NOT_SET_UP" } });
+          // Everyone who ticked cricket on the form or the link plays in it.
+          await fillAddedGames(tx, t.id, [parked]);
+        }
         const fresh = wanted.filter(
           (w) => !existing.some((g) => g.sport === w.sport && g.entryType === w.entryType),
         );
@@ -221,7 +229,7 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
               tournamentId: t.id,
               sport: g.sport,
               entryType: g.entryType,
-              status: g.sport === "CRICKET" ? ("COMING_SOON" as const) : ("NOT_SET_UP" as const),
+              status: "NOT_SET_UP" as const,
             })),
           });
         }
@@ -264,7 +272,9 @@ export async function saveTournament(formData: FormData): Promise<SaveResult> {
 const addSchema = z.object({
   tournamentId: z.string().min(1),
   sport: z.enum(PLAYABLE_SPORTS),
-  entryTypes: z.array(z.enum(["SINGLES", "DOUBLES"])).min(1, "Pick singles, doubles or both."),
+  entryTypes: z
+    .array(z.enum(["SINGLES", "DOUBLES", "TEAM"]))
+    .min(1, "Pick singles, doubles or both."),
 });
 
 export type AddResult = { ok: true; gameId: string } | { ok: false; error: string };

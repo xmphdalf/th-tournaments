@@ -10,7 +10,7 @@ import { SportTile } from "@/components/ui/sport";
 import { cn } from "@/lib/cn";
 import { requireSession } from "@/lib/guards";
 import { formatCalendarDate, formatDate, agree } from "@/lib/format";
-import { getGamePage, type GamePage, type TableRow } from "@/lib/queries/site";
+import { getGamePage, type GamePage, type Leader, type TableRow } from "@/lib/queries/site";
 import type { TieBreak } from "@/lib/standings";
 
 // Mocks: Game-TT.dc.html (bracket layout, also used for Foosball),
@@ -26,6 +26,7 @@ const FORMAT: Record<string, string> = {
 
 const TIE_WORD: Record<Exclude<TieBreak, "UNDECIDED">, string> = {
   TURNED_UP: "turning up for their matches",
+  NET_RUN_RATE: "net run rate",
   HEAD_TO_HEAD: "head-to-head",
   GAMES: "rounds +/−",
   POINTS: "point difference",
@@ -42,9 +43,15 @@ export default async function GamePageRoute({
   const { round, view: viewParam } = await searchParams;
   const g = await getGamePage(gameId, await requireSession());
   if (!g) notFound();
-  // Bracket (or Table) is the default view; Groups and Rules come from ?view=.
-  const view =
-    viewParam === "rules" ? "rules" : viewParam === "groups" && g.hasGroups ? "groups" : "main";
+  // Bracket (or Table) is the default view; Groups, Teams, Stats and Rules come from ?view=.
+  const view: View =
+    viewParam === "rules"
+      ? "rules"
+      : viewParam === "groups" && g.hasGroups
+        ? "groups"
+        : (viewParam === "teams" || viewParam === "stats") && g.cricket
+          ? viewParam
+          : "main";
 
   return (
     <>
@@ -59,9 +66,11 @@ export default async function GamePageRoute({
         )}
         {view === "rules" && <Rules g={g} />}
         {view === "groups" && <Tables g={g} />}
+        {view === "teams" && g.cricket && <Teams c={g.cricket} />}
+        {view === "stats" && g.cricket && <Stats c={g.cricket} />}
         {view === "main" && g.layout === "bracket" && <Bracket g={g} round={round} />}
         {view === "main" && g.layout === "table" && <Tables g={g} />}
-        {g.layout !== "not-set-up" && view !== "rules" && (
+        {g.layout !== "not-set-up" && (view === "main" || view === "groups") && (
           <MatchList rows={g.matches} third={g.layout === "bracket" ? "round" : "venue"} />
         )}
       </main>
@@ -69,13 +78,14 @@ export default async function GamePageRoute({
   );
 }
 
-type View = "main" | "groups" | "rules";
+type View = "main" | "groups" | "teams" | "stats" | "rules";
 
 function Header({ g, view }: { g: GamePage; view: View }) {
   const format = g.format ? FORMAT[g.format] : null;
   const capital = format ? format[0]!.toUpperCase() + format.slice(1) : null;
   const table = g.layout === "table";
-  const entry = g.entryType === "DOUBLES" ? "Doubles" : "Singles";
+  // A cricket game is teams only, so its line starts with the count ("4 teams").
+  const entry = g.entryType === "TEAM" ? null : g.entryType === "DOUBLES" ? "Doubles" : "Singles";
   const played = table && g.groupTotal ? `${g.played} of ${g.groupTotal}` : null;
   const desktopLine = [entry, g.entryWord, table ? format : capital, played && `${played} played`]
     .filter(Boolean)
@@ -86,18 +96,23 @@ function Header({ g, view }: { g: GamePage; view: View }) {
         .join(" · ")
     : [entry, g.entryWord, format].filter(Boolean).join(" · ");
 
+  // Cricket adds its squads and leaderboards (25 Dec).
+  const cricket: { label: string; key: View }[] = g.cricket
+    ? [
+        { label: "Teams", key: "teams" },
+        { label: "Stats", key: "stats" },
+      ]
+    : [];
   const views: { label: string; key: View }[] =
     g.layout === "bracket"
       ? [
           { label: "Bracket", key: "main" },
           ...(g.hasGroups ? [{ label: "Groups", key: "groups" as const }] : []),
+          ...cricket,
           { label: "Rules", key: "rules" },
         ]
       : g.layout === "table"
-        ? [
-            { label: "Table", key: "main" },
-            { label: "Rules", key: "rules" },
-          ]
+        ? [{ label: "Table", key: "main" }, ...cricket, { label: "Rules", key: "rules" }]
         : [];
   const viewHref = (key: View) =>
     key === "main" ? `/games/${g.id}` : `/games/${g.id}?view=${key}`;
@@ -146,6 +161,14 @@ function Header({ g, view }: { g: GamePage; view: View }) {
                 <span className="md:hidden">{phoneLine}</span>
                 <span className="hidden md:inline">{desktopLine}</span>
               </div>
+              {g.sport === "CRICKET" && (
+                <Link
+                  href="/cricket"
+                  className="mt-1 inline-flex min-h-11 items-center text-[13.5px] font-semibold text-brand no-underline md:min-h-0 md:text-[14px]"
+                >
+                  Your cricket card &gt;
+                </Link>
+              )}
               {g.events.length > 1 && pills("mt-3 hidden gap-2 md:flex")}
             </div>
           </div>
@@ -200,17 +223,29 @@ function Header({ g, view }: { g: GamePage; view: View }) {
 
 /** The Rules view: the sport's rules (req §7), the format, and how standings and walkovers count. */
 function Rules({ g }: { g: GamePage }) {
-  if (g.sport === "CRICKET") return null;
   const format = g.format ? FORMAT[g.format] : null;
   const groups = g.format !== null && g.format !== "KNOCKOUT";
-  const items = [
-    g.rulesLine + ".",
-    format && `Format: ${format}.`,
-    groups &&
-      "A win is 2 points. Ties are broken by turning up for matches, then results between the tied players, then rounds +/−, then point difference. Still level: a play-off.",
-    "A walkover counts as a win (2 pts). Rounds are recorded as won without playing (1–0 or 2–0, depending on the format), and no points are recorded.",
-    "Scorers can score in Simple or Detailed; both give the same result.",
-  ].filter(Boolean) as string[];
+  const items = (
+    g.sport === "CRICKET"
+      ? [
+          g.rulesLine + ".",
+          format && `Format: ${format}.`,
+          "A wide or a no-ball gives 1 run and is bowled again. Byes and leg byes go to the team.",
+          "A tie goes to a super over: one over a side, two wickets. A tied super over is played again.",
+          groups &&
+            "A win is 2 points. Ties are broken by turning up for matches, then net run rate (a side bowled out counts its full overs), then results between the tied teams. Still level: a play-off.",
+          "A walkover counts as a win (2 pts) and leaves the net run rate as it is.",
+          "Scorers can score in Simple (runs and wickets) or Detailed (who bats and bowls, for the scorecards); both give the same score.",
+        ]
+      : [
+          g.rulesLine + ".",
+          format && `Format: ${format}.`,
+          groups &&
+            "A win is 2 points. Ties are broken by turning up for matches, then results between the tied players, then rounds +/−, then point difference. Still level: a play-off.",
+          "A walkover counts as a win (2 pts). Rounds are recorded as won without playing (1–0 or 2–0, depending on the format), and no points are recorded.",
+          "Scorers can score in Simple or Detailed; both give the same result.",
+        ]
+  ).filter(Boolean) as string[];
   return (
     <section aria-label="Rules" className="flex flex-col gap-3">
       <h2 className="m-0 text-[17px] font-bold">Rules</h2>
@@ -293,7 +328,8 @@ function Tables({ g }: { g: GamePage }) {
     g.format === "ROUND_ROBIN_THEN_FINAL" && g.finalAt
       ? ` Top 2 play the final on ${formatDate(g.finalAt)}.`
       : "";
-  const player = g.entryType === "DOUBLES" ? "Pair" : "Player";
+  const player = g.entryType === "DOUBLES" ? "Pair" : g.entryType === "TEAM" ? "Team" : "Player";
+  const cricket = g.sport === "CRICKET";
   return (
     <>
       {g.tables.map((t) => {
@@ -327,11 +363,25 @@ function Tables({ g }: { g: GamePage }) {
                   <th scope="col" className="hidden w-20 pb-3 font-semibold md:table-cell">
                     Lost
                   </th>
-                  <th scope="col" className="w-11 pb-2.5 font-semibold md:w-[100px] md:pb-3">
-                    <abbr title="Rounds won minus lost" className="no-underline md:hidden">
-                      +/−
-                    </abbr>
-                    <span className="hidden md:inline">Rounds +/−</span>
+                  <th
+                    scope="col"
+                    className={cn(
+                      "pb-2.5 font-semibold md:w-[100px] md:pb-3",
+                      cricket ? "w-[76px]" : "w-11",
+                    )}
+                  >
+                    {cricket ? (
+                      <abbr title="Net run rate" className="no-underline">
+                        NRR
+                      </abbr>
+                    ) : (
+                      <>
+                        <abbr title="Rounds won minus lost" className="no-underline md:hidden">
+                          +/−
+                        </abbr>
+                        <span className="hidden md:inline">Rounds +/−</span>
+                      </>
+                    )}
                   </th>
                   <th scope="col" className="w-12 pb-2.5 font-semibold md:w-20 md:pb-3">
                     <span className="md:hidden">Pts</span>
@@ -359,7 +409,9 @@ function Tables({ g }: { g: GamePage }) {
                     <td className="py-[15px] text-muted-2 md:py-[18px]">{r.played}</td>
                     <td className="py-[15px] text-muted-2 md:py-[18px]">{r.won}</td>
                     <td className="hidden py-[18px] text-muted-2 md:table-cell">{r.lost}</td>
-                    <td className="py-[15px] text-muted-2 md:py-[18px]">{sign(r.gamesDiff)}</td>
+                    <td className="py-[15px] pl-2 whitespace-nowrap text-muted-2 md:py-[18px]">
+                      {cricket ? r.nrrText : sign(r.gamesDiff)}
+                    </td>
                     <td className="py-[15px] font-extrabold md:py-[18px]">{r.points}</td>
                   </tr>
                 ))}
@@ -367,8 +419,10 @@ function Tables({ g }: { g: GamePage }) {
             </table>
             <p className="mt-2.5 mb-0 text-[13px] text-muted md:mt-3">
               <span className="md:hidden">2 points a win.</span>
-              <span className="hidden md:inline">2 points per win.</span> Ties: turning up for
-              matches, then results between the tied, then rounds +/−, then point difference.
+              <span className="hidden md:inline">2 points per win.</span>{" "}
+              {cricket
+                ? "Ties: turning up for matches, then net run rate, then results between the tied."
+                : "Ties: turning up for matches, then results between the tied, then rounds +/−, then point difference."}
               {finalNote}
               {notes && ` ${notes}`}
             </p>
@@ -376,5 +430,71 @@ function Tables({ g }: { g: GamePage }) {
         );
       })}
     </>
+  );
+}
+
+/** Cricket: every team and its squad (25 Dec). */
+function Teams({ c }: { c: NonNullable<GamePage["cricket"]> }) {
+  return (
+    <section aria-labelledby="teams" className="flex flex-col gap-3 md:gap-4">
+      <h2 id="teams" className="m-0 text-[18px] font-bold md:text-[20px]">
+        Teams
+      </h2>
+      <ul className="m-0 grid list-none gap-2.5 p-0 md:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] md:gap-3">
+        {c.teams.map((t) => (
+          <li key={t.id} className="flex flex-col gap-2 rounded-card border border-border p-4">
+            <span className="flex items-baseline justify-between gap-3">
+              <span className={cn("text-[16px] font-bold", t.out && "text-muted")}>{t.name}</span>
+              <span className="text-[13px] text-muted tabular-nums">
+                {t.out ? "Withdrew" : `${t.players.length} players`}
+              </span>
+            </span>
+            <span className="text-[14px] leading-[1.5] text-muted-2">{t.players.join(", ")}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Cricket: the top run scorers and wicket takers, from matches scored in Detailed (25 Dec). */
+function Stats({ c }: { c: NonNullable<GamePage["cricket"]> }) {
+  if (!c.scored)
+    return <EmptyState>Runs and wickets show here once matches are scored in Detailed.</EmptyState>;
+  const board = (title: string, id: string, rows: Leader[]) => (
+    <section aria-labelledby={id} className="flex flex-col gap-2 md:gap-3">
+      <h2 id={id} className="m-0 text-[18px] font-bold md:text-[20px]">
+        {title}
+      </h2>
+      {rows.length ? (
+        <ol className="m-0 list-none p-0">
+          {rows.map((r, i) => (
+            <li
+              key={`${r.name}-${i}`}
+              className="flex items-center gap-3 border-t border-divider py-3 md:py-3.5"
+            >
+              <span className="w-5 flex-none text-[14px] font-bold text-muted tabular-nums">
+                {i + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15.5px] font-semibold">
+                  {r.name} <span className="font-normal text-muted">· {r.team}</span>
+                </span>
+                <span className="mt-0.5 block text-[13px] text-muted tabular-nums">{r.detail}</span>
+              </span>
+              <span className="flex-none text-[16px] font-extrabold tabular-nums">{r.value}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="m-0 text-[14px] text-muted">None yet.</p>
+      )}
+    </section>
+  );
+  return (
+    <div className="grid gap-6 md:grid-cols-2 md:gap-10">
+      {board("Most runs", "most-runs", c.batting)}
+      {board("Most wickets", "most-wickets", c.bowling)}
+    </div>
   );
 }

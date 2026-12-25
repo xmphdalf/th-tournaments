@@ -8,7 +8,9 @@ export const GET = (request: Request, ctx: { params: Promise<{ id: string }> }) 
       include: {
         tournament: { select: visibilitySelect },
         entries: {
-          include: { members: { select: { person: { select: { id: true, name: true } } } } },
+          include: {
+            members: { select: { person: { select: { id: true, name: true } } } },
+          },
         },
         matches: { orderBy: [{ round: "asc" }, { slot: "asc" }] },
       },

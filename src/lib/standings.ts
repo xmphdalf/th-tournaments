@@ -14,9 +14,14 @@
  * A replacement entry (Entry.replacesId) shares one row with the entry it replaced.
  * Withdrawing from the event: under half of its matches played → every result involving it is
  * removed; otherwise played results stay and its unplayed matches become walkovers to opponents.
+ *
+ * Cricket (25 Dec) ranks level teams by net run rate, as cricket leagues do: runs scored per over
+ * less runs conceded per over, a side bowled out counting its full overs, super overs and
+ * walkovers left out. Then head to head, then a play-off.
  */
 
 import { gamesToWin, type GameScore } from "@/lib/scoring/types";
+import { BALLS_PER_OVER, cricketOf, nrrParts } from "@/lib/scoring/cricket";
 
 export const WIN_POINTS = 2;
 
@@ -51,9 +56,17 @@ export type StandingsMatch = {
  * GAMES and POINTS are across all their group matches; UNDECIDED means level on everything,
  * to be settled by a play-off (an added match that counts, §13).
  */
-export type TieBreak = "TURNED_UP" | "HEAD_TO_HEAD" | "GAMES" | "POINTS" | "UNDECIDED";
+export type TieBreak =
+  "TURNED_UP" | "NET_RUN_RATE" | "HEAD_TO_HEAD" | "GAMES" | "POINTS" | "UNDECIDED";
 
-const TIE_ORDER: TieBreak[] = ["TURNED_UP", "HEAD_TO_HEAD", "GAMES", "POINTS", "UNDECIDED"];
+const TIE_ORDER: TieBreak[] = [
+  "TURNED_UP",
+  "NET_RUN_RATE",
+  "HEAD_TO_HEAD",
+  "GAMES",
+  "POINTS",
+  "UNDECIDED",
+];
 
 export type StandingsRow = {
   rank: number;
@@ -79,15 +92,22 @@ export type StandingsRow = {
   /** Has a match in progress (the "Live" tag). Live matches are not counted yet. */
   live: boolean;
   withdrawn: boolean;
+  /** Cricket: net run rate, null before a played match counts. */
+  nrr: number | null;
 };
 
-type Row = Omit<StandingsRow, "rank" | "tieBreak" | "tieWithNext" | "live"> & {
+type Row = Omit<StandingsRow, "rank" | "tieBreak" | "tieWithNext" | "live" | "nrr"> & {
   index: number;
   total: number; // group matches involving this row, any status
   inProgress: boolean;
   removed: boolean;
   /** Matches lost by not turning up (walkovers, both-out): first tie-break (9 Dec). */
   missed: number;
+  /** Cricket: runs and legal balls for and against, for the net run rate. */
+  runsFor: number;
+  ballsFor: number;
+  runsAgainst: number;
+  ballsAgainst: number;
 };
 
 type Result = {
@@ -101,6 +121,8 @@ type Result = {
   playoff: boolean;
   /** The loser didn't turn up. */
   missed: boolean;
+  /** Cricket: each side's runs and the balls they count for. */
+  cricket: { a: { runs: number; balls: number }; b: { runs: number; balls: number } } | null;
 };
 
 function finishedGames(score: unknown): GameScore[] {
@@ -115,7 +137,11 @@ function finishedGames(score: unknown): GameScore[] {
 export function computeStandings(
   entries: StandingsEntry[],
   matches: StandingsMatch[],
+  /** Cricket: rank level teams by net run rate. Read from the scores when not given. */
+  opts: { cricket?: boolean } = {},
 ): StandingsRow[] {
+  const cricket =
+    opts.cricket ?? matches.some((m) => !!(m.score as { cricket?: unknown } | null)?.cricket);
   // One row per replacement chain, keyed by every entry id in it.
   const byId = new Map(entries.map((e) => [e.id, e]));
   const replaced = new Set(entries.map((e) => e.replacesId).filter((id) => id !== null));
@@ -147,6 +173,10 @@ export function computeStandings(
       withdrawn: tail.withdrawnAt !== null,
       removed: false,
       missed: 0,
+      runsFor: 0,
+      ballsFor: 0,
+      runsAgainst: 0,
+      ballsAgainst: 0,
     });
   }
 
@@ -207,6 +237,8 @@ export function computeStandings(
       missed = true;
     }
     if (winner === undefined) continue;
+    const c = walkover ? null : cricketOf((m.score as { cricket?: unknown } | null)?.cricket);
+    const parts = c ? nrrParts(c) : null;
     results.push({
       a,
       b,
@@ -216,6 +248,7 @@ export function computeStandings(
       games: walkover ? [] : finishedGames(m.score),
       playoff: !!m.added,
       missed,
+      cricket: parts?.A && parts.B ? { a: parts.A, b: parts.B } : null,
     });
   }
 
@@ -230,6 +263,17 @@ export function computeStandings(
     l.lost++;
     w.points += WIN_POINTS;
     if (r.missed) l.missed++;
+    if (r.cricket) {
+      const [ra, rb] = [rows[r.a]!, rows[r.b]!];
+      ra.runsFor += r.cricket.a.runs;
+      ra.ballsFor += r.cricket.a.balls;
+      ra.runsAgainst += r.cricket.b.runs;
+      ra.ballsAgainst += r.cricket.b.balls;
+      rb.runsFor += r.cricket.b.runs;
+      rb.ballsFor += r.cricket.b.balls;
+      rb.runsAgainst += r.cricket.a.runs;
+      rb.ballsAgainst += r.cricket.a.balls;
+    }
     if (r.walkover) {
       const n = gamesToWin({ bestOf: r.bestOf });
       w.gamesWon += n;
@@ -266,7 +310,7 @@ export function computeStandings(
     const points = [...new Set(live.map((r) => r.points))].sort((x, y) => y - x);
     for (const p of points) {
       const tied = live.filter((r) => r.points === p);
-      const { order, edges } = breakTie(tied, results);
+      const { order, edges } = breakTie(tied, results, cricket ? CRICKET_CRITERIA : CRITERIA);
       // Each row keeps the deepest rule that placed it against a neighbour (for the tie note).
       edges.forEach((lv, k) => {
         withNext.set(order[k]!.index, lv);
@@ -302,8 +346,24 @@ export function computeStandings(
       tieWithNext: withNext.get(row.index) ?? null,
       live: row.inProgress,
       withdrawn: row.withdrawn,
+      nrr: cricket ? netRunRate(row) : null,
     };
   });
+}
+
+/** Runs per over scored less runs per over conceded; null until a counted match is played. */
+function netRunRate(r: Pick<Row, "runsFor" | "ballsFor" | "runsAgainst" | "ballsAgainst">) {
+  if (!r.ballsFor || !r.ballsAgainst) return null;
+  return (
+    (r.runsFor / r.ballsFor) * BALLS_PER_OVER - (r.runsAgainst / r.ballsAgainst) * BALLS_PER_OVER
+  );
+}
+
+/** "+1.250", "−0.333": net run rate as cricket tables show it. */
+export function nrrText(nrr: number | null): string {
+  if (nrr === null) return "–";
+  const v = Math.abs(nrr) < 0.0005 ? 0 : nrr;
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(3)}`;
 }
 
 type Mini = { points: number; gw: number; gl: number; pw: number; pl: number };
@@ -360,14 +420,26 @@ const CRITERIA: Criterion[] = [
   { by: "POINTS", value: (r) => r.pointDiff },
 ];
 
+/** Cricket: turning up, then net run rate over all matches, then the results between them. */
+const CRICKET_CRITERIA: Criterion[] = [
+  CRITERIA[0]!,
+  // Rounded as tables show it, so two rows that read the same are level.
+  { by: "NET_RUN_RATE", value: (r) => Math.round((netRunRate(r) ?? 0) * 1000) },
+  CRITERIA[1]!,
+];
+
 /**
  * Orders rows level on points. `edges[k]` is the rule that separated order[k] from order[k+1].
  * Exported for tests.
  */
-export function breakTie(tied: Row[], results: Result[]): { order: Row[]; edges: TieBreak[] } {
+export function breakTie(
+  tied: Row[],
+  results: Result[],
+  criteria: Criterion[] = CRITERIA,
+): { order: Row[]; edges: TieBreak[] } {
   if (tied.length < 2) return { order: tied, edges: [] };
   const mini = miniTable(tied, results);
-  for (const c of CRITERIA) {
+  for (const c of criteria) {
     const values = [...new Set(tied.map((r) => c.value(r, mini)))].sort((x, y) => y - x);
     if (values.length < 2) continue;
     // This rule splits the tie: each smaller tie starts again on its own rows.
@@ -376,7 +448,7 @@ export function breakTie(tied: Row[], results: Result[]): { order: Row[]; edges:
     values.forEach((v, n) => {
       const part = tied.filter((r) => c.value(r, mini) === v);
       if (n > 0) edges.push(c.by);
-      const inner = breakTie(part, results);
+      const inner = breakTie(part, results, criteria);
       order.push(...inner.order);
       edges.push(...inner.edges);
     });

@@ -17,7 +17,7 @@
     "db:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "test:backend": "node --import tsx tests/backend.integration.ts && node --import tsx tests/auth.integration.ts && node --import tsx tests/reset.integration.ts && node --import tsx tests/signup.integration.ts && node --import tsx tests/share.integration.ts && node --import tsx tests/any-scorer.integration.ts && node --import tsx tests/visibility.integration.ts && node --import tsx tests/open-signup.integration.ts && node --import tsx tests/fresh-install.integration.ts",
+    "test:backend": "node --import tsx tests/backend.integration.ts && node --import tsx tests/auth.integration.ts && node --import tsx tests/reset.integration.ts && node --import tsx tests/signup.integration.ts && node --import tsx tests/share.integration.ts && node --import tsx tests/any-scorer.integration.ts && node --import tsx tests/cricket.integration.ts && node --import tsx tests/visibility.integration.ts && node --import tsx tests/open-signup.integration.ts && node --import tsx tests/fresh-install.integration.ts",
     "predev": "node scripts/swagger-assets.mjs",
     "prebuild": "node scripts/swagger-assets.mjs",
     "account:create": "node --import tsx scripts/provision-account.ts",
@@ -25,7 +25,8 @@
     "db:deploy": "prisma migrate deploy",
     "release": "npm run db:deploy && npm run account:create -- --bootstrap && npm run cricket:import -- --from-env --apply",
     "test:share-page": "node --import tsx tests/share-page.browser.ts",
-    "test:cricket-page": "node --import tsx tests/cricket-page.browser.ts"
+    "test:cricket-page": "node --import tsx tests/cricket-page.browser.ts",
+    "test:cricket-module": "node --import tsx tests/cricket-module.browser.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

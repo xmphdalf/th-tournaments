@@ -8,8 +8,9 @@ import { CARROM_TARGET, QUEEN_LIMIT } from "./carrom";
 import { FOOSBALL_DECIDER_CAP, FOOSBALL_TARGET } from "./foosball";
 import { PB_TARGET } from "./pickleball";
 import { TT_TARGET } from "./table-tennis";
+import { CRICKET_BOWLER_OVERS, CRICKET_OVERS, CRICKET_PLAYERS } from "./cricket";
 
-export type RuleSport = "TABLE_TENNIS" | "PICKLEBALL" | "FOOSBALL" | "CARROM";
+export type RuleSport = "TABLE_TENNIS" | "PICKLEBALL" | "FOOSBALL" | "CARROM" | "CRICKET";
 
 /** Best of per stage. `semi`: the round before the final (decided 10 Dec). */
 export type BestOf = { group: number; knockout: number; semi: number; final: number };
@@ -28,7 +29,7 @@ export const STAGES: Record<
 };
 
 export type GameRules = {
-  /** Points (goals for foosball) to win a game. */
+  /** Points (goals for foosball) to win a game. Cricket: overs per innings. */
   target: number;
   bestOf: BestOf;
   /** Foosball: the deciding game is won by 2, but this many goals wins outright. */
@@ -40,6 +41,12 @@ export type GameRules = {
    * fouls are counted; a round is recorded as 1–0.
    */
   pickWinner?: boolean;
+  /** Cricket: players per side who bat (the squad can be bigger). */
+  players?: number;
+  /** Cricket: most overs one bowler may bowl in an innings; 0 is no limit. */
+  bowlerOvers?: number;
+  /** Cricket: the last batter bats on alone once everyone else is out. */
+  lastBatter?: boolean;
 };
 
 /** What one match plays to: the game's rules without the best-of table. */
@@ -63,6 +70,15 @@ export function defaultRules(sport: RuleSport): GameRules {
         bestOf: { group: 3, knockout: 3, semi: 3, final: 3 },
         queenLimit: QUEEN_LIMIT,
         pickWinner: false,
+      };
+    case "CRICKET":
+      // A cricket match is one match: two innings, and a super over if it's level.
+      return {
+        target: CRICKET_OVERS,
+        bestOf: { group: 1, knockout: 1, semi: 1, final: 1 },
+        players: CRICKET_PLAYERS,
+        bowlerOvers: CRICKET_BOWLER_OVERS,
+        lastBatter: false,
       };
   }
 }
@@ -96,8 +112,12 @@ export const LIMITS = {
     PICKLEBALL: [5, 21],
     FOOSBALL: [3, 10],
     CARROM: [11, 29],
+    CRICKET: [1, 50],
   },
   bestOf: [1, 7],
+  /** Cricket: players per side, and overs a bowler may bowl (0 = no limit). */
+  players: [2, 15],
+  bowlerOvers: [0, 25],
 } as const;
 
 const odd = z
@@ -117,12 +137,27 @@ export function rulesSchema(sport: RuleSport) {
       deciderCap: z.number().int().optional(),
       queenLimit: z.number().int().optional(),
       pickWinner: z.boolean().optional(),
+      players: z.number().int().min(LIMITS.players[0]).max(LIMITS.players[1]).optional(),
+      bowlerOvers: z
+        .number()
+        .int()
+        .min(LIMITS.bowlerOvers[0])
+        .max(LIMITS.bowlerOvers[1])
+        .optional(),
+      lastBatter: z.boolean().optional(),
     })
     .transform((r): GameRules => {
       const out: GameRules = {
         target: r.target,
         bestOf: { ...r.bestOf, semi: r.bestOf.semi ?? r.bestOf.knockout },
       };
+      if (sport === "CRICKET") {
+        // One match each time: the best-of rows don't apply.
+        out.bestOf = { group: 1, knockout: 1, semi: 1, final: 1 };
+        out.players = r.players ?? CRICKET_PLAYERS;
+        out.bowlerOvers = r.bowlerOvers ?? CRICKET_BOWLER_OVERS;
+        out.lastBatter = r.lastBatter ?? false;
+      }
       if (sport === "FOOSBALL") out.deciderCap = r.deciderCap ?? r.target + 3;
       if (sport === "CARROM") {
         out.queenLimit = r.queenLimit ?? r.target - 3;
@@ -168,6 +203,9 @@ export function rulesOf(sport: RuleSport, stored: unknown): GameRules {
     // With a stored target but no linked limit, the schema derives one from that target.
     deciderCap: num(s.deciderCap) ?? (target === undefined ? base.deciderCap : undefined),
     queenLimit: num(s.queenLimit) ?? (target === undefined ? base.queenLimit : undefined),
+    players: num(s.players),
+    bowlerOvers: num(s.bowlerOvers),
+    lastBatter: s.lastBatter === true,
   };
   const parsed = rulesSchema(sport).safeParse(merged);
   return parsed.success ? parsed.data : base;
@@ -185,6 +223,7 @@ const WORD: Record<RuleSport, string> = {
   PICKLEBALL: "Rounds",
   FOOSBALL: "Rounds",
   CARROM: "Rounds",
+  CRICKET: "Overs",
 };
 
 function bestOfText(b: BestOf, short: boolean, groups = true): string {
@@ -246,7 +285,26 @@ export function rulesText(
         }`,
         short: `${toShort} · ${bestOfText(r.bestOf, true)} · foul −1`,
       };
+    case "CRICKET":
+      return { long: cricketLine(r, true), short: cricketLine(r, false) };
   }
+}
+
+/** "10 overs a side · 8 players · 2 overs a bowler · last batter bats alone · super over if tied". */
+export function cricketLine(r: GameRules | MatchRules, long: boolean): string {
+  const overs = `${r.target} ${r.target === 1 ? "over" : "overs"} a side`;
+  const players = `${r.players ?? CRICKET_PLAYERS} players`;
+  if (!long) return `${overs} · ${players}`;
+  const limit = r.bowlerOvers ?? CRICKET_BOWLER_OVERS;
+  return [
+    overs,
+    players,
+    limit > 0 ? `${limit} ${limit === 1 ? "over" : "overs"} a bowler` : null,
+    r.lastBatter ? "last batter bats alone" : null,
+    "super over if tied",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /**
@@ -270,6 +328,7 @@ export function playLine(
   if (sport === "FOOSBALL")
     return /best of/.test(best) ? `${best}, decider to ${r.deciderCap}` : best;
   if (sport === "CARROM") return r.pickWinner ? `pick the winner · ${best}` : best;
+  if (sport === "CRICKET") return cricketLine(r, false);
   return best.replace(/^(best of \d+)/, "$1 rounds");
 }
 

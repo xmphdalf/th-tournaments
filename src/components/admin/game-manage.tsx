@@ -167,7 +167,14 @@ export function GameManage({
     { key: "done", label: "Done", phone: "Done" },
   ];
   const name = gameName(game.sport, game.entryType);
-  const sub = `${entryTypeWord(game.entryType)} · ${entryCount(game.entries.length, game.entryType)} · ${progress.stage}`;
+  // Cricket's teams say it already: "3 teams · League", not "Team · 3 teams".
+  const sub = [
+    game.entryType === "TEAM" ? null : entryTypeWord(game.entryType),
+    entryCount(game.entries.length, game.entryType),
+    progress.stage,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const quiet =
     "h-11 items-center rounded-[10px] border border-border-strong bg-white px-4 text-sm font-semibold text-ink no-underline hover:text-ink";
 

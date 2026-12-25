@@ -34,7 +34,11 @@ export async function resetFeedKey(personId: string): Promise<string> {
 }
 
 const named = {
-  select: { id: true, members: { select: { personId: true, person: { select: { name: true } } } } },
+  select: {
+    id: true,
+    name: true,
+    members: { select: { personId: true, person: { select: { name: true } } } },
+  },
 };
 
 /** The feed behind a key, or null for a key that doesn't exist (any more). */

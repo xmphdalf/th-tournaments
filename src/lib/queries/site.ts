@@ -13,29 +13,59 @@ import {
   localDayKey,
   tournamentStatus,
 } from "@/lib/format";
-import { SPORT_NAME, SPORT_ORDER, gameName } from "@/lib/games";
+import { SPORT_NAME, SPORT_ORDER, gameName, isParkedCricket } from "@/lib/games";
+import {
+  cricketScore,
+  liveLine,
+  rates,
+  resultLine,
+  shortLine,
+  sideTotals,
+} from "@/lib/cricket/view";
+import {
+  BALLS_PER_OVER,
+  labelRuns,
+  legalCount,
+  oversText,
+  runRate,
+  WICKET_NAME,
+  type CricketScore,
+  type Innings,
+} from "@/lib/scoring/cricket";
 import { firstName } from "@/components/admin/names";
 import { canSeeTournament, isOnSite, visibilitySelect } from "@/lib/visibility";
 import { refreshNameContext } from "@/lib/name-context";
 import { matchRulesOf, playLine, rulesOf, rulesText } from "@/lib/scoring/rules";
 import type { CarromRound, Score } from "@/lib/scoring/reduce";
-import { computeStandings, type StandingsRow } from "@/lib/standings";
+import { computeStandings, nrrText, type StandingsRow } from "@/lib/standings";
+import {
+  bestBowling,
+  bestKnock,
+  economy,
+  oversBowled,
+  playerStats,
+  strikeRate,
+  topBatters,
+  topBowlers,
+} from "@/lib/cricket/stats";
 
 /** Data for the public site (stream A): home, game, match, cricket. Server only. */
 
 // ───────────── names ─────────────
 
 type Member = { personId?: string; person: { name: string } };
-type EntryRow = { id: string; members: Member[] } | null;
+type EntryRow = { id: string; name?: string | null; members: Member[] } | null;
 
-/** "Dev", "Meera & Aditya": members' first names, as the mocks show them. */
+/** "Dev", "Meera & Aditya": members' first names, as the mocks show them; a team's own name. */
 export function entryName(entry: EntryRow): string | null {
+  if (entry?.name) return entry.name;
   if (!entry?.members.length) return null;
   return entry.members.map((m) => firstName(m.person.name)).join(" & ");
 }
 
-/** Avatar initials: "DM" for Dev Malhotra, "MA" for a pair. */
+/** Avatar initials: "DM" for Dev Malhotra, "MA" for a pair, "RS" for Royal Strikers. */
 function entryInitials(entry: EntryRow): string {
+  if (entry?.name) return initials(entry.name);
   if (!entry?.members.length) return "";
   if (entry.members.length === 1) return initials(entry.members[0]!.person.name);
   return entry.members
@@ -72,6 +102,7 @@ function scoreOf(raw: unknown): Score {
     rounds: s.rounds,
     retired: s.retired,
     walkover: s.walkover,
+    cricket: s.cricket,
   };
 }
 
@@ -127,7 +158,11 @@ export async function getCurrentTournament(now = new Date()) {
 // ───────────── shared match pieces ─────────────
 
 const entrySelect = {
-  select: { id: true, members: { select: { personId: true, person: { select: { name: true } } } } },
+  select: {
+    id: true,
+    name: true,
+    members: { select: { personId: true, person: { select: { name: true } } } },
+  },
 } as const;
 
 const matchSelect = {
@@ -252,6 +287,9 @@ export type MatchRow = {
 function matchRow(m: MatchBase, now: Date): MatchRow {
   const { a, b } = sideNames(m);
   const [ga, gb] = gamesWon(scoreOf(m.score));
+  // Cricket shows runs and wickets, A then B: "Live · 54/3 – 32/1".
+  const cricket = cricketScore(m.score) ? shortLine(m.score) : null;
+  const tally = cricket ?? `${ga}–${gb}`;
   let when = "";
   if (m.status === "LIVE") when = m.startedAt ? `Started ${formatTime(m.startedAt)}` : "Started";
   else if (m.status === "WALKOVER") when = walkoverWords(m);
@@ -261,11 +299,11 @@ function matchRow(m: MatchBase, now: Date): MatchRow {
   } else when = m.scheduledAt ? formatWhen(m.scheduledAt, now) : "";
   const statusText =
     m.status === "LIVE"
-      ? `Live · ${ga}–${gb}`
+      ? `Live · ${tally}`
       : m.status === "DONE"
         ? scoreOf(m.score).retired
           ? `Done · ${scoreOf(m.score).retired === "A" ? a : b} couldn't continue`
-          : `Done · ${ga}–${gb}`
+          : `Done · ${tally}`
         : m.status === "WALKOVER"
           ? "Walkover"
           : m.status === "UPCOMING"
@@ -306,10 +344,7 @@ export type SportCard = {
   status: string;
   live: boolean;
   /** Null while the sport's games aren't chosen yet: there's no game page to open. */
-  href:
-    | string
-    | null; /** Cricket while it's coming soon: the tile adds "Get hyped >" (Main and M-Home, 17 Dec). */
-  hype: boolean;
+  href: string | null;
 };
 
 export type LiveRow = {
@@ -334,7 +369,6 @@ export type MyMatch = {
 
 export type Home = {
   tournament: TournamentSummary | null;
-  cricketSoon: boolean;
   sports: SportCard[];
   live: LiveRow[];
   mine: MyMatch[];
@@ -407,7 +441,6 @@ export async function getHome(
   if (!tournament)
     return {
       tournament,
-      cricketSoon: false,
       sports: [],
       live: [],
       mine: [],
@@ -415,20 +448,22 @@ export async function getHome(
       hasFixtures: false,
     };
 
-  const games = await db.game.findMany({
-    where: { tournamentId: tournament.id },
-    select: {
-      id: true,
-      sport: true,
-      entryType: true,
-      status: true,
-      format: true,
-      startsOn: true,
-      matches: { select: matchSelect },
-      _count: { select: { registrations: true } },
-    },
-  });
-  const hasFixtures = games.some((g) => g.sport !== "CRICKET" && g.matches.length > 0);
+  const games = (
+    await db.game.findMany({
+      where: { tournamentId: tournament.id },
+      select: {
+        id: true,
+        sport: true,
+        entryType: true,
+        status: true,
+        format: true,
+        startsOn: true,
+        matches: { select: matchSelect },
+        _count: { select: { registrations: true } },
+      },
+    })
+  ).filter((g) => !isParkedCricket(g)); // left from before cricket was built: not shown
+  const hasFixtures = games.some((g) => g.matches.length > 0);
   const entryOrder: EntryType[] = ["SINGLES", "DOUBLES", "TEAM"];
   games.sort((x, y) => entryOrder.indexOf(x.entryType) - entryOrder.indexOf(y.entryType));
 
@@ -437,8 +472,7 @@ export async function getHome(
     const all = games.filter((g) => g.sport === sport);
     const gs = all.filter((g) => !nobodyIn(g) || all.every(nobodyIn));
     // Before it starts, a sport shows once it has fixtures (or while none has).
-    if (upcoming && hasFixtures && sport !== "CRICKET" && !gs.some((g) => g.matches.length))
-      continue;
+    if (upcoming && hasFixtures && !gs.some((g) => g.matches.length)) continue;
     if (!gs.length) {
       // Ticked, but singles or doubles isn't picked yet (#53).
       if (tournament.sports.includes(sport)) {
@@ -448,38 +482,52 @@ export async function getHome(
           status: "Not set up",
           live: false,
           href: null,
-          hype: false,
         });
       }
       continue;
     }
-    const soon = gs.every((g) => g.status === "COMING_SOON");
-    const status = soon
-      ? "Coming soon"
-      : upcoming
-        ? `Starts ${startOf(gs, tournament.startsOn)}`
-        : gs.length === 1
-          ? `${ENTRY_WORD[gs[0]!.entryType]} · ${gameStage(gs[0]!, true)}`
-          : gs
-              .map((g, i) => {
-                const entry = ENTRY_WORD[g.entryType];
-                return `${i ? entry.toLowerCase() : entry} ${gameStage(g, false)}`;
-              })
-              .join(" · ");
+    const status = upcoming
+      ? `Starts ${startOf(gs, tournament.startsOn)}`
+      : gs.length === 1
+        ? sport === "CRICKET"
+          ? capital(gameStage(gs[0]!, true)) // "Teams" says nothing: "League", "Semifinals"
+          : `${ENTRY_WORD[gs[0]!.entryType]} · ${gameStage(gs[0]!, true)}`
+        : gs
+            .map((g, i) => {
+              const entry = ENTRY_WORD[g.entryType];
+              return `${i ? entry.toLowerCase() : entry} ${gameStage(g, false)}`;
+            })
+            .join(" · ");
     const target = gs.find((g) => g.status !== "NOT_SET_UP") ?? gs[0]!;
     sports.push({
       sport,
       name: SPORT_NAME[sport],
       status,
       live: gs.some((g) => g.matches.some((m) => m.status === "LIVE")),
-      href: sport === "CRICKET" ? "/cricket" : `/games/${target.id}`,
-      hype: sport === "CRICKET" && soon,
+      href: `/games/${target.id}`,
+    });
+  }
+  // No cricket in this tournament: the tile still opens everyone's own cricket card (25 Dec).
+  if (!sports.some((s) => s.sport === "CRICKET") && !tournament.sports.includes("CRICKET")) {
+    sports.push({
+      sport: "CRICKET",
+      name: SPORT_NAME.CRICKET,
+      status: "Your cricket card",
+      live: false,
+      href: "/cricket",
     });
   }
 
   const live: LiveRow[] = [];
   for (const g of viewing ? [] : games) {
     for (const m of g.matches.filter((x) => x.status === "LIVE")) {
+      if (g.sport === "CRICKET") {
+        const where = m.stage === "KNOCKOUT" ? m.label : m.venue;
+        live.push(
+          cricketLive(m, [gameName(g.sport, g.entryType), where].filter(Boolean).join(" · ")),
+        );
+        continue;
+      }
       const score = scoreOf(m.score);
       const [ga, gb] = gamesWon(score);
       const { a, b } = sideNames(m);
@@ -517,12 +565,14 @@ export async function getHome(
         entryA: {
           select: {
             ...entrySelect.select,
+            name: true,
             members: { select: { personId: true, person: { select: { name: true } } } },
           },
         },
         entryB: {
           select: {
             ...entrySelect.select,
+            name: true,
             members: { select: { personId: true, person: { select: { name: true } } } },
           },
         },
@@ -551,13 +601,23 @@ export async function getHome(
 
   return {
     tournament,
-    cricketSoon: games.some((g) => g.sport === "CRICKET" && g.status === "COMING_SOON"),
     sports,
     live,
     mine,
     past,
     hasFixtures,
   };
+}
+
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A live cricket match on Home: the batting side's score big, the chase under it. */
+function cricketLive(m: MatchBase, title: string): LiveRow {
+  const { a, b } = sideNames(m);
+  const t = sideTotals(m.score);
+  // Both have batted: "54/3 – 32/1" under the names; else the one score, named on the line.
+  const games = t.A && t.B ? `${t.A.score} – ${t.B.score}` : ((t.A ?? t.B)?.score ?? "0/0");
+  return { id: m.id, title, a, b, games, now: liveLine(m.score, a, b) };
 }
 
 /** Not set up and nobody signed up for it: there's nothing to say about it yet. */
@@ -606,7 +666,19 @@ export type BracketColumn = {
   done: boolean;
 };
 
-export type TableRow = StandingsRow & { name: string };
+export type TableRow = StandingsRow & { name: string; /** Cricket: "+1.250". */ nrrText: string };
+
+/** One line of a cricket leaderboard: "Asha · Lions · 112 runs · best 45* · SR 150". */
+export type Leader = { name: string; team: string; value: string; detail: string };
+
+/** Cricket's own parts of a game page (25 Dec): the squads and the leaderboards. */
+export type CricketGame = {
+  teams: { id: string; name: string; players: string[]; out: boolean }[];
+  batting: Leader[];
+  bowling: Leader[];
+  /** Any match scored in Detailed: the leaderboards have something to show. */
+  scored: boolean;
+};
 
 export type GamePage = {
   id: string;
@@ -635,6 +707,7 @@ export type GamePage = {
   hasGroups: boolean;
   matches: MatchRow[];
   anyLive: boolean;
+  cricket: CricketGame | null;
 };
 
 const COLUMN: Record<string, { title: string; tab: string }> = {
@@ -656,7 +729,9 @@ function bracketCard(m: MatchBase, defaultBestOf: number, now: Date): BracketCar
   let what = "";
   if (m.status === "DONE") what = "Done";
   else if (m.status === "WALKOVER") what = `Walkover · ${walkoverWords(m)}`;
-  else if (m.status === "LIVE") {
+  else if (m.status === "LIVE" && score.cricket) {
+    what = "Live";
+  } else if (m.status === "LIVE") {
     const cur = score.current ?? { a: 0, b: 0 };
     // Only carrom rules carry pickWinner, so reading them as carrom is safe for any sport.
     what = picks("CARROM", m.rules)
@@ -665,11 +740,15 @@ function bracketCard(m: MatchBase, defaultBestOf: number, now: Date): BracketCar
   } else if (m.noShowAt) what = "Waiting for the organiser";
   else if (m.scheduledAt) what = formatWhen(m.scheduledAt, now);
   const extra = m.bestOf !== defaultBestOf && !isFinished(m.status) ? ` · best of ${m.bestOf}` : "";
+  // Cricket: each side's runs and wickets ("54/3"), not rounds won.
+  const runs = score.cricket ? sideTotals(m.score) : null;
+  const cell = (side: "A" | "B", rounds: number) =>
+    !showGames ? "" : runs ? (runs[side]?.score ?? "") : String(rounds);
   return {
     id: m.id,
     rows: [
-      { name: a, score: showGames ? String(ga) : "", tone: tone(aKnown, winA, winB) },
-      { name: b, score: showGames ? String(gb) : "", tone: tone(bKnown, winB, winA) },
+      { name: a, score: cell("A", ga), tone: tone(aKnown, winA, winB) },
+      { name: b, score: cell("B", gb), tone: tone(bKnown, winB, winA) },
     ],
     note: [m.label, what].filter(Boolean).join(" · ") + extra,
     live: m.status === "LIVE",
@@ -712,7 +791,7 @@ export async function getGamePage(
       matches: { select: matchSelect },
     },
   });
-  if (!g || g.sport === "CRICKET" || !canSeeTournament(viewer, g.tournament, now)) return null;
+  if (!g || isParkedCricket(g) || !canSeeTournament(viewer, g.tournament, now)) return null;
 
   const siblings = await db.game.findMany({
     where: { tournamentId: g.tournament.id, sport: g.sport },
@@ -726,7 +805,11 @@ export async function getGamePage(
     orderBy: { entryType: "asc" },
   });
   const countWord = (t: EntryType, n: number) =>
-    t === "DOUBLES" ? `${n} pair${n === 1 ? "" : "s"}` : `${n} player${n === 1 ? "" : "s"}`;
+    t === "DOUBLES"
+      ? `${n} pair${n === 1 ? "" : "s"}`
+      : t === "TEAM"
+        ? `${n} team${n === 1 ? "" : "s"}`
+        : `${n} player${n === 1 ? "" : "s"}`;
   const events = siblings
     .filter((s) => s.id === g.id || !nobodyIn(s))
     .map((s) => {
@@ -793,13 +876,14 @@ export async function getGamePage(
       replacesId: e.replacesId,
     })),
     group,
+    { cricket: g.sport === "CRICKET" },
   );
   const groups = [...new Set(standings.map((r) => r.group))];
   const tables = groups.map((grp) => ({
     group: grp,
     rows: standings
       .filter((r) => r.group === grp)
-      .map((r) => ({ ...r, name: names.get(r.entryId) ?? "" })),
+      .map((r) => ({ ...r, name: names.get(r.entryId) ?? "", nrrText: nrrText(r.nrr) })),
   }));
 
   const final = knockout.find((m) => roundKey(m.label) === "Final");
@@ -829,6 +913,54 @@ export async function getGamePage(
       .sort(listOrder)
       .map((m) => matchRow(m, now)),
     anyLive: matches.some((m) => m.status === "LIVE"),
+    cricket: g.sport === "CRICKET" ? cricketGame(g.entries, current, matches) : null,
+  };
+}
+
+/** Squads and leaderboards from every scored cricket match of the game. */
+function cricketGame(
+  all: NonNullable<EntryRow>[],
+  current: NonNullable<EntryRow>[],
+  matches: MatchBase[],
+): CricketGame {
+  const who = new Map<string, { name: string; team: string }>();
+  for (const e of all)
+    for (const m of e.members)
+      if (m.personId)
+        who.set(m.personId, { name: firstName(m.person.name), team: entryName(e) ?? "" });
+  const stats = playerStats(matches.map((m) => cricketScore(m.score)));
+  const leader = (id: string, value: string, detail: string): Leader => ({
+    name: who.get(id)?.name ?? "",
+    team: who.get(id)?.team ?? "",
+    value,
+    detail,
+  });
+  const currentIds = new Set(current.map((e) => e.id));
+  return {
+    teams: all
+      .filter((e) => currentIds.has(e.id))
+      .map((e) => ({
+        id: e.id,
+        name: entryName(e) ?? "",
+        players: e.members.map((m) => firstName(m.person.name)),
+        out: !!(e as { withdrawnAt?: Date | null }).withdrawnAt,
+      }))
+      .sort((x, y) => x.name.localeCompare(y.name)),
+    batting: topBatters(stats).map((p) =>
+      leader(
+        p.id,
+        `${p.runs} ${p.runs === 1 ? "run" : "runs"}`,
+        `${p.innings} ${p.innings === 1 ? "innings" : "innings"} · best ${bestKnock(p)} · SR ${strikeRate(p.runs, p.ballsFaced)}`,
+      ),
+    ),
+    bowling: topBowlers(stats).map((p) =>
+      leader(
+        p.id,
+        `${p.wickets} ${p.wickets === 1 ? "wicket" : "wickets"}`,
+        `${oversBowled(p)} ${oversBowled(p) === "1" ? "over" : "overs"} · best ${bestBowling(p)} · econ ${economy(p.runsConceded, p.ballsBowled)}`,
+      ),
+    ),
+    scored: stats.size > 0,
   };
 }
 
@@ -919,7 +1051,10 @@ function fixtureRow(m: MatchBase, sport: Sport, now: Date, out: Set<string>): Fi
   const score = scoreOf(m.score);
   const [ga, gb] = gamesWon(score);
   let liveNow: string | null = null;
-  if (m.status === "LIVE") {
+  const cricket = cricketScore(m.score);
+  if (m.status === "LIVE" && cricket) {
+    liveNow = liveLine(m.score, row.a, row.b);
+  } else if (m.status === "LIVE") {
     // As on Home's "Live now": the round in play, and its points unless carrom picks the winner.
     const cur = score.current ?? score.games.at(-1) ?? { a: 0, b: 0 };
     const roundNo = score.current ? score.games.length + 1 : Math.max(score.games.length, 1);
@@ -946,7 +1081,12 @@ function fixtureRow(m: MatchBase, sport: Sport, now: Date, out: Set<string>): Fi
         : m.status === "UPCOMING" && m.noShowAt
           ? "Upcoming · Waiting for the organiser" // §9: until the admin decides a no-show
           : row.statusText,
-    score: m.status === "LIVE" || m.status === "DONE" ? `${ga}–${gb}` : null,
+    score:
+      m.status === "LIVE" || m.status === "DONE"
+        ? cricket
+          ? shortLine(m.score)
+          : `${ga}–${gb}`
+        : null,
     liveNow,
     winner: winnerSide && (winnerSide === "A" ? row.a : row.b),
     winnerSide,
@@ -1003,7 +1143,7 @@ export async function getTournamentFixtures(
   if (!t) return null;
   const entryOrder: EntryType[] = ["SINGLES", "DOUBLES", "TEAM"];
   const games = t.games
-    .filter((g) => g.sport !== "CRICKET" && g.status !== "COMING_SOON")
+    .filter((g) => g.status !== "COMING_SOON")
     .sort(
       (x, y) =>
         SPORT_ORDER.indexOf(x.sport) - SPORT_ORDER.indexOf(y.sport) ||
@@ -1018,7 +1158,7 @@ export async function getTournamentFixtures(
       format: g.format,
       startsOn: g.startsOn,
       entries: new Set(g.matches.flatMap((m) => [m.entryAId, m.entryBId]).filter(Boolean)).size,
-      playLine: g.sport === "CRICKET" ? "" : playLine(g.sport, rulesOf(g.sport, g.rules), g.format),
+      playLine: playLine(g.sport, rulesOf(g.sport, g.rules), g.format),
       matches: (g.matches as MatchBase[])
         .sort(fixtureOrder)
         .map((m) => fixtureRow(m, g.sport, now, new Set(g.entries.map((e) => e.id)))),
@@ -1072,10 +1212,202 @@ export type MatchPage = {
   pick: boolean;
   /** Carrom: rounds of the current (or last) game. */
   rounds: { title: string; rows: { n: string; text: string }[] } | null;
+  /** Cricket (25 Dec): the scores instead of `scoreline`, and the scorecards. */
+  cricket: CricketMatch | null;
   foot: string;
   /** Upcoming, with a time and both sides known: "Add to calendar" (§13). Details need the origin. */
   calendar: Omit<CalendarEvent, "details"> | null;
 };
+
+/** One innings' scorecard. Batting and bowling only when it was scored in Detailed. */
+export type CricketCard = {
+  /** "Lions", "Super over · Lions". */
+  title: string;
+  total: string;
+  /** "6 overs", "5.2 overs". */
+  overs: string;
+  runRate: string;
+  batting: {
+    name: string;
+    /** "c Ravi b Neha", "not out", "batting". */
+    how: string;
+    runs: number;
+    balls: number;
+    fours: number;
+    sixes: number;
+    sr: string;
+    /** At the crease now. */
+    batting: boolean;
+  }[];
+  /** "5 (wd 3, nb 1, b 1)". */
+  extras: string;
+  /** Squad members who haven't batted: "Yet to bat" while it's on, "Did not bat" after. */
+  rest: { title: string; names: string[] } | null;
+  bowling: {
+    name: string;
+    overs: string;
+    maidens: number;
+    runs: number;
+    wickets: number;
+    econ: string;
+  }[];
+  /** "12-1 (Asha, 2.1), 30-2 (Ravi, 4.3)". */
+  fow: string;
+  /** Over by over: "Over 1 · 1 4 wd 0 W 2 · 8 runs". */
+  overList: { n: number; balls: string[]; runs: number }[];
+  /** Scored in Simple: only the totals. */
+  simple: boolean;
+};
+
+export type CricketMatch = {
+  /** The big numbers, A then B: "54/3", or "–" before a side bats. */
+  a: string;
+  b: string;
+  /** While it's live and in Detailed: who is in, and the over so far. */
+  now: {
+    batters: { name: string; runs: number; balls: number; strike: boolean }[];
+    bowler: string | null;
+    over: string[];
+    rates: string;
+  } | null;
+  cards: CricketCard[];
+  /** "Lions won the toss and batted first." */
+  toss: string | null;
+};
+
+function cricketMatch(
+  c: CricketScore,
+  names: Map<string, string>,
+  squads: { A: string[]; B: string[] },
+  a: string,
+  b: string,
+  live: boolean,
+  score: unknown,
+): CricketMatch {
+  const team = (s: "A" | "B") => (s === "A" ? a : b);
+  const who = (id: string | null | undefined) => (id ? (names.get(id) ?? "") : "");
+  const t = sideTotals(score);
+  const last = c.innings.at(-1);
+  const how = (inn: Innings, line: Innings["batters"][number]): string => {
+    const o = line.out;
+    if (!o) {
+      const inNow =
+        live &&
+        !inn.closed &&
+        (inn.crease.striker === line.id || inn.crease.nonStriker === line.id);
+      return inNow ? "batting" : "not out";
+    }
+    const bw = o.bowler ? `b ${who(o.bowler)}` : "";
+    switch (o.kind) {
+      case "CAUGHT":
+        return o.fielder && o.fielder === o.bowler
+          ? `c & b ${who(o.bowler)}`
+          : [o.fielder && `c ${who(o.fielder)}`, bw].filter(Boolean).join(" ");
+      case "BOWLED":
+        return bw;
+      case "LBW":
+        return `lbw ${bw}`;
+      case "STUMPED":
+        return [o.fielder && `st ${who(o.fielder)}`, bw].filter(Boolean).join(" ");
+      case "HIT_WICKET":
+        return `hit wicket ${bw}`;
+      case "RUN_OUT":
+        return o.fielder ? `run out (${who(o.fielder)})` : "run out";
+      default:
+        return WICKET_NAME[o.kind].toLowerCase();
+    }
+  };
+  const cards: CricketCard[] = c.innings.map((inn) => {
+    const ex = inn.extras;
+    const parts = [
+      ex.wd && `wd ${ex.wd}`,
+      ex.nb && `nb ${ex.nb}`,
+      ex.b && `b ${ex.b}`,
+      ex.lb && `lb ${ex.lb}`,
+    ].filter(Boolean);
+    const extras = ex.wd + ex.nb + ex.b + ex.lb;
+    const batted = new Set(inn.batters.map((x) => x.id));
+    const rest = inn.batters.length
+      ? squads[inn.batting]
+          .filter((id) => !batted.has(id))
+          .map(who)
+          .filter(Boolean)
+      : [];
+    return {
+      title: `${inn.superOver ? "Super over · " : ""}${team(inn.batting)}`,
+      total: `${inn.runs}/${inn.wickets}`,
+      overs: `${oversText(inn.balls)} ${inn.balls === 6 ? "over" : "overs"}`,
+      runRate: runRate(inn.runs, inn.balls),
+      batting: inn.batters.map((x) => ({
+        name: who(x.id),
+        how: how(inn, x),
+        runs: x.runs,
+        balls: x.balls,
+        fours: x.fours,
+        sixes: x.sixes,
+        sr: x.balls ? String(Math.round((x.runs / x.balls) * 100)) : "–",
+        batting:
+          live && !inn.closed && (inn.crease.striker === x.id || inn.crease.nonStriker === x.id),
+      })),
+      extras: `${extras}${parts.length ? ` (${parts.join(", ")})` : ""}`,
+      rest: rest.length ? { title: inn.closed ? "Did not bat" : "Yet to bat", names: rest } : null,
+      bowling: inn.bowlers.map((w) => ({
+        name: who(w.id),
+        overs: oversText(w.balls),
+        maidens: w.maidens,
+        runs: w.runs,
+        wickets: w.wickets,
+        econ: w.balls ? ((w.runs / w.balls) * 6).toFixed(2) : "–",
+      })),
+      fow: inn.fow
+        .map(
+          (f) =>
+            `${f.runs}-${f.wicket}${f.batter ? ` (${who(f.batter)}, ${oversText(f.balls)})` : ` (${oversText(f.balls)})`}`,
+        )
+        .join(", "),
+      overList: inn.overs.map((balls, i) => ({
+        n: i + 1,
+        balls,
+        runs: balls.reduce((sum, l) => sum + labelRuns(l), 0),
+      })),
+      simple: inn.batters.length === 0 && inn.bowlers.length === 0,
+    };
+  });
+  let now: CricketMatch["now"] = null;
+  if (live && last && !last.closed) {
+    const lines = last.batters.filter(
+      (x) => x.id === last.crease.striker || x.id === last.crease.nonStriker,
+    );
+    const r = rates(score);
+    now = {
+      batters: lines.map((x) => ({
+        name: who(x.id),
+        runs: x.runs,
+        balls: x.balls,
+        strike: x.id === last.crease.striker,
+      })),
+      bowler: (() => {
+        const id = last.crease.bowler;
+        const w = id ? last.bowlers.find((x) => x.id === id) : null;
+        return w ? `${who(w.id)} ${oversText(w.balls)}-${w.maidens}-${w.runs}-${w.wickets}` : null;
+      })(),
+      // A finished over is history: the next over hasn't started.
+      over: legalCount(last.overs.at(-1) ?? []) >= BALLS_PER_OVER ? [] : (last.overs.at(-1) ?? []),
+      rates: r ? `Run rate ${r.now}${r.need ? ` · needed ${r.need}` : ""}` : "",
+    };
+  }
+  const first = c.innings[0]?.batting;
+  return {
+    a: t.A?.score ?? "–",
+    b: t.B?.score ?? "–",
+    now,
+    cards,
+    toss:
+      c.toss && first
+        ? `${team(c.toss)} won the toss and ${c.toss === first ? "batted" : "bowled"} first.`
+        : null,
+  };
+}
 
 function roundText(r: CarromRound, a: string, b: string): string {
   const parts = [`${r.winner === "A" ? a : b} +${r.points}`];
@@ -1130,6 +1462,7 @@ export async function getMatchPage(
           id: true,
           sport: true,
           entryType: true,
+          status: true,
           matchMinutes: true,
           tournament: { select: visibilitySelect },
         },
@@ -1157,7 +1490,7 @@ export async function getMatchPage(
       },
     },
   });
-  if (!m || m.game.sport === "CRICKET" || !canSeeTournament(viewer, m.game.tournament, now))
+  if (!m || isParkedCricket(m.game) || !canSeeTournament(viewer, m.game.tournament, now))
     return null;
   const base = m as unknown as MatchBase;
   const sport = m.game.sport;
@@ -1168,12 +1501,18 @@ export async function getMatchPage(
   const knockout = m.stage === "KNOCKOUT";
   const scorer = m.scorer ? firstName(m.scorer.name) : null;
 
+  const played = matchRulesOf(sport, m.rules);
+  const cricket = sport === "CRICKET";
   const infoParts = [
     knockout ? m.label : null,
     m.venue,
-    m.bestOf === 1 ? "1 round" : `Best of ${m.bestOf}`,
+    // Cricket: "10 overs a side", never rounds.
+    cricket
+      ? `${played.target} ${played.target === 1 ? "over" : "overs"} a side`
+      : m.bestOf === 1
+        ? "1 round"
+        : `Best of ${m.bestOf}`,
   ];
-  const played = matchRulesOf(sport, m.rules);
   const target = played.target;
   // Carrom scored by picking each round's winner (10 Dec): rounds only, no points.
   const pick = carrom && Boolean(played.pickWinner);
@@ -1207,6 +1546,7 @@ export async function getMatchPage(
     games: [],
     pick,
     rounds: null,
+    cricket: null,
     foot: "",
     calendar: null,
   };
@@ -1256,7 +1596,60 @@ export async function getMatchPage(
     return rows;
   };
 
-  if (m.status === "LIVE") {
+  const cric = cricket ? cricketScore(m.score) : null;
+  if (cric && (m.status === "LIVE" || m.status === "DONE")) {
+    // Cricket (25 Dec): each side's runs and wickets, the chase or the result, and the cards.
+    const names = new Map<string, string>();
+    const squad = (e: EntryRow) =>
+      (e?.members ?? []).flatMap((x) => {
+        if (!x.personId) return [];
+        names.set(x.personId, firstName(x.person.name));
+        return [x.personId];
+      });
+    const squads = { A: squad(m.entryA), B: squad(m.entryB) };
+    const live = m.status === "LIVE";
+    page.cricket = cricketMatch(cric, names, squads, a, b, live, m.score);
+    const totals = sideTotals(m.score);
+    const last = cric.innings.at(-1);
+    const overs = (side: "A" | "B") => {
+      const t = totals[side];
+      return t ? `${t.overs} ${t.balls === 6 ? "over" : "overs"}` : "Yet to bat";
+    };
+    if (live) {
+      const batting = last && !last.closed ? last.batting : null;
+      page.noteA = batting === "A" ? `Batting · ${overs("A")}` : overs("A");
+      page.noteB = batting === "B" ? `Batting · ${overs("B")}` : overs("B");
+      page.sub = score.retired
+        ? `${score.retired === "A" ? a : b} couldn't continue`
+        : liveLine(m.score, a, b);
+      page.foot = [
+        scorer ? `Scored live by ${scorer}` : null,
+        m.startedAt ? `started ${formatTime(m.startedAt)}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    } else {
+      const aWon = m.winnerEntryId === m.entryAId;
+      page.boldA = aWon;
+      page.boldB = !aWon;
+      page.noteA = aWon ? `Winner · ${overs("A")}` : overs("A");
+      page.noteB = aWon ? overs("B") : `Winner · ${overs("B")}`;
+      page.sub = score.retired
+        ? `${score.retired === "A" ? a : b} couldn't continue`
+        : (resultLine(m.score, a, b) ?? `${aWon ? a : b} ${agree(aWon ? a : b, "wins", "win")}`);
+      const fin = m.finishedAt
+        ? `finished ${formatTime(m.finishedAt)} ${localDayKey(m.finishedAt) === localDayKey(now) ? "today" : `on ${formatDate(m.finishedAt)}`}`
+        : null;
+      page.foot = [
+        scorer ? `Scored by ${scorer}` : null,
+        fin,
+        edit ? `Result edited by ${firstName(edit.by.name)}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    }
+    if (page.cricket.toss) page.foot = [page.cricket.toss, page.foot].filter(Boolean).join(" ");
+  } else if (m.status === "LIVE") {
     const cur = score.current ?? score.games.at(-1) ?? { a: 0, b: 0 };
     const gameNo = score.current ? score.games.length + 1 : score.games.length;
     page.scoreline = pick ? { a: ga, b: gb } : { a: cur.a, b: cur.b };
@@ -1324,7 +1717,7 @@ export async function getMatchPage(
     else if (bWon) page.noteB = note;
     page.big = "Walkover";
     page.bigLines = ["Walkover"];
-    page.sub = `${walkoverWords(base)} · no rounds played`;
+    page.sub = `${walkoverWords(base)} · ${cricket ? "no balls bowled" : "no rounds played"}`;
     page.foot = walkover
       ? `Recorded by ${firstName(walkover.by.name)} (admin) on ${formatDate(walkover.createdAt)}`
       : "";
@@ -1422,8 +1815,8 @@ export async function getPeople(q: string | undefined, now = new Date(), gameId?
   const all: PersonRow[] = people.map((p) => {
     const games = p.registrations
       .flatMap((r) => r.games.map((g) => g.game))
-      // Cricket is "coming soon", so it isn't a game anyone is playing in yet.
-      .filter((g) => g.sport !== "CRICKET")
+      // A cricket game left from before cricket was built isn't one anyone plays in.
+      .filter((g) => g.sport !== "CRICKET" || tournament?.sports.includes("CRICKET"))
       .sort(
         (a, b) =>
           SPORT_ORDER.indexOf(a.sport) - SPORT_ORDER.indexOf(b.sport) ||
@@ -1494,4 +1887,34 @@ export async function getMyCricketPlayer(viewer: { personId: string | null; emai
   return (
     linked ?? db.cricketPlayer.findUnique({ where: { email: viewer.email.toLowerCase() }, select })
   );
+}
+
+/**
+ * The signed-in person's own totals from cricket scored in the app (25 Dec), for their score
+ * card: finished matches they played in. Only their own line is returned.
+ */
+export async function getMyCricketHere(personId: string | null) {
+  if (!personId) return null;
+  const rows = await db.match.findMany({
+    where: {
+      status: "DONE",
+      game: { sport: "CRICKET" },
+      OR: [
+        { entryA: { members: { some: { personId } } } },
+        { entryB: { members: { some: { personId } } } },
+      ],
+    },
+    select: { score: true },
+  });
+  return playerStats(rows.map((r) => cricketScore(r.score))).get(personId) ?? null;
+}
+
+/** This tournament's cricket game, for the cricket page's link (25 Dec). */
+export async function getCricketGame(tournamentId: string | undefined) {
+  if (!tournamentId) return null;
+  const g = await db.game.findFirst({
+    where: { tournamentId, sport: "CRICKET", status: { not: "COMING_SOON" } },
+    select: { id: true, status: true, startsOn: true, _count: { select: { entries: true } } },
+  });
+  return g;
 }

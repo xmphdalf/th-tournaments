@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { RulesEditor } from "@/components/admin/rules-editor";
 import { AppHeader } from "@/components/shell/app-header";
 import { db } from "@/lib/db";
-import { gameName } from "@/lib/games";
+import { gameName, isParkedCricket } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
 import { rulesOf, STAGES } from "@/lib/scoring/rules";
 
@@ -22,7 +22,7 @@ export default async function GameRulesPage({ params }: { params: Promise<{ game
       },
     },
   });
-  if (!game || game.sport === "CRICKET") notFound();
+  if (!game || isParkedCricket(game)) notFound();
   const all = await db.match.count({ where: { gameId } });
   const notStarted = game._count.matches;
   const name = gameName(game.sport, game.entryType);

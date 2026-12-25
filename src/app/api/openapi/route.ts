@@ -104,9 +104,15 @@ export function GET() {
     "/games/{id}/entries": {
       put: operation(
         game,
-        "Set singles entries or pairs",
+        "Set singles entries or pairs, or cricket teams",
         admin,
-        z.object({ groups: z.array(z.array(id).min(1).max(2)).max(200) }),
+        z.object({
+          groups: z.array(z.array(id).min(1).max(2)).max(200).optional(),
+          teams: z
+            .array(z.object({ name: z.string().max(60), members: z.array(id).max(40) }))
+            .max(64)
+            .optional(),
+        }),
       ),
     },
     "/games/{id}/fixtures": {

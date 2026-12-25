@@ -10,6 +10,7 @@ export async function drawEntries(gameId: string) {
     select: {
       id: true,
       group: true,
+      name: true,
       members: { select: { personId: true, person: { select: { name: true } } } },
     },
     orderBy: [{ group: "asc" }, { id: "asc" }],

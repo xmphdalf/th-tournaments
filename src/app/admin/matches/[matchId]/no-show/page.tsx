@@ -17,6 +17,7 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
     select: {
       id: true,
       group: true,
+      name: true,
       members: { select: { personId: true, person: { select: { name: true } } } },
     },
   } as const;
@@ -45,7 +46,7 @@ export default async function NoShowPage({ params }: { params: Promise<{ matchId
           entryType: true,
           venueCount: true,
           tournament: true,
-          entries: { select: { members: { select: { personId: true } } } },
+          entries: { select: { name: true, members: { select: { personId: true } } } },
         },
       },
       events: {

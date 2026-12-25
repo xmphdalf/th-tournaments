@@ -318,3 +318,60 @@ describe("an installation's cricket content (CRICKET_CARDS)", () => {
     expect(hallLine(12)).toBe("12 years, 12 champions");
   });
 });
+
+describe("score card with matches scored here (25 Dec)", () => {
+  const history: ScorePlayer = {
+    rating: 71,
+    matches: 10,
+    seasons: 2,
+    runs: 200,
+    ballsFaced: 150,
+    highest: 40,
+    highestNotOut: false,
+    sixes: 12,
+    wickets: 3,
+    ballsBowled: 60,
+    runsConceded: 70,
+    catches: 4,
+  };
+  const here = {
+    id: "p",
+    matches: 2,
+    innings: 2,
+    runs: 55,
+    ballsFaced: 30,
+    notOuts: 1,
+    highest: 45,
+    highestNotOut: true,
+    fours: 3,
+    sixes: 4,
+    wickets: 1,
+    ballsBowled: 12,
+    runsConceded: 20,
+    best: { wickets: 1, runs: 10 },
+    catches: 1,
+    runOuts: 0,
+    stumpings: 0,
+  };
+
+  it("adds them to the history's totals and keeps the rating", () => {
+    const card = scoreCard(history, "Score", here);
+    expect(card.big).toBe("71");
+    expect(card.unit).toBe("Mostly your batting: 255 runs at a strike rate of 142.");
+    expect(card.stats).toEqual([
+      { v: "12", l: "matches" },
+      { v: "45*", l: "best knock" },
+      { v: "16", l: "sixes" },
+    ]);
+  });
+
+  it("without history, says what they've done here", () => {
+    expect(scoreCard(null, "Score", here)).toMatchObject({
+      head: "No Score yet.",
+      unit: "55 runs and 1 wicket in 2 matches here so far.",
+    });
+    expect(scoreCard(null, "Score", { ...here, matches: 0 }).unit).toBe(
+      "Your Score starts with your first match.",
+    );
+  });
+});

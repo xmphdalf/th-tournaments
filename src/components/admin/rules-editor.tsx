@@ -241,7 +241,81 @@ export function RulesEditor({
             </div>
           </Row>
         )}
-        {!r.pickWinner && (
+        {sport === "CRICKET" && (
+          <>
+            <Row title="Overs per innings" hint="A tie goes to a super over: one over a side">
+              <Stepper
+                label="Overs per innings"
+                value={r.target}
+                shown={String(r.target)}
+                min={lo}
+                max={hi}
+                onChange={(target) => setR((x) => ({ ...x, target }))}
+              />
+            </Row>
+            <Row title="Players per side" hint="Who bat. A team can have more in its squad">
+              <Stepper
+                label="Players per side"
+                value={r.players ?? 8}
+                shown={String(r.players ?? 8)}
+                min={LIMITS.players[0]}
+                max={LIMITS.players[1]}
+                onChange={(players) => setR((x) => ({ ...x, players }))}
+              />
+            </Row>
+            <Row title="Overs per bowler" hint="Most overs one bowler can bowl in an innings">
+              <Stepper
+                label="Overs per bowler"
+                value={r.bowlerOvers ?? 0}
+                shown={r.bowlerOvers ? String(r.bowlerOvers) : "No limit"}
+                min={LIMITS.bowlerOvers[0]}
+                max={Math.min(LIMITS.bowlerOvers[1], r.target)}
+                onChange={(bowlerOvers) => setR((x) => ({ ...x, bowlerOvers }))}
+              />
+            </Row>
+            <Row
+              title="Last batter"
+              stack
+              labelId="cricket-last"
+              hint={
+                r.lastBatter
+                  ? "Bats on alone once everyone else is out"
+                  : "The innings ends when one batter is left"
+              }
+            >
+              <div
+                role="radiogroup"
+                aria-labelledby="cricket-last-t"
+                aria-describedby="cricket-last-h"
+                className="grid grid-cols-2 gap-1 rounded-xl bg-chip p-1 md:flex"
+              >
+                {(
+                  [
+                    [false, "All out"],
+                    [true, "Bats alone"],
+                  ] as const
+                ).map(([v, text]) => (
+                  <button
+                    key={text}
+                    type="button"
+                    role="radio"
+                    aria-checked={Boolean(r.lastBatter) === v}
+                    onClick={() => setR((x) => ({ ...x, lastBatter: v }))}
+                    className={cn(
+                      "h-11 touch-manipulation rounded-[9px] px-3 text-sm font-semibold",
+                      Boolean(r.lastBatter) === v
+                        ? "bg-white text-brand shadow-[0_1px_2px_rgba(31,34,51,0.1)]"
+                        : "text-muted-2",
+                    )}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+            </Row>
+          </>
+        )}
+        {!r.pickWinner && sport !== "CRICKET" && (
           <Row
             title={goals ? "Goals to win a round" : "Points to win a round"}
             hint={
@@ -282,7 +356,7 @@ export function RulesEditor({
             />
           </Row>
         )}
-        {stages.map((s) => (
+        {(sport === "CRICKET" ? [] : stages).map((s) => (
           <Row key={s} title={STAGE[s]}>
             <Stepper
               label={STAGE[s]}

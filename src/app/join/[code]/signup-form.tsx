@@ -31,7 +31,6 @@ export function SignupForm({
     closes: string;
     askPhone: boolean;
     askGender: boolean;
-    cricketSoon: boolean;
     startsOn: string;
     endsOn: string;
     daysOff: string[];
@@ -321,16 +320,6 @@ export function SignupForm({
               </div>
             );
           })}
-          {t.cricketSoon && (
-            <div className="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-surface px-3.5 text-[15px] font-semibold text-muted md:min-h-[52px] md:px-4">
-              <input type="checkbox" disabled className="size-5 flex-none" aria-label="Cricket" />
-              <span className="flex-1">Cricket</span>
-              <span className="text-[12px] font-medium md:text-[13px]">
-                <span className="md:hidden">Soon</span>
-                <span className="hidden md:inline">Coming soon</span>
-              </span>
-            </div>
-          )}
         </div>
       </section>
 

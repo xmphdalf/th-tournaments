@@ -2,6 +2,7 @@
  * Database writes behind the admin server actions (src/lib/admin-actions.ts), each inside the
  * caller's transaction. The actions check the admin first; these check the data.
  */
+import { teamsProblem } from "@/lib/cricket/teams";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ScoringMode } from "@/generated/prisma/enums";
@@ -14,7 +15,8 @@ import {
   shareScorers,
   timeLabel,
 } from "@/lib/fixtures";
-import { appendMatchEvent } from "@/lib/match-events";
+import { appendMatchEvent, matchInfoOf } from "@/lib/match-events";
+import * as cricket from "@/lib/scoring/cricket";
 import { parseWhen } from "./when";
 import { registrationsFor } from "./data";
 import { matchRulesOf, pickRoundsOk, setupRulesOf } from "@/lib/scoring/rules";
@@ -24,8 +26,10 @@ export class AdminError extends Error {}
 
 export type GenerateInput = FormatChoice & {
   gameId: string;
-  /** Person ids per entry, in seed order: [id] for singles, [id, id] for doubles. */
+  /** Person ids per entry, in seed order: [id] for singles, [id, id] for doubles, a squad for a team. */
   entries: string[][];
+  /** Cricket: each team's name, in the order of `entries`. */
+  names?: string[];
   startsOn: Date;
   endsOn: Date;
   venueCount: number;
@@ -69,20 +73,28 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
   if (game.status !== "NOT_SET_UP" || game._count.matches > 0 || game._count.entries > 0) {
     throw new AdminError("This game is already set up.");
   }
-  if (game.sport === "CRICKET") throw new AdminError("Cricket isn't set up here.");
   // The game's rules (set in set-up, or the sport defaults); each match keeps its own copy.
   const rules = setupRulesOf(game.sport, game);
   const { bestOf: _bestOf, ...perMatch } = rules;
   void _bestOf;
+  const teams = game.entryType === "TEAM";
   const size = game.entryType === "DOUBLES" ? 2 : 1;
   const regs = await registrationsFor(game.id);
   const registered = new Set(regs.map((r) => r.personId));
   const seen = new Set<string>();
+  if (teams) {
+    // Cricket (25 Dec): named teams of two or more, nobody in two (src/lib/cricket/teams.ts).
+    const names = input.names ?? [];
+    if (names.length !== input.entries.length) throw new AdminError("Give every team a name.");
+    const problem = teamsProblem(input.entries.map((members, i) => ({ name: names[i]!, members })));
+    if (problem) throw new AdminError(problem);
+  }
   for (const e of input.entries) {
-    if (e.length !== size) throw new AdminError("Every pair needs two players.");
+    if (!teams && e.length !== size) throw new AdminError("Every pair needs two players.");
     for (const p of e) {
       if (!registered.has(p)) throw new AdminError("Only people who signed up can play.");
-      if (seen.has(p)) throw new AdminError("Someone is in two pairs.");
+      if (seen.has(p))
+        throw new AdminError(teams ? "Someone is in two teams." : "Someone is in two pairs.");
       seen.add(p);
     }
   }
@@ -90,7 +102,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
   const prefix = game.id.replace(/^g-/, "");
   const entryIds = input.entries.map(() => `e-${prefix}-${randomUUID().slice(0, 8)}`);
   // The tournament's other games: nobody plays twice at once, no table is used twice.
-  const members = { select: { members: { select: { personId: true } } } } as const;
+  const members = { select: { name: true, members: { select: { personId: true } } } } as const;
   const others = await tx.match.findMany({
     where: {
       game: { tournamentId: game.tournamentId },
@@ -167,6 +179,7 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
         id,
         gameId: game.id,
         group: group.get(id) ?? null,
+        name: teams ? input.names![i]!.trim() : null,
         members: { create: input.entries[i]!.map((personId) => ({ personId })) },
       },
     });
@@ -252,6 +265,7 @@ export async function loadForReset(tx: Prisma.TransactionClient, gameId: string)
         group: true,
         withdrawnAt: true,
         replacesId: true,
+        name: true,
         members: { select: { person: { select: { name: true } } } },
       },
     }),
@@ -273,27 +287,52 @@ export async function computeResets(
   tx: Prisma.TransactionClient,
   matchId: string,
   games: { a: number; b: number }[],
+  /** Cricket: each innings' totals, in batting order. The winner comes from these. */
+  innings?: cricket.InningsSummary[] | null,
 ) {
+  const entry = {
+    select: {
+      id: true,
+      name: true,
+      members: { select: { personId: true, person: { select: { name: true } } } },
+    },
+  } as const;
   const match = await tx.match.findUnique({
     where: { id: matchId },
     select: {
       gameId: true,
       bestOf: true,
+      rules: true,
       entryAId: true,
       entryBId: true,
       winnerEntryId: true,
-      entryA: { select: { id: true, members: { select: { person: { select: { name: true } } } } } },
-      entryB: { select: { id: true, members: { select: { person: { select: { name: true } } } } } },
+      game: { select: { sport: true } },
+      entryA: entry,
+      entryB: entry,
     },
   });
   if (!match) throw new AdminError("This match doesn't exist.");
-  const side = winnerOf(games, match.bestOf);
+  let side: "A" | "B" | null;
+  let score: unknown = { games };
+  let problem: string | null = null;
+  if (match.game.sport === "CRICKET") {
+    const rules = cricket.cricketRules(matchRulesOf("CRICKET", match.rules));
+    const teams = matchInfoOf(match).teams;
+    const list = innings ?? [];
+    problem = cricket.summaryProblem(rules, teams, list);
+    side = problem ? null : cricket.summaryWinner(rules, teams, list);
+    score = { games: [], cricket: cricket.fromSummary(rules, teams, list) };
+  } else {
+    side = winnerOf(games, match.bestOf);
+  }
   const winnerId = side === "A" ? match.entryAId : side === "B" ? match.entryBId : null;
-  if (!side || !winnerId) return { match, side, winnerId, items: [] };
+  if (!side || !winnerId) return { match, side, winnerId, items: [], problem };
   const { matches, entries } = await loadForReset(tx, match.gameId);
-  const items = resetsForEdit(entries, matches, matchId, winnerId, { games });
-  const names = new Map(entries.map((e) => [e.id, entryName({ id: e.id, members: e.members })]));
-  return { match, side, winnerId, items, names };
+  const items = resetsForEdit(entries, matches, matchId, winnerId, score);
+  const names = new Map(
+    entries.map((e) => [e.id, entryName({ id: e.id, name: e.name, members: e.members })]),
+  );
+  return { match, side, winnerId, items, names, problem };
 }
 
 export type MatchEditInput = {
@@ -302,6 +341,8 @@ export type MatchEditInput = {
   venue: string;
   scorerId: string;
   games: { a: number; b: number }[] | null;
+  /** Cricket's result: each innings' totals, in batting order. */
+  innings?: cricket.InningsSummary[] | null;
   withdrew: "A" | "B" | null;
 };
 
@@ -324,8 +365,8 @@ export async function writeMatchEdit(
       score: true,
       rules: true,
       game: { select: { sport: true } },
-      entryA: { select: { members: { select: { personId: true } } } },
-      entryB: { select: { members: { select: { personId: true } } } },
+      entryA: { select: { name: true, members: { select: { personId: true } } } },
+      entryB: { select: { name: true, members: { select: { personId: true } } } },
     },
   });
   if (!match) throw new AdminError("This match doesn't exist.");
@@ -382,10 +423,28 @@ export async function writeMatchEdit(
 
   if (input.withdrew) {
     if (match.status === "DONE") {
-      throw new AdminError("This match has a result. Change the rounds instead.");
+      throw new AdminError(
+        match.game.sport === "CRICKET"
+          ? "This match has a result. Change the score instead."
+          : "This match has a result. Change the rounds instead.",
+      );
     }
     await appendMatchEvent(tx, match.id, byId, { type: "WALKOVER", withdrew: input.withdrew });
+  } else if (match.game.sport === "CRICKET" && input.innings) {
+    const r = await computeResets(tx, match.id, [], input.innings);
+    if (!r.side) throw new AdminError(r.problem ?? "Enter totals that give the match a winner.");
+    const runs = (side: "A" | "B") =>
+      input.innings!.slice(0, 2).find((i) => i.batting === side)?.runs ?? 0;
+    await appendMatchEvent(tx, match.id, byId, {
+      type: "EDIT",
+      games: [{ a: runs("A"), b: runs("B") }],
+      innings: input.innings,
+      winner: r.side,
+      resetMatchIds: r.items.map((i) => i.matchId),
+    });
   } else if (input.games) {
+    if (match.game.sport === "CRICKET")
+      throw new AdminError("Enter each innings' runs, wickets and overs.");
     const games = input.games;
     if (
       match.game.sport === "CARROM" &&
@@ -455,6 +514,7 @@ export async function luckyLoser(
     select: {
       id: true,
       withdrawnAt: true,
+      name: true,
       members: { select: { person: { select: { name: true } } } },
     },
   });
@@ -547,6 +607,7 @@ export async function writeNoShowDecision(
       select: {
         group: true,
         replacedBy: { select: { id: true } },
+        name: true,
         members: { select: { personId: true } },
       },
     });

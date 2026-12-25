@@ -1,5 +1,5 @@
 /**
- * An installation's own cricket content for the Coming soon page: the line under the heading, the
+ * An installation's own cricket content for the cricket page: the line under the heading, the
  * "Did you know" cards and the Hall of winners. Set CRICKET_CARDS to a JSON file's path, or to the
  * JSON itself:
  *   { "intro"?, "cards": [CricketCard, ...], "winners": [{ "year", "team", "result", "potm"? }, ...] }
@@ -26,8 +26,7 @@ const content = z.object({
 export type CricketContent = { intro: string; cards: CricketCard[]; winners: Winner[] };
 
 /** The line under "Cricket" when the installation sets none. */
-export const DEFAULT_INTRO =
-  "We’re still building this. While you wait, here’s something to hype you up.";
+export const DEFAULT_INTRO = "Your own cricket card, and stories from past seasons.";
 const EMPTY: CricketContent = { intro: DEFAULT_INTRO, cards: [], winners: [] };
 let cached: { key: string; value: CricketContent } | null = null;
 

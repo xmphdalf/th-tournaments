@@ -29,7 +29,7 @@ Set these in the host's environment. `.env.example` lists them all with notes.
 | `APP_NAME`, `APP_TAGLINE`, `APP_LOGO_URL` | No | Name, sign-in line and logo. Defaults: "Tournaments" and the built-in mark. |
 | `APP_BRAND_COLOR`, `APP_BRAND_COLOR_DARK`, `APP_BRAND_COLOR_TINT` | No | Brand colours as hex. |
 | `APP_TIME_ZONE`, `APP_LOCALE` | No | Time zone for all dates and times (default `Asia/Kolkata`) and page language (default `en-IN`). |
-| `CRICKET_HISTORY`, `CRICKET_CARDS`, `CRICKET_SCORE_NAME` | No | Content for the cricket Coming soon page. |
+| `CRICKET_HISTORY`, `CRICKET_CARDS`, `CRICKET_SCORE_NAME` | No | Content for the cricket card page. |
 
 Name, logo, colour and time zone are read when the server starts a request, not when the image is
 built, so one image serves any installation.

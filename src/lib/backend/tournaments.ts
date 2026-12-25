@@ -25,7 +25,7 @@ export const createInput = z
     name: z.string().trim().min(1).max(200),
     startsOn: z.iso.date(),
     endsOn: z.iso.date(),
-    events: z.array(z.enum(keys.filter((k) => k !== "CRICKET"))).min(1),
+    events: z.array(z.enum(keys)).min(1),
   })
   .refine((v) => v.endsOn >= v.startsOn, "End date precedes start date.");
 
@@ -43,10 +43,10 @@ export async function createTournament(input: unknown) {
         endsOn: new Date(data.endsOn),
         sports: [...new Set(data.events.map((key) => events[key][0]))],
         games: {
-          create: [...new Set<EventKey>([...data.events, "CRICKET"])].map((key) => ({
+          create: [...new Set<EventKey>(data.events)].map((key) => ({
             sport: events[key][0],
             entryType: events[key][1],
-            status: key === "CRICKET" ? "COMING_SOON" : "NOT_SET_UP",
+            status: "NOT_SET_UP" as const,
           })),
         },
       },

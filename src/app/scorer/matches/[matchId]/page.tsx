@@ -9,10 +9,12 @@ import { formatWhen } from "@/lib/format";
 import { requireSession } from "@/lib/guards";
 import { canScoreMatch, holdsMatch } from "@/lib/permissions";
 import { getScorerMatch } from "@/lib/queries/scorer";
-import { matchRulesOf, type MatchRules, type RuleSport } from "@/lib/scoring/rules";
+import { cricketLine, matchRulesOf, type MatchRules, type RuleSport } from "@/lib/scoring/rules";
+import { CricketPad } from "@/components/scorer/cricket-pad";
 
 /** The Start screen's rules line, from this match's own rules (requirements §7). */
 function rulesLine(sport: RuleSport, r: MatchRules): string {
+  if (sport === "CRICKET") return cricketLine(r, true);
   if (sport === "FOOSBALL") return `rounds to ${r.target} · decider win by 2, max ${r.deciderCap}`;
   if (sport === "CARROM")
     return r.pickWinner ? "Pick the winner" : `rounds to ${r.target} · fouls cost 1 point`;
@@ -56,8 +58,9 @@ export default async function ScorerMatchPage({
               {m.nameA} vs {m.nameB}
             </h1>
             <div className="mt-1.5 text-[14px] text-muted md:text-[15px]">
-              {m.info.bestOf === 1 ? "1 round" : `Best of ${m.info.bestOf}`} ·{" "}
-              {rulesLine(m.sport, m.info.rules ?? matchRulesOf(m.sport, null))}
+              {m.sport === "CRICKET"
+                ? rulesLine(m.sport, m.info.rules ?? matchRulesOf(m.sport, null))
+                : `${m.info.bestOf === 1 ? "1 round" : `Best of ${m.info.bestOf}`} · ${rulesLine(m.sport, m.info.rules ?? matchRulesOf(m.sport, null))}`}
             </div>
             {/* Any scorer may start any match (21 Dec); starting it makes it theirs. */}
             {m.scorerName && m.scorerId !== viewer.personId && (
@@ -104,8 +107,13 @@ export default async function ScorerMatchPage({
               {m.nameA} vs {m.nameB}
             </h1>
             <div className="mt-1.5 text-[14px] tabular-nums text-muted md:text-[15px]">
-              Rounds {m.games[0]}–{m.games[1]}
-              {m.current && ` · ${m.current.a}–${m.current.b}`} · {scorer} is scoring
+              {m.cricket ?? (
+                <>
+                  Rounds {m.games[0]}–{m.games[1]}
+                  {m.current && ` · ${m.current.a}–${m.current.b}`}
+                </>
+              )}{" "}
+              · {scorer} is scoring
             </div>
           </div>
           <TakeOverForm matchId={m.id} scorer={scorer} />
@@ -123,7 +131,14 @@ export default async function ScorerMatchPage({
   return (
     <>
       {web}
-      {m.sport === "CARROM" && !m.info.rules?.pickWinner ? (
+      {m.sport === "CRICKET" ? (
+        <CricketPad
+          {...common}
+          title={`${m.game}${label}${venue}`}
+          squadA={m.squadA}
+          squadB={m.squadB}
+        />
+      ) : m.sport === "CARROM" && !m.info.rules?.pickWinner ? (
         <CarromPad {...common} title={`${m.game}${venue}`} />
       ) : (
         <RallyPad

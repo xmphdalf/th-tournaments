@@ -18,6 +18,7 @@ export function venueLabel(sport: Sport): string {
   if (sport === "CARROM") return "Carrom boards";
   if (sport === "PICKLEBALL") return "Courts";
   if (sport === "FOOSBALL") return "Foosball tables";
+  if (sport === "CRICKET") return "Grounds";
   return "Tables";
 }
 

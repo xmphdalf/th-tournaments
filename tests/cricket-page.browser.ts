@@ -1,6 +1,6 @@
-// The cricket section in a real browser (24 Dec): the Coming soon page with no cards set and with
-// many, signed in with and without a score, signed out, at phone, tablet and desktop widths; and
-// how cricket shows on the home page, the sign-up form and in Manage. Starts its own server twice,
+// The cricket card page in a real browser (24 Dec): with no cards set and with many, signed in with
+// and without a score, signed out, at phone, tablet and desktop widths; and how cricket shows on
+// the home page, the sign-up form and in Manage now that it's a sport like the others (25 Dec). Starts its own server twice,
 // once per cards setting, with the clock on a fixed day.
 //   DATABASE_URL=…/something_test npm run test:cricket-page      (an empty, migrated database)
 // CHROMIUM_PATH picks a browser; without it, the one from `npx playwright-core install chromium`.
@@ -167,63 +167,66 @@ async function noCardsSet() {
 
   for (const width of [390, 1280]) {
     await test(
-      `the home page's tile says Cricket and opens the page (${width}px)`,
+      `the home page's Cricket tile opens the game, and the game your card (${width}px)`,
       async (page) => {
         await open(page, "/");
-        const tile = page.locator('a[href="/cricket"]').locator("visible=true").first();
+        const tile = page.locator(`a[href="/games/${cricketId}"]`).locator("visible=true").first();
         await tile.waitFor();
         assert.match(await tile.innerText(), /Cricket/);
-        assert.equal(await page.getByText(/box cricket/i).count(), 0);
+        assert.equal(await page.getByText(/box cricket|coming soon|get hyped/i).count(), 0);
         await tile.click();
+        await page.waitForURL(new RegExp(`/games/${cricketId}$`));
+        await page.getByRole("link", { name: /Your cricket card/ }).click();
         await page.waitForURL(/\/cricket$/);
       },
       { width },
     );
 
     await test(
-      `the sign-up form shows Cricket, greyed out and coming soon (${width}px)`,
+      `the sign-up form offers Cricket like any sport (${width}px)`,
       async (page) => {
         await open(page, `/join/${CODE}`);
         const box = page.getByRole("checkbox", { name: "Cricket", exact: true });
         await box.waitFor();
-        assert.equal(await box.isDisabled(), true);
-        assert.equal(await box.isChecked(), false, "nothing to sign up for yet");
-        assert.equal(await page.getByText(/box cricket/i).count(), 0);
+        assert.equal(await box.isDisabled(), false, "open to sign up");
+        assert.equal(await box.isChecked(), false);
+        await box.check();
+        assert.equal(await box.isChecked(), true);
+        assert.equal(await page.getByText(/box cricket|coming soon/i).count(), 0);
       },
       { who: "viewer", width },
     );
 
     await test(
-      `Manage lists Cricket, coming soon, with who's interested (${width}px)`,
+      `Manage lists Cricket, ready to set up (${width}px)`,
       async (page) => {
         await open(page, "/admin");
         await page.getByText("Cricket", { exact: true }).locator("visible=true").first().waitFor();
-        assert.equal(await page.getByText(/box cricket/i).count(), 0);
-        assert.ok((await page.getByText(/Coming soon/).count()) > 0);
+        assert.equal(await page.getByText(/box cricket|coming soon/i).count(), 0);
       },
       { who: "admin", width },
     );
 
     await test(
-      `Edit tournament shows Cricket ticked and locked (${width}px)`,
+      `Edit tournament shows Cricket ticked, as chosen (${width}px)`,
       async (page) => {
         await open(page, `/admin/tournaments/${tournamentId}/edit`);
-        const box = page.getByRole("checkbox", { name: "Cricket", exact: true });
+        const box = page.getByRole("checkbox", { name: /^Cricket\b/ });
         await box.waitFor();
-        assert.equal(await box.isChecked(), true, "every tournament has cricket");
-        assert.equal(await box.isDisabled(), true, "and it can't be unticked");
-        assert.equal(await page.getByText(/box cricket/i).count(), 0);
+        assert.equal(await box.isChecked(), true, "this tournament has cricket");
+        assert.equal(await page.getByText(/box cricket|coming soon/i).count(), 0);
       },
       { who: "admin", width },
     );
   }
 
   await test(
-    "Sign-ups names someone who only wants cricket",
+    "Sign-ups lists cricket like any game",
     async (page) => {
       await open(page, `/admin/tournaments/${tournamentId}/signups`);
-      await page.getByText("Cricket only").locator("visible=true").first().waitFor();
-      assert.equal(await page.getByText(/box cricket/i).count(), 0);
+      await page.getByText("Rohan Kumar").locator("visible=true").first().waitFor();
+      assert.equal(await page.getByText("Cricket only").count(), 0);
+      assert.equal(await page.getByText(/box cricket|coming soon/i).count(), 0);
     },
     { who: "admin" },
   );
@@ -363,12 +366,13 @@ async function manyCards() {
 }
 
 let tournamentId = "";
+let cricketId = "";
 async function seed() {
   const t = await createTournament({
     name: "Cricket test · Dec 2026",
     startsOn: "2026-12-23",
     endsOn: "2027-01-10",
-    events: ["TT_SINGLES"],
+    events: ["TT_SINGLES", "CRICKET"],
   });
   tournamentId = t.id;
   await db.tournament.update({
@@ -376,6 +380,7 @@ async function seed() {
     data: { signupCode: CODE, signupClosesAt: new Date("2027-01-05T12:30:00Z") },
   });
   const cricket = t.games.find((g) => g.sport === "CRICKET")!;
+  cricketId = cricket.id;
   const tt = t.games.find((g) => g.sport === "TABLE_TENNIS")!;
   // The dev logins (src/lib/dev-login.ts): a player with a score, an admin, and the viewer with
   // no Person row. Rohan only wants cricket.

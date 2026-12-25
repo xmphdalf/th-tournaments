@@ -34,7 +34,7 @@ Send JSON with `Content-Type: application/json`. Routes below are relative to `/
 
 ## Registration and fixtures
 
-Event keys are TT_SINGLES, TT_DOUBLES, CARROM_SINGLES, CARROM_DOUBLES, FOOSBALL_SINGLES and PICKLEBALL_DOUBLES. Cricket is added as coming soon. The example seed includes a running tournament. Use its ID for imports while it is active.
+Event keys are TT_SINGLES, TT_DOUBLES, CARROM_SINGLES, CARROM_DOUBLES, FOOSBALL_SINGLES, PICKLEBALL_DOUBLES and CRICKET (one team game; teams are made in set-up, or with PUT /api/games/:id/entries and `teams`: `[{ name, members }]`). The example seed includes a running tournament. Use its ID for imports while it is active.
 
 CSV previews default to true. Send the same body with preview set to false to save. The import is the same as the New tournament screen: it saves people and registrations, never entries. Use PUT /games/{id}/entries (or the Set up screen) to fix the players or pairs. Fixtures accept KNOCKOUT, GROUPS, GROUPS_THEN_KNOCKOUT, ROUND_ROBIN and ROUND_ROBIN_THEN_FINAL. Times include an offset. The scheduler treats the interval as continuous, so use an interval within playing hours for a single-day event.
 
@@ -50,7 +50,7 @@ The API and the scorer screens share one event reducer (src/lib/scoring/reduce.t
 {"requestId":"tap-001","expectedSeq":0,"event":{"type":"START","mode":"DETAILED","first":"A"}}
 ```
 
-Scorer actions are START, POINT, ROUND, GAME_END, UNDO, MODE_CHANGE, RETIRE, NO_SHOW and PUBLISH. Their input fields are in src/lib/match-events.ts. No-show reporting opens ten minutes after the scheduled start. When the last group or league match is finished, the knockout matches seeded "A1", "2"… are filled from the standings; a place still tied after every tie-break stays empty.
+Scorer actions are START, POINT, ROUND, BALL, GAME_END, UNDO, MODE_CHANGE, RETIRE, NO_SHOW and PUBLISH. Cricket starts with `first` (who bats first) and `toss`, then one BALL per delivery (`runs`, `extra` WD/NB/B/LB, `extraRuns`, `wicket`, and in Detailed `striker`, `nonStriker`, `bowler` on every ball); GAME_END starts the next innings or the super over. Their input fields are in src/lib/match-events.ts. No-show reporting opens ten minutes after the scheduled start. When the last group or league match is finished, the knockout matches seeded "A1", "2"… are filled from the standings; a place still tied after every tie-break stays empty.
 
 Organiser decisions default to preview. To commit, send preview false with the current expectedSeq. Review the affected match IDs and previous statuses before committing.
 

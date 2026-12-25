@@ -54,9 +54,12 @@ async function run() {
     assert.match(link.signupCode!, /^[a-z0-9]{6}$/);
     const page = await getSignupTournament(link.signupCode!);
     assert.equal(page?.state, "OPEN");
-    // Cricket is Coming soon in every new tournament, though it's never a ticked sport: the form
-    // shows its greyed-out row, as the home page and Manage count it (24 Dec).
-    assert.equal(page?.cricketSoon, true, "the form shows cricket, coming soon");
+    // Cricket is a sport like the others now (25 Dec): there only when it's ticked.
+    assert.equal(
+      await db.game.count({ where: { tournamentId: t.id, sport: "CRICKET" } }),
+      0,
+      "no cricket game unless it's ticked",
+    );
     assert.ok(!("games" in page!), "the form's tournament keeps its shape");
     assert.deepEqual(page?.events, [
       "TT_SINGLES",
@@ -275,19 +278,11 @@ async function run() {
         games: { create: { gameId: ttSingles.id, partnerText: "kept" } },
       },
     });
-    // Cricket isn't on the form, and its game is running: it stays, and the form still saves.
-    const cricket = await db.game.update({
-      where: {
-        tournamentId_sport_entryType: { tournamentId: t.id, sport: "CRICKET", entryType: "TEAM" },
-      },
-      data: { status: "RUNNING" },
+    // A game that isn't on the form (cricket, running) keeps its row, and the form still saves.
+    const cricket = await db.game.create({
+      data: { tournamentId: t.id, sport: "CRICKET", entryType: "TEAM", status: "RUNNING" },
     });
     await db.registrationGame.create({ data: { registrationId: ivyReg.id, gameId: cricket.id } });
-    assert.equal(
-      (await getSignupTournament(link.signupCode!))?.cricketSoon,
-      false,
-      "no Coming soon row once cricket is running",
-    );
     const ivyForm = await getSignupForm(page!, {
       personId: ivy.id,
       name: "Ivy Sen",

@@ -98,6 +98,7 @@ describe("computeStandings", () => {
       tieWithNext: null,
       live: false,
       withdrawn: false,
+      nrr: null,
     });
     expect(row(rows, "pooja")).toMatchObject({ played: 2, won: 0, lost: 2, gamesDiff: -2 });
   });
@@ -368,5 +369,65 @@ describe("double walkover (§9, decided 9 Dec)", () => {
     });
     const rows = computeStandings(abc, [done("a", "b", [[11, 9]]), out("a", "c"), out("b", "c")]);
     expect(ids(rows)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("cricket: net run rate breaks a tie on points", () => {
+  /** A cricket result: A batted first. Each side is [runs, wickets, balls]; 7 wickets is all out. */
+  function cricket(
+    a: string,
+    b: string,
+    first: [number, number, number],
+    second: [number, number, number],
+    winner: string,
+  ): StandingsMatch {
+    const inn = (batting: "A" | "B", [runs, wickets, balls]: [number, number, number]) => ({
+      batting,
+      runs,
+      wickets,
+      balls,
+      maxBalls: 60,
+      allOut: 7,
+      closed: true,
+      superOver: false,
+    });
+    return {
+      stage: "GROUP",
+      status: "DONE",
+      bestOf: 1,
+      entryAId: a,
+      entryBId: b,
+      winnerEntryId: winner,
+      score: { games: [], cricket: { innings: [inn("A", first), inn("B", second)] } },
+    };
+  }
+
+  it("ranks teams level on points by net run rate, all out counting full overs", () => {
+    // a beat b big, b beat c, c beat a narrowly: everyone has 2 points.
+    const rows = computeStandings(abc, [
+      cricket("a", "b", [100, 2, 60], [50, 7, 30], "a"), // b all out: 30 balls count as 60
+      cricket("b", "c", [80, 3, 60], [70, 5, 60], "b"),
+      cricket("c", "a", [90, 4, 60], [89, 6, 60], "c"),
+    ]);
+    expect(rows.map((r) => r.points)).toEqual([2, 2, 2]);
+    // b: 130 for, 170 against (−2.00); c: 160 for, 169 against (−0.45).
+    expect(ids(rows)).toEqual(["a", "c", "b"]);
+    // a: 189 off 120 balls, 140 against off 120: (9.45 − 7.00) = +2.45
+    expect(row(rows, "a").nrr).toBeCloseTo(2.45, 3);
+    expect(row(rows, "a").tieBreak).toBe("NET_RUN_RATE");
+  });
+
+  it("leaves walkovers out of the run rate, and is null before a match is played", () => {
+    const rows = computeStandings(abc.slice(0, 2), [walkover("a", "b", "a")], { cricket: true });
+    expect(rows.map((r) => r.nrr)).toEqual([null, null]);
+    expect(computeStandings(abc, []).every((r) => r.nrr === null)).toBe(true);
+  });
+
+  it("formats the run rate as tables do", async () => {
+    const { nrrText } = await import("./standings");
+    expect(nrrText(2.45)).toBe("+2.450");
+    expect(nrrText(-0.3333)).toBe("−0.333");
+    expect(nrrText(0.0001)).toBe("0.000");
+    expect(nrrText(null)).toBe("–");
   });
 });

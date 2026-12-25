@@ -65,7 +65,9 @@ const GenerateBody = z.object({
   ]),
   groupCount: z.number().int().min(1).max(26).optional(),
   advancePerGroup: z.number().int().min(1).optional(),
-  entries: z.array(z.array(z.string().min(1)).min(1).max(2)),
+  // Players, pairs, or a cricket team's squad.
+  entries: z.array(z.array(z.string().min(1)).min(1).max(40)).max(64),
+  names: z.array(z.string().max(60)).max(64).optional(),
   starts: z.string(),
   ends: z.string(),
   venueCount: z.number().int().min(1).max(20),
@@ -97,6 +99,7 @@ export async function generateGameFixtures(
         groupCount: input.groupCount,
         advancePerGroup: input.advancePerGroup,
         entries: input.entries,
+        names: input.names,
         startsOn,
         endsOn,
         venueCount: input.venueCount,
@@ -117,7 +120,21 @@ export async function generateGameFixtures(
 
 const Games = z.array(z.object({ a: z.number().int().min(0), b: z.number().int().min(0) })).max(9);
 
+/** Cricket's result in Edit match: each innings' totals, in batting order (super overs after). */
+const Innings = z
+  .array(
+    z.object({
+      batting: z.enum(["A", "B"]),
+      runs: z.number().int().min(0).max(999),
+      wickets: z.number().int().min(0).max(15),
+      balls: z.number().int().min(0).max(600),
+    }),
+  )
+  .max(12);
+
 export type EditPreview = {
+  /** Cricket: why these totals don't give a result yet ("The scores are level…"). */
+  problem: string | null;
   /** The new winner's name, when the games decide the match. */
   winner: string | null;
   /** True when the games give a different winner than the saved result. */
@@ -126,12 +143,17 @@ export type EditPreview = {
 };
 
 /** What the sheet shows before saving: the same reset list the server uses on save. */
-export async function previewMatchEdit(matchId: string, games: unknown): Promise<EditPreview> {
+export async function previewMatchEdit(
+  matchId: string,
+  games: unknown,
+  innings?: unknown,
+): Promise<EditPreview> {
   await admin();
   const parsed = Games.parse(games);
-  const r = await computeResets(db, matchId, parsed);
+  const r = await computeResets(db, matchId, parsed, Innings.nullish().parse(innings));
   const winner = r.side === "A" ? r.match.entryA : r.side === "B" ? r.match.entryB : null;
   return {
+    problem: r.problem ?? null,
     winner: winner ? entryName(winner) : null,
     changesWinner: !!r.winnerId && r.winnerId !== r.match.winnerEntryId,
     resets: r.items.map((i) => ({
@@ -157,6 +179,7 @@ export async function checkClash(
   const members = {
     select: {
       id: true,
+      name: true,
       members: { select: { personId: true, person: { select: { name: true } } } },
     },
   } as const;
@@ -218,6 +241,7 @@ const EditBody = z.object({
   scorerId: z.string(),
   /** Null when the result wasn't touched. */
   games: Games.nullable(),
+  innings: Innings.nullish(),
   withdrew: z.enum(["A", "B"]).nullable(),
 });
 
@@ -288,7 +312,7 @@ export async function saveGameRules(gameId: string, body: unknown): Promise<Acti
       where: { id: gameId },
       select: { id: true, sport: true, rules: true },
     });
-    if (!game || game.sport === "CRICKET") throw new AdminError("This game doesn't exist.");
+    if (!game) throw new AdminError("This game doesn't exist.");
     const parsed = rulesSchema(game.sport).safeParse(body);
     if (!parsed.success) {
       throw new AdminError(parsed.error.issues[0]?.message ?? "Those rules don't add up.");

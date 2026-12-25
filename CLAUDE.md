@@ -1,6 +1,6 @@
 # Tournaments
 
-A neutral, self-hosted app for running sports tournaments: Table Tennis, Carrom, Foosball and Pickleball. Cricket is coming later. It names no organisation: each installation brings its name, logo, colour, email domain and time zone through its environment (`src/lib/config.ts`, `.env.example`).
+A neutral, self-hosted app for running sports tournaments: Table Tennis, Carrom, Foosball, Pickleball and Cricket (teams, ball by ball). It names no organisation: each installation brings its name, logo, colour, email domain and time zone through its environment (`src/lib/config.ts`, `.env.example`).
 
 ## Read first
 
@@ -33,7 +33,7 @@ npm run db:seed      # sample data (Kunal, Neha, "Club Games · Dec 2026")
 ## Layout
 
 ```
-src/app/(site)/        public site: home, games, matches, cricket (coming soon)
+src/app/(site)/        public site: home, games, matches, cricket card
 src/app/scorer/        scorer: my matches, start, live pad, no-show
 src/app/admin/         admin: tournament, new/edit tournament + CSV, game setup, edit match, people
 src/app/api/           route handlers (auth, match events)
@@ -45,7 +45,7 @@ docs/                  requirements.md, design.md
 ## Ground rules
 
 1. **Build only what's in the requirements and the screens as designed.** No new features or settings. If something is missing, ask, and record the answer in requirements.md §13.
-2. Cricket is parked. Build only the "Coming soon" page.
+2. Cricket is a team sport (25 Dec): rules in `src/lib/scoring/cricket.ts`, teams in set-up. No auction.
 3. Every permission is checked on the server. Players never score. Phone numbers are admin-only.
 4. Scores are derived from append-only `MatchEvent`s. Simple and Detailed store the same result.
 5. Every screen works on desktop and at 390px. Keep the screens' words exactly.

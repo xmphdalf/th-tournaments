@@ -170,7 +170,8 @@ export async function generateFixtures(id: string, raw: unknown) {
       const ref = await tx.game.findUnique({ where: { id } });
       if (!ref) throw new ApiError(404, "Game not found.");
       const tournament = await lockTournament(tx, ref.tournamentId);
-      if (ref.sport === "CRICKET") throw new ApiError(409, "Cricket is coming soon.");
+      if (ref.status === "COMING_SOON")
+        throw new ApiError(409, "Cricket isn't in this tournament.");
       if (await tx.match.count({ where: { gameId: id } }))
         throw new ApiError(409, "Fixtures already exist.");
       const localDay = (v: string) => dayKey(new Date(v));

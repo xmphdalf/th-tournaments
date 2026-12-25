@@ -29,9 +29,10 @@ async function run() {
   });
   const admin = { personId: actor.id, isAdmin: true };
   try {
-    // Cricket waits as Coming soon and has its history table: Reset leaves both alone.
-    const cricket = await db.game.findFirstOrThrow({
-      where: { tournamentId: t.id, sport: "CRICKET", status: "COMING_SOON" },
+    // An older tournament's parked cricket row (from before cricket was a sport, 25 Dec) and the
+    // cricket history table: Reset leaves both alone.
+    const cricket = await db.game.create({
+      data: { tournamentId: t.id, sport: "CRICKET", entryType: "TEAM", status: "COMING_SOON" },
     });
     await db.cricketPlayer.create({
       data: {

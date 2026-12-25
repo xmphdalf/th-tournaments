@@ -249,7 +249,7 @@ async function main() {
       name: "Club Games · Dec 2026",
       startsOn: dateOnly(-1),
       endsOn: dateOnly(17),
-      sports: ["TABLE_TENNIS", "CARROM", "FOOSBALL", "PICKLEBALL"],
+      sports: ["TABLE_TENNIS", "CARROM", "FOOSBALL", "PICKLEBALL", "CRICKET"],
     },
   });
   await db.registrationImport.createMany({
@@ -345,7 +345,8 @@ async function main() {
       id: "g-cr-t",
       sport: "CRICKET",
       entryType: "TEAM",
-      status: "COMING_SOON",
+      // Ticked, waiting for its teams: the 24 sign-ups below are ready for set-up (25 Dec).
+      status: "NOT_SET_UP",
       mode: "SIMPLE",
       venues: 1,
     },

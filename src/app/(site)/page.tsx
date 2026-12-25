@@ -115,9 +115,6 @@ export default async function HomePage({
                 <span className="hidden flex-1 md:block" />
                 <span className="text-[13px] text-muted md:text-[14px]">
                   {formatDateRange(t.startsOn, t.endsOn)}
-                  <span className="hidden md:inline">
-                    {home.cricketSoon ? " · cricket coming soon" : ""}
-                  </span>
                 </span>
               </div>
             </div>
@@ -139,11 +136,6 @@ export default async function HomePage({
                   <span>
                     <span className="block text-[16px] font-bold">{s.name}</span>
                     <span className="mt-1 block text-[14px] text-muted">{s.status}</span>
-                    {s.hype && (
-                      <span className="mt-2.5 block text-[14px] font-semibold text-brand">
-                        Get hyped &gt;
-                      </span>
-                    )}
                   </span>
                 </MaybeLink>
               ))}
@@ -166,11 +158,6 @@ export default async function HomePage({
                   <span className="flex-1">
                     <span className="block text-[15.5px] font-bold">{s.name}</span>
                     <span className="mt-0.5 block text-[13px] text-muted">{s.status}</span>
-                    {s.hype && (
-                      <span className="mt-1 block text-[13px] font-semibold text-brand">
-                        Get hyped &gt;
-                      </span>
-                    )}
                   </span>
                   {s.live && (
                     <span className="inline-flex items-center gap-[5px] text-[11.5px] font-bold text-live-dark">

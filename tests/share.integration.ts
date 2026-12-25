@@ -98,7 +98,7 @@ async function run() {
     const shared = await getTournamentFixtures({ shareCode: code });
     assert.ok(shared);
     assert.equal(shared.name, "Share test · Dec 2026");
-    // Cricket waits as Coming soon and isn't listed; doubles isn't set up, so it has no matches.
+    // Only the ticked games; doubles isn't set up, so it has no matches.
     assert.deepEqual(
       shared.games.map((g) => [g.name, g.matches.length]),
       [

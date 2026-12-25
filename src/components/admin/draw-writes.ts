@@ -26,6 +26,7 @@ const entrySelect = {
     id: true,
     group: true,
     withdrawnAt: true,
+    name: true,
     members: { select: { personId: true, person: { select: { name: true } } } },
   },
 } as const;
@@ -59,7 +60,7 @@ export async function loadDraw(tx: Tx, gameId: string, lock = true) {
     }),
     tx.entry.findMany({ where: { gameId, replacedBy: null }, ...entrySelect }),
   ]);
-  if (!game || game.sport === "CRICKET") throw new AdminError("This game doesn't exist.");
+  if (!game) throw new AdminError("This game doesn't exist.");
   const matches: (DrawMatch & { round: number; slot: number; scorerId: string | null })[] =
     rows.map((m) => ({ ...m, fed: m._count.feeders > 0 }));
   const names = new Map(entries.map((e) => [e.id, entryName(e)]));
@@ -257,6 +258,7 @@ export async function withdrawPreview(tx: Tx, entryId: string) {
       gameId: true,
       withdrawnAt: true,
       replacedBy: { select: { id: true } },
+      name: true,
       members: { select: { personId: true, person: { select: { name: true } } } },
       game: { select: { sport: true, entryType: true, status: true } },
     },
@@ -307,7 +309,11 @@ export async function withdrawPreview(tx: Tx, entryId: string) {
       ? entryName(
           (await tx.entry.findUnique({
             where: { id: oppId },
-            select: { id: true, members: { select: { person: { select: { name: true } } } } },
+            select: {
+              id: true,
+              name: true,
+              members: { select: { person: { select: { name: true } } } },
+            },
           }))!,
         )
       : "their opponent";

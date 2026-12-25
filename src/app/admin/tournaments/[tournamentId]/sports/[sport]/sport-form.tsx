@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { addSportGames } from "../../../actions";
 
 export type Kind = {
-  kind: "SINGLES" | "DOUBLES";
+  kind: "SINGLES" | "DOUBLES" | "TEAM";
   label: string;
   meta: string;
   /** Already a game in this tournament. */

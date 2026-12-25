@@ -31,7 +31,7 @@ const TAG: Record<Sport, string> = {
   CARROM: "bg-carrom-bg text-carrom",
   FOOSBALL: "bg-foosball-bg text-foosball",
   PICKLEBALL: "bg-pickleball-bg text-pickleball",
-  CRICKET: "bg-surface text-muted-2",
+  CRICKET: "bg-brand-tint text-brand-dark",
 };
 
 const CHIP: Record<MatchStatus, string> = {

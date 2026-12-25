@@ -58,15 +58,23 @@ export default async function ScorerPage() {
                 {m.who}
               </span>
               <span className="hidden text-[15px] tabular-nums text-white/90 md:mt-1.5 md:block">
-                Rounds {m.games[0]}–{m.games[1]}
-                {m.current &&
-                  ` · round ${m.games[0] + m.games[1] + 1} at ${m.current.a}–${m.current.b}`}
+                {m.cricket ?? (
+                  <>
+                    Rounds {m.games[0]}–{m.games[1]}
+                    {m.current &&
+                      ` · round ${m.games[0] + m.games[1] + 1} at ${m.current.a}–${m.current.b}`}
+                  </>
+                )}
               </span>
             </span>
             <span className="flex items-center justify-between md:contents">
               <span className="text-[15px] tabular-nums text-white/90 md:hidden">
-                Rounds {m.games[0]}–{m.games[1]}
-                {m.current && ` · ${m.current.a}–${m.current.b}`}
+                {m.cricket ?? (
+                  <>
+                    Rounds {m.games[0]}–{m.games[1]}
+                    {m.current && ` · ${m.current.a}–${m.current.b}`}
+                  </>
+                )}
               </span>
               <span className="inline-flex h-11 items-center rounded-[10px] bg-white px-4 text-[14px] font-bold text-brand-dark md:h-[52px] md:rounded-xl md:px-6 md:text-[15px]">
                 <span className="md:hidden">Resume</span>
@@ -176,7 +184,9 @@ export default async function ScorerPage() {
                 .join(" · ");
               const href = `/scorer/matches/${m.id}`;
               const status = m.live
-                ? `Live · rounds ${m.games[0]}–${m.games[1]}${m.current ? ` · ${m.current.a}–${m.current.b}` : ""}`
+                ? m.cricket
+                  ? `Live · ${m.cricket}`
+                  : `Live · rounds ${m.games[0]}–${m.games[1]}${m.current ? ` · ${m.current.a}–${m.current.b}` : ""}`
                 : m.scheduledAt
                   ? formatTime(m.scheduledAt)
                   : "";
@@ -264,9 +274,7 @@ export default async function ScorerPage() {
                     {m.label ? ` ${m.label}` : ""}
                   </span>
                 </span>
-                <b className="tabular-nums">
-                  {m.games[0]}–{m.games[1]}
-                </b>
+                <b className="tabular-nums">{m.cricket ?? `${m.games[0]}–${m.games[1]}`}</b>
               </div>
             ))}
           </section>

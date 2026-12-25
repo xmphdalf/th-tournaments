@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Sheet } from "@/components/ui/sheet";
 import { db } from "@/lib/db";
 import { formatCalendarDate, formatDate, tournamentStatus } from "@/lib/format";
-import { PLAYABLE_SPORTS } from "@/lib/games";
+import { isParkedCricket, PLAYABLE_SPORTS } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
 import { EVENT_GAMES, EVENT_KEYS } from "@/lib/import/plan";
 import { closingLabel, signupState } from "@/lib/signup/rules";
@@ -54,12 +54,14 @@ export default async function AdminTournamentEditPage({
   if (!t) notFound();
   // Ticked sports, and any sport that has games from before sports were saved.
   const sports = PLAYABLE_SPORTS.filter(
-    (sp) => t.sports.includes(sp) || t.games.some((g) => g.sport === sp),
+    (sp) => t.sports.includes(sp) || t.games.some((g) => g.sport === sp && !isParkedCricket(g)),
   );
   // A sport with a game set up can't be unticked; the note shows its status (§11).
   const lockedSports = Object.fromEntries(
     sports.flatMap((sp) => {
-      const set = t.games.filter((g) => g.sport === sp && g.status !== "NOT_SET_UP");
+      const set = t.games.filter(
+        (g) => g.sport === sp && g.status !== "NOT_SET_UP" && !isParkedCricket(g),
+      );
       if (!set.length) return [];
       return [[sp, set.every((g) => g.status === "ENDED") ? "Ended" : "Running"] as const];
     }),

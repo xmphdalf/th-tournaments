@@ -320,6 +320,8 @@ model Entry {
   id          String        @id @default(cuid())
   gameId      String
   game        Game          @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  /// A cricket team's name ("Team 1" until the admin names it). Players and pairs have none.
+  name        String?
   group       String? // "A", "B"… in group stages
   withdrawnAt DateTime? // out of this game only
   replacesId  String?       @unique
@@ -421,6 +423,7 @@ enum MatchEventType {
   MODE_CHANGE // { mode }
   POINT // { side }
   ROUND // carrom: { winner, points } or { winner, coinsLeft, queenCoveredByWinner, foulsA, foulsB }
+  BALL // cricket: { runs, extra?, extraRuns?, wicket?, striker?, nonStriker?, bowler? } (src/lib/scoring/cricket.ts)
   FOUL // { side }
   GAME_END
   UNDO // { undoesSeq }
@@ -450,11 +453,10 @@ model MatchEvent {
   @@unique([matchId, seq])
 }
 
-// ───────────────────────── Cricket history (2022 to 2025) ─────────────────────────
-// Cricket is not scored here yet (requirements §2). The Coming soon page only shows each
-// signed-in person their own score, so this keeps one row per past player, imported from
-// a cricket history database by scripts/import-cricket-history.ts. It's a snapshot:
-// the totals are copied, not worked out here, until ball-by-ball cricket is built.
+// ───────────────────────── Cricket history (before this app) ─────────────────────────
+// One row per past player, imported from a cricket history database by
+// scripts/import-cricket-history.ts. It's a snapshot of their career before cricket was scored
+// here: the cricket page's score card adds what they've done in matches scored in the app.
 // No mobile numbers: Person already holds the ones we have.
 
 model CricketPlayer {

@@ -57,7 +57,19 @@ export default async function EditMatchPage({
   const venues = Array.from({ length: game.venueCount }, (_, i) => `${noun} ${i + 1}`);
   if (match.venue && !venues.includes(match.venue)) venues.unshift(match.venue);
   const both = !!match.entryA && !!match.entryB;
-  const score = match.score as { games?: { a: number; b: number }[] } | null;
+  const score = match.score as {
+    games?: { a: number; b: number }[];
+    cricket?: { innings: { batting: "A" | "B"; runs: number; wickets: number; balls: number }[] };
+  } | null;
+  const cricketInnings =
+    game.sport === "CRICKET"
+      ? (score?.cricket?.innings ?? []).map(({ batting, runs, wickets, balls }) => ({
+          batting,
+          runs,
+          wickets,
+          balls,
+        }))
+      : null;
   const closeHref = `/admin/games/${game.id}`;
   const notStarted = match.status === "UPCOMING" || match.status === "WAITING";
   const { filter, showGroups } = readFilter(await searchParams);
@@ -86,6 +98,7 @@ export default async function EditMatchPage({
             game.sport === "CARROM" && Boolean(matchRulesOf("CARROM", row.rules).pickWinner)
           }
           games={score?.games ?? []}
+          cricket={cricketInnings ? { innings: cricketInnings } : null}
           when={match.scheduledAt ? formatWhen(match.scheduledAt) : ""}
           at={match.scheduledAt?.toISOString() ?? null}
           venue={match.venue ?? venues[0] ?? ""}

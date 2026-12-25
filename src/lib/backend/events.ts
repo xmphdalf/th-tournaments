@@ -38,8 +38,8 @@ export async function appendEvent(
           score: true,
           winnerEntryId: true,
           game: { select: { tournament: { select: visibilitySelect } } },
-          entryA: { select: { members: { select: { personId: true } } } },
-          entryB: { select: { members: { select: { personId: true } } } },
+          entryA: { select: { name: true, members: { select: { personId: true } } } },
+          entryB: { select: { name: true, members: { select: { personId: true } } } },
           events: { orderBy: { seq: "asc" }, select: { seq: true, byId: true, payload: true } },
         },
       });
@@ -125,12 +125,11 @@ export async function takeOverMatch(
         status: true,
         scorerId: true,
         game: { select: { sport: true, tournament: { select: visibilitySelect } } },
-        entryA: { select: { members: { select: { personId: true } } } },
-        entryB: { select: { members: { select: { personId: true } } } },
+        entryA: { select: { name: true, members: { select: { personId: true } } } },
+        entryB: { select: { name: true, members: { select: { personId: true } } } },
       },
     });
-    if (!match || match.game.sport === "CRICKET" || !canReadMatch(viewer, match))
-      throw new ApiError(404, "Match not found.");
+    if (!match || !canReadMatch(viewer, match)) throw new ApiError(404, "Match not found.");
     const playerIds = [...(match.entryA?.members ?? []), ...(match.entryB?.members ?? [])].map(
       (m) => m.personId,
     );

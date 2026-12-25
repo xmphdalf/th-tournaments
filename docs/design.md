@@ -102,7 +102,7 @@ Routes are suggestions and match the folders in `src/app/`. "Tweaks" are mock pr
 | `/matches/[matchId]`                    | Match: score, games, info, who scores it                                                                                                      | `Match-Live` (state: live / upcoming / done / walkover), `Match-Upcoming`, `Match-Done`, `Match-Walkover`, `Match-Carrom` | `M-Match-Live` (state), `M-Match-Upcoming`, `M-Match-Done`, `M-Match-Walkover`, `M-Match-Carrom` | All 4 states. Carrom shows rounds. Edited-result note. "Waiting for the organiser" while a no-show is open                                                                                                                                        |
 | `/calendar`                             | Sync your matches to your calendar (no mock; the site header and Match page buttons)                                                          | —                                                                                                                         | —                                                                                                | iPhone, Android, laptop buttons; Copy link; Reset link                                                                                                                                                                                            |
 | `/share/[code]`                         | View-only fixtures and results, no sign-in: Today, then a tab per game                                                                        | `Share-Fixtures` (tab; `q` typing, `who` a player picked), `Share-Print`, `Share-Print-Player` (A4)                       | `M-Share-Fixtures` (the same)                                                                    | Live now, day buttons; find a player; CSV and print per tab or player; not in the mocks: no matches today, fixtures not out, no time yet, ended, "This link doesn't work any more". Round names follow the app ("R16 1"; the mock says "Round 1") |
-| `/cricket`                              | Cricket: Coming soon                                                                                                                          | `Cricket-Soon-2027`                                                                                                       | `M-Cricket-Soon-2027`                                                                            | One card per visit (`CricketCard`, all cards on `Cricket-Cards`): the first visit shows the viewer's own score card. `Cricket-Soon` is the older version                                                                                          |
+| `/cricket`                              | Cricket card                                                                                                                                  | `Cricket-Soon-2027`                                                                                                       | `M-Cricket-Soon-2027`                                                                            | One card per visit (`CricketCard`, all cards on `Cricket-Cards`): the first visit shows the viewer's own score card. `Cricket-Soon` is the older version                                                                                          |
 
 ### Scorer
 
@@ -142,9 +142,11 @@ Routes are suggestions and match the folders in `src/app/`. "Tweaks" are mock pr
 
 Other shared pieces, which appear inside screens and have no mock file of their own: status chip, sport tag, match row, bracket column, standings table, score pad button, bottom sheet, segmented switch (Simple/Detailed, Singles/Doubles).
 
-### Parked: cricket (don't build)
+### Cricket (25 Dec)
 
-`Cricket-Game`, `Cricket-Match`, `Scorer-Cricket`, `W-Scorer-Cricket`, `Admin-Teams`, `Auction-Room`, `Captain-Bid`, and their `M-*` versions.
+Cricket is built on the screens every sport shares, in their look (requirements §13 "Cricket is a sport"): the game page (table with NRR, Teams, Stats), the match page (big score, at the crease, this over, scorecards), the scorer's pad (keys 0 to 6, Wicket, Wide, No-ball, Bye, Leg bye; a sheet for extras and wickets), set-up (teams built from the cricket sign-ups) and Edit match (runs, wickets and overs). The parked mocks were kept outside this repository, so none of them is copied.
+
+Still parked (don't build): `Auction-Room`, `Captain-Bid`, and their `M-*` versions.
 
 ## 5. Empty and edge states
 

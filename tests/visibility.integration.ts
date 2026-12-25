@@ -193,12 +193,13 @@ async function run() {
     assert.equal(home.tournament?.status, "UPCOMING");
     assert.equal(home.tournament?.onSite, true);
     assert.equal(home.mine[0]?.opponent, "Bea");
-    // Only the sport with fixtures, saying when it starts, and cricket's hype page.
+    // Only the sport with fixtures, saying when it starts, and the tile for your own cricket card
+    // (this tournament has no cricket; no Coming soon since 25 Dec).
     assert.deepEqual(
       home.sports.map((s) => [s.name, s.status]),
       [
         ["Table Tennis", `Starts ${formatDate(at)}`],
-        ["Cricket", "Coming soon"],
+        ["Cricket", "Your cricket card"],
       ],
     );
     // Nobody signed up for doubles and it isn't set up: the game page doesn't offer it.

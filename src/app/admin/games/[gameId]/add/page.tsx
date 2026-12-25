@@ -4,7 +4,7 @@ import { drawEntries, scorerPool } from "@/components/admin/draw-data";
 import { AddMatchForm } from "@/components/admin/draw-forms";
 import { OverGame } from "@/components/admin/over-game";
 import { venueNoun } from "@/components/admin/setup-rules";
-import { gameName } from "@/lib/games";
+import { gameName, isParkedCricket } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
 
 // "Add match" (requirements §13, 8 Dec): a play-off that counts in the table, or a friendly.
@@ -19,7 +19,7 @@ export default async function AddMatchPage({
   await requireAdminSession();
   const { gameId } = await params;
   const game = await gameDetail(gameId);
-  if (!game || game.sport === "CRICKET") notFound();
+  if (!game || isParkedCricket(game)) notFound();
   if (game.status === "NOT_SET_UP") redirect(`/admin/games/${game.id}/setup`);
   const [{ entries, options }, scorers] = await Promise.all([drawEntries(game.id), scorerPool()]);
   const noun = venueNoun(game.sport);

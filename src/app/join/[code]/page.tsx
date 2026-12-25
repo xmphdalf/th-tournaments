@@ -90,7 +90,6 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
             closes: closingLabel(t.signupClosesAt!),
             askPhone: t.signupAskPhone,
             askGender: t.signupAskGender,
-            cricketSoon: t.cricketSoon,
             startsOn: t.startsOn.toISOString().slice(0, 10),
             endsOn: t.endsOn.toISOString().slice(0, 10),
             daysOff: t.daysOff.map((d) => d.toISOString().slice(0, 10)),

@@ -3,7 +3,7 @@ import { gameDetail } from "@/components/admin/data";
 import { ConfirmForm } from "@/components/admin/draw-forms";
 import { OverGame } from "@/components/admin/over-game";
 import { whyNotRedo } from "@/lib/draw-edits";
-import { gameName } from "@/lib/games";
+import { gameName, isParkedCricket } from "@/lib/games";
 import { requireAdminSession } from "@/lib/guards";
 
 // "Redo the draw" (requirements §13, 8 Dec): only while nothing has been played.
@@ -17,7 +17,7 @@ export default async function RedoDrawPage({
   await requireAdminSession();
   const { gameId } = await params;
   const game = await gameDetail(gameId);
-  if (!game || game.sport === "CRICKET") notFound();
+  if (!game || isParkedCricket(game)) notFound();
   if (game.status === "NOT_SET_UP") redirect(`/admin/games/${game.id}/setup`);
   const n = game.matches.length;
   const pairs = game.entryType === "DOUBLES";

@@ -18,6 +18,8 @@ import {
 import { timeLabel } from "@/components/ui/when-picker";
 import { FORMAT_CARD, listLabels } from "./names";
 import type { FormatChoice } from "./setup-rules";
+import { TeamBuilder } from "./team-builder";
+import { teamsProblem, type Team } from "@/lib/cricket/teams";
 
 type Person = { id: string; name: string };
 
@@ -49,6 +51,8 @@ export function SetupForm(props: {
   pairs: { a: Person; b: Person }[];
   single: Person[];
   signedUp: number;
+  /** Cricket: the teams to start from (numbered, empty), made from `single`. */
+  teams?: Team[];
   format: FormatChoice;
   starts: string;
   ends: string;
@@ -72,6 +76,7 @@ export function SetupForm(props: {
   mode: ScoringMode;
 }) {
   const doubles = props.entryType === "DOUBLES";
+  const team = props.entryType === "TEAM";
   // First names, with an initial where two people share one (#19).
   const first = shortNames([
     ...props.pairs.flatMap((p) => [p.a.name, p.b.name]),
@@ -79,6 +84,8 @@ export function SetupForm(props: {
   ]);
   const [pairs, setPairs] = useState(props.pairs);
   const [single, setSingle] = useState(props.single);
+  const [teams, setTeams] = useState<Team[]>(props.teams ?? []);
+  const teamProblem = team ? teamsProblem(teams) : null;
   const [starts, setStarts] = useState(props.starts);
   const [ends, setEnds] = useState(props.ends);
   const [venues, setVenues] = useState(String(props.venueCount));
@@ -108,27 +115,29 @@ export function SetupForm(props: {
   const [pending, startTransition] = useTransition();
 
   const entries = useMemo(
-    () => (doubles ? pairs.map((p) => [p.a.id, p.b.id]) : single.map((p) => [p.id])),
-    [doubles, pairs, single],
+    () =>
+      team
+        ? teams.map((t) => t.members)
+        : doubles
+          ? pairs.map((p) => [p.a.id, p.b.id])
+          : single.map((p) => [p.id]),
+    [team, teams, doubles, pairs, single],
   );
   // The rules line follows the format picked: a knockout-only game doesn't mention groups.
-  const rulesLine =
-    props.sport === "CRICKET"
-      ? props.rules
-      : rulesText(props.sport, props.gameRules, format.format);
+  const rulesLine = rulesText(props.sport, props.gameRules, format.format);
   const summary = useMemo(() => {
     try {
       return summarizeFixtures({
         sport: props.sport,
         entryType: props.entryType,
         ...format,
-        entryIds: entries.map((e) => e.join("+")),
+        entryIds: team ? teams.map((_, i) => `team-${i}`) : entries.map((e) => e.join("+")),
         matchMinutes,
       });
     } catch (e) {
       return { error: e instanceof Error ? e.message : "These fixtures can't be made." };
     }
-  }, [entries, props.sport, props.entryType, format, matchMinutes]);
+  }, [entries, team, teams, props.sport, props.entryType, format, matchMinutes]);
 
   const parts = "text" in summary ? summary.text.split(" · ") : [];
   const phoneLine = parts.length
@@ -175,6 +184,7 @@ export function SetupForm(props: {
         gameId: props.gameId,
         ...format,
         entries,
+        ...(team ? { names: teams.map((t) => t.name.trim()) } : {}),
         starts: dayLabel(starts),
         ends: dayLabel(ends),
         venueCount: Number(venues),
@@ -199,91 +209,115 @@ export function SetupForm(props: {
 
   return (
     <>
-      <section aria-labelledby="s2" className="flex flex-col gap-2.5 md:gap-3">
-        <div className="flex items-baseline justify-between">
-          <h2 id="s2" className="m-0 text-base font-bold md:text-[17px]">
-            {doubles ? "Pairs" : "Players"}{" "}
-            <span className="text-[13px] font-medium text-muted md:hidden">· {countLine}</span>
-          </h2>
-          <span className="hidden text-[13.5px] text-muted md:inline">
-            {doubles ? `${props.signedUp} signed up · ${countLine}` : countLine}
-          </span>
-        </div>
-        <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:gap-2">
-          {doubles &&
-            pairs.map((p, i) => {
-              const label = `${first(p.a.name)} & ${first(p.b.name)}`;
-              return (
-                <span
-                  key={p.a.id}
-                  className="flex h-12 items-center justify-between rounded-xl bg-surface pr-1 pl-3.5 text-[15px] font-semibold md:inline-flex md:h-11 md:justify-start md:gap-1 md:rounded-full md:bg-chip md:text-[14.5px]"
-                >
-                  {label}
-                  <button
-                    type="button"
-                    aria-label={`Split ${label}`}
-                    onClick={() => split(i)}
-                    className="flex size-11 items-center justify-center rounded-full text-muted md:size-10"
-                  >
-                    <SplitIcon />
-                  </button>
-                </span>
-              );
-            })}
-          {doubles &&
-            single.map((p) => (
-              <span
-                key={p.id}
-                className="flex h-[52px] items-center justify-between gap-2 rounded-xl border border-dashed border-warn-dot bg-warn-bg pr-1.5 pl-3.5 text-[15px] font-semibold text-warn md:inline-flex md:h-11 md:justify-start md:gap-2 md:rounded-full md:text-[14.5px]"
-              >
-                <span className="min-w-0 truncate">{first(p.name)} · no partner</span>
-                {picking === p.id ? (
-                  <select
-                    autoFocus
-                    aria-label={`Partner for ${p.name}`}
-                    defaultValue=""
-                    onChange={(e) => pairWith(p.id, e.target.value)}
-                    onBlur={() => setPicking(null)}
-                    className="h-10 max-w-[55%] flex-none rounded-[10px] border border-border-strong bg-white px-2 text-sm font-semibold text-ink md:h-9 md:max-w-none md:rounded-full"
-                  >
-                    <option value="" disabled>
-                      Pick partner
-                    </option>
-                    {single
-                      .filter((o) => o.id !== p.id)
-                      .map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.name}
-                        </option>
-                      ))}
-                  </select>
-                ) : single.length > 1 ? (
-                  <button
-                    type="button"
-                    onClick={() => setPicking(p.id)}
-                    className="inline-flex h-10 flex-none items-center rounded-[10px] bg-white px-3 text-sm font-semibold whitespace-nowrap text-brand md:h-9 md:rounded-full md:text-[13.5px]"
-                  >
-                    Pick partner
-                  </button>
-                ) : null}
+      {team ? (
+        <section aria-labelledby="s2" className="flex flex-col gap-2.5 md:gap-3">
+          <div className="flex items-baseline justify-between">
+            <h2 id="s2" className="m-0 text-base font-bold md:text-[17px]">
+              Teams{" "}
+              <span className="text-[13px] font-medium text-muted md:hidden">
+                · {teams.length} teams
               </span>
-            ))}
-          {!doubles &&
-            single.map((p) => (
-              <span
-                key={p.id}
-                className="flex h-12 items-center rounded-xl bg-surface px-3.5 text-[15px] font-semibold md:inline-flex md:h-11 md:rounded-full md:bg-chip md:text-[14.5px]"
-              >
-                {first(p.name)}
-              </span>
-            ))}
-        </div>
-        {needPartner > 0 && (
-          <div className="hidden text-[13px] text-muted md:block">
-            {listLabels(single.map((p) => first(p.name)))} can play if someone else needs a partner.
+            </h2>
+            <span className="hidden text-[13.5px] text-muted md:inline">
+              {props.signedUp} signed up · {teams.length} teams
+            </span>
           </div>
-        )}
-      </section>
+          <TeamBuilder
+            people={single}
+            teams={teams}
+            onChange={setTeams}
+            first={first}
+            players={props.gameRules.players ?? 8}
+          />
+        </section>
+      ) : (
+        <section aria-labelledby="s2" className="flex flex-col gap-2.5 md:gap-3">
+          <div className="flex items-baseline justify-between">
+            <h2 id="s2" className="m-0 text-base font-bold md:text-[17px]">
+              {doubles ? "Pairs" : "Players"}{" "}
+              <span className="text-[13px] font-medium text-muted md:hidden">· {countLine}</span>
+            </h2>
+            <span className="hidden text-[13.5px] text-muted md:inline">
+              {doubles ? `${props.signedUp} signed up · ${countLine}` : countLine}
+            </span>
+          </div>
+          <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:gap-2">
+            {doubles &&
+              pairs.map((p, i) => {
+                const label = `${first(p.a.name)} & ${first(p.b.name)}`;
+                return (
+                  <span
+                    key={p.a.id}
+                    className="flex h-12 items-center justify-between rounded-xl bg-surface pr-1 pl-3.5 text-[15px] font-semibold md:inline-flex md:h-11 md:justify-start md:gap-1 md:rounded-full md:bg-chip md:text-[14.5px]"
+                  >
+                    {label}
+                    <button
+                      type="button"
+                      aria-label={`Split ${label}`}
+                      onClick={() => split(i)}
+                      className="flex size-11 items-center justify-center rounded-full text-muted md:size-10"
+                    >
+                      <SplitIcon />
+                    </button>
+                  </span>
+                );
+              })}
+            {doubles &&
+              single.map((p) => (
+                <span
+                  key={p.id}
+                  className="flex h-[52px] items-center justify-between gap-2 rounded-xl border border-dashed border-warn-dot bg-warn-bg pr-1.5 pl-3.5 text-[15px] font-semibold text-warn md:inline-flex md:h-11 md:justify-start md:gap-2 md:rounded-full md:text-[14.5px]"
+                >
+                  <span className="min-w-0 truncate">{first(p.name)} · no partner</span>
+                  {picking === p.id ? (
+                    <select
+                      autoFocus
+                      aria-label={`Partner for ${p.name}`}
+                      defaultValue=""
+                      onChange={(e) => pairWith(p.id, e.target.value)}
+                      onBlur={() => setPicking(null)}
+                      className="h-10 max-w-[55%] flex-none rounded-[10px] border border-border-strong bg-white px-2 text-sm font-semibold text-ink md:h-9 md:max-w-none md:rounded-full"
+                    >
+                      <option value="" disabled>
+                        Pick partner
+                      </option>
+                      {single
+                        .filter((o) => o.id !== p.id)
+                        .map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.name}
+                          </option>
+                        ))}
+                    </select>
+                  ) : single.length > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => setPicking(p.id)}
+                      className="inline-flex h-10 flex-none items-center rounded-[10px] bg-white px-3 text-sm font-semibold whitespace-nowrap text-brand md:h-9 md:rounded-full md:text-[13.5px]"
+                    >
+                      Pick partner
+                    </button>
+                  ) : null}
+                </span>
+              ))}
+            {!doubles &&
+              single.map((p) => (
+                <span
+                  key={p.id}
+                  className="flex h-12 items-center rounded-xl bg-surface px-3.5 text-[15px] font-semibold md:inline-flex md:h-11 md:rounded-full md:bg-chip md:text-[14.5px]"
+                >
+                  {first(p.name)}
+                </span>
+              ))}
+          </div>
+          {needPartner > 0 && (
+            <div className="hidden text-[13px] text-muted md:block">
+              {listLabels(single.map((p) => first(p.name)))} can play if someone else needs a
+              partner.
+            </div>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="s3" className="flex flex-col gap-2.5 md:gap-3">
         <h2 id="s3" className="m-0 text-base font-bold md:text-[17px]">
@@ -541,7 +575,7 @@ export function SetupForm(props: {
         <h2 id="s5" className="m-0 text-base font-bold md:text-[17px]">
           Rules &amp; scoring
         </h2>
-        {editingRules && props.sport !== "CRICKET" ? (
+        {editingRules ? (
           <RulesEditor
             gameId={props.gameId}
             sport={props.sport}
@@ -622,7 +656,7 @@ export function SetupForm(props: {
         <button
           type="button"
           onClick={generate}
-          disabled={pending || editingRules || "error" in summary}
+          disabled={pending || editingRules || "error" in summary || !!teamProblem}
           className="flex h-14 flex-1 items-center justify-center rounded-[14px] bg-brand text-base font-bold text-white disabled:opacity-50 md:inline-flex md:h-[52px] md:flex-none md:rounded-xl md:px-6 md:text-[15px]"
         >
           Generate {"total" in summary ? summary.total : ""} fixtures

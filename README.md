@@ -28,7 +28,7 @@ Each installation sets its own name, logo, brand colour, sign-in email domain an
   </tr>
 </table>
 
-<sub>Cricket · Coming soon</sub>
+<sub>Cricket · Teams, ball by ball</sub>
 
 ### Capabilities
 

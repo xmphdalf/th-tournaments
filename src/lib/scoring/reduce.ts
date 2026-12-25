@@ -1,4 +1,5 @@
 import * as carrom from "./carrom";
+import * as cricket from "./cricket";
 import * as foosball from "./foosball";
 import * as pickleball from "./pickleball";
 import * as tt from "./table-tennis";
@@ -20,7 +21,7 @@ import type { MatchRules } from "./rules";
  * the latest RESET is ignored, and the match goes back to an unstarted Waiting or Upcoming.
  */
 
-export type Sport = "TABLE_TENNIS" | "PICKLEBALL" | "FOOSBALL" | "CARROM";
+export type Sport = "TABLE_TENNIS" | "PICKLEBALL" | "FOOSBALL" | "CARROM" | "CRICKET";
 export type Mode = "SIMPLE" | "DETAILED";
 export type MatchStatus = "WAITING" | "UPCOMING" | "LIVE" | "DONE" | "WALKOVER";
 
@@ -32,14 +33,17 @@ export interface MatchInfo {
   rules?: MatchRules;
   /** Both sides are known (entryAId and entryBId set). */
   bothSidesKnown: boolean;
+  /** Cricket: each team's squad (person ids), so a ball's batters and bowler can be checked. */
+  teams?: cricket.Teams;
 }
 
 type Base = { seq: number; at: Date };
 
 /** A stored MatchEvent with its payload, as the reducer reads it. */
 export type MatchEvent = Base &
+  /** Cricket: `first` bats first; `toss` won the toss (optional). */
   (
-    | { type: "START"; mode: Mode; first?: Side }
+    | { type: "START"; mode: Mode; first?: Side; toss?: Side }
     | { type: "MODE_CHANGE"; mode: Mode }
     | { type: "POINT"; side: Side }
     | {
@@ -53,6 +57,8 @@ export type MatchEvent = Base &
         foulsA?: number;
         foulsB?: number;
       }
+    /** Cricket: one delivery (./cricket.ts Ball). */
+    | ({ type: "BALL" } & cricket.Ball)
     | { type: "GAME_END" }
     | { type: "UNDO"; undoesSeq: number }
     | { type: "RETIRE"; side: Side }
@@ -65,7 +71,8 @@ export type MatchEvent = Base &
      * `bye`: the next round of a double walkover, decided before the other side was set.
      */
     | { type: "WALKOVER"; withdrew: Side | "BOTH"; bye?: boolean }
-    | { type: "EDIT"; games: GameScore[]; winner: Side }
+    /** Cricket adds each innings' totals (`innings`); `games` is then [{ a: runs, b: runs }]. */
+    | { type: "EDIT"; games: GameScore[]; winner: Side; innings?: cricket.InningsSummary[] }
     | { type: "RESET" }
   );
 
@@ -101,6 +108,8 @@ export interface Score {
   /** Walkover recorded by the admin: no games played. */
   /** `bye`: the other side never came (a double walkover fed this match). */
   walkover?: { withdrew: Side | "BOTH"; bye?: boolean };
+  /** Cricket only: innings, cards and who is in (./cricket.ts). `games` stays empty. */
+  cricket?: cricket.CricketScore;
 }
 
 export interface Projection {
@@ -129,6 +138,7 @@ interface State {
   current: GameScore | null;
   pb: pickleball.PickleballState | null;
   rounds: CarromRound[];
+  cricket: cricket.CricketScore | null;
   retired: Side | null;
   walkover: { withdrew: Side | "BOTH"; bye?: boolean } | null;
   winner: Side | null;
@@ -137,7 +147,7 @@ interface State {
   noShowAt: Date | null;
 }
 
-const UNDOABLE = new Set<MatchEvent["type"]>(["POINT", "ROUND", "GAME_END", "RETIRE"]);
+const UNDOABLE = new Set<MatchEvent["type"]>(["POINT", "ROUND", "BALL", "GAME_END", "RETIRE"]);
 
 function initial(match: MatchInfo): State {
   return {
@@ -148,6 +158,7 @@ function initial(match: MatchInfo): State {
     current: null,
     pb: null,
     rounds: [],
+    cricket: null,
     retired: null,
     walkover: null,
     winner: null,
@@ -178,13 +189,28 @@ function gameWon(match: MatchInfo, s: State, score: GameScore): Side | null {
     case "CARROM":
       // Pick the winner (10 Dec): one tap wins the round, recorded 1–0.
       return carrom.isGameWon(score, match.rules?.pickWinner ? 1 : match.rules?.target);
+    case "CRICKET":
+      return null;
   }
 }
 
 /** The winner once the match is decided on the pad (before publishing), else null. */
-function decided(match: MatchInfo, s: Pick<State, "games" | "retired">): Side | null {
+function decided(match: MatchInfo, s: Pick<State, "games" | "retired" | "cricket">): Side | null {
   if (s.retired) return other(s.retired);
+  if (match.sport === "CRICKET") return s.cricket ? cricket.decided(s.cricket) : null;
   return matchWinner(s.games, { bestOf: match.bestOf });
+}
+
+const rulesFor = (match: MatchInfo) => cricket.cricketRules(match.rules);
+
+/** Cricket rule errors read like every other scoring error. */
+function cricketStep<T>(run: () => T): T {
+  try {
+    return run();
+  } catch (e) {
+    if (e instanceof cricket.CricketError) throw new ScoringError(e.message);
+    throw e;
+  }
 }
 
 /** Close the current game if it is won. */
@@ -217,6 +243,17 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
       if (s.status === "WAITING") throw new ScoringError("Both players aren't known yet.");
       if (s.status !== "UPCOMING") throw new ScoringError("This match has already started.");
       if (s.noShowAt) throw new ScoringError("A no-show is waiting for the organiser.");
+      if (match.sport === "CRICKET") {
+        if (!e.first) throw new ScoringError("Pick who bats first.");
+        return {
+          ...s,
+          status: "LIVE",
+          mode: e.mode,
+          first: e.first,
+          cricket: cricket.start(rulesFor(match), match.teams, e.first, e.toss),
+          startedAt: e.at,
+        };
+      }
       // "Pick who serves or breaks first. Skip this for TT Simple and for foosball."
       const needsFirst =
         match.sport === "PICKLEBALL" ||
@@ -237,7 +274,22 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
     case "MODE_CHANGE":
       requireLive(s);
       return { ...s, mode: e.mode };
+    case "BALL": {
+      if (match.sport !== "CRICKET") throw new ScoringError("Only cricket is scored by balls.");
+      requireLive(s);
+      if (s.retired)
+        throw new ScoringError("A team couldn't continue. Finish & publish the result.");
+      const { seq: _seq, at: _at, type: _type, ...ball } = e;
+      void _seq;
+      void _at;
+      void _type;
+      const next = cricketStep(() =>
+        cricket.bowl(s.cricket!, ball, rulesFor(match), match.teams, s.mode === "DETAILED"),
+      );
+      return { ...s, cricket: next };
+    }
     case "POINT": {
+      if (match.sport === "CRICKET") throw new ScoringError("Cricket is scored ball by ball.");
       if (match.sport === "CARROM" && !match.rules?.pickWinner)
         throw new ScoringError("Carrom is scored by boards.");
       requireInPlay(match, s);
@@ -289,6 +341,13 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
     case "GAME_END": {
       // "Start game N" after "Game N-1 over".
       requireLive(s);
+      if (match.sport === "CRICKET") {
+        if (s.retired) throw new ScoringError("There is no next innings to start.");
+        const next = cricketStep(() =>
+          cricket.nextInnings(s.cricket!, rulesFor(match), match.teams),
+        );
+        return { ...s, cricket: next };
+      }
       if (s.current || s.retired || decided(match, s))
         throw new ScoringError("There is no next round to start.");
       const gameIndex = s.games.length;
@@ -333,6 +392,7 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
         current: null,
         pb: null,
         rounds: [],
+        cricket: null,
         retired: null,
         walkover: e.bye ? { withdrew: e.withdrew, bye: true } : { withdrew: e.withdrew },
         finishedAt: e.at,
@@ -344,10 +404,22 @@ function apply(match: MatchInfo, s: State, e: MatchEvent): State {
         ...s,
         status: "DONE",
         winner: e.winner,
-        games: e.games,
+        games: match.sport === "CRICKET" ? [] : e.games,
         current: null,
         pb: null,
         rounds: [],
+        cricket:
+          match.sport === "CRICKET"
+            ? cricket.fromSummary(
+                rulesFor(match),
+                match.teams,
+                e.innings ?? [
+                  { batting: "A", runs: e.games[0]?.a ?? 0, wickets: 0, balls: 0 },
+                  { batting: "B", runs: e.games[0]?.b ?? 0, wickets: 0, balls: 0 },
+                ],
+                s.cricket?.toss,
+              )
+            : null,
         retired: null,
         walkover: null,
         finishedAt: s.finishedAt ?? e.at,
@@ -411,6 +483,7 @@ function serving(match: MatchInfo, s: State): Side | null {
     case "CARROM":
       return firstInGame(s.first, gameIndex);
     case "FOOSBALL":
+    case "CRICKET":
       return null;
   }
 }
@@ -429,6 +502,7 @@ export function reduce(match: MatchInfo, events: MatchEvent[]): Projection {
           ? { serverNumber: s.pb.serverNumber }
           : {}),
         ...(match.sport === "CARROM" && s.status === "LIVE" ? { rounds: s.rounds } : {}),
+        ...(s.cricket ? { cricket: s.cricket } : {}),
         ...(s.retired ? { retired: s.retired } : {}),
         ...(s.walkover ? { walkover: s.walkover } : {}),
       }
@@ -455,5 +529,6 @@ export function nextUndo(match: MatchInfo, events: MatchEvent[]): number | null 
  */
 export function matchOverWinner(score: Score, bestOf: number): Side | null {
   if (score.retired) return other(score.retired);
+  if (score.cricket) return cricket.decided(score.cricket);
   return matchWinner(score.games, { bestOf });
 }

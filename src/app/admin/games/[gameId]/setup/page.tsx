@@ -7,18 +7,20 @@ import { suggestFormat, venueLabel } from "@/components/admin/setup-rules";
 import { AppHeader } from "@/components/shell/app-header";
 import { db } from "@/lib/db";
 import { firstMatchTimes } from "@/lib/fixtures";
-import { gameName } from "@/lib/games";
+import { gameName, isParkedCricket } from "@/lib/games";
+import { CRICKET_MATCH_MINUTES, defaultTeams } from "@/lib/cricket/teams";
 import { rulesText, setupRulesOf } from "@/lib/scoring/rules";
 
 // Mock: Admin-NewGame.dc.html and M-Admin-NewGame.dc.html.
 export default async function GameSetupPage({ params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = await params;
   const game = await db.game.findUnique({ where: { id: gameId }, include: { tournament: true } });
-  if (!game || game.sport === "CRICKET") notFound();
+  if (!game || isParkedCricket(game)) notFound();
   if (game.status !== "NOT_SET_UP") redirect(`/admin/games/${game.id}`);
 
   const regs = await registrationsFor(game.id);
   const doubles = game.entryType === "DOUBLES";
+  const team = game.entryType === "TEAM";
   const { pairs, single, signedUp } = doubles
     ? pairUp(regs)
     : {
@@ -30,13 +32,21 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
   const name = gameName(game.sport, game.entryType);
   // Never set up: the new-game defaults (carrom: pick the winner, 10 Dec).
   const rules = setupRulesOf(game.sport, game);
+  // Cricket (25 Dec): numbered teams, about one per "players per side" who signed up.
+  const teams = team
+    ? defaultTeams(Math.max(2, Math.round(signedUp / (rules.players ?? 8))))
+    : undefined;
   // Inside the tournament's hours (10 Dec): a first set-up starts with the tournament's start,
   // a Redo keeps the game's own time while it still fits.
   const t = game.tournament;
   const fits = (m: number) => firstMatchTimes(t.dayStart, t.dayEnd, m).length > 0;
-  const matchMinutes = fits(game.matchMinutes)
-    ? game.matchMinutes
-    : Math.max(5, Math.min(30, t.dayEnd - t.dayStart));
+  // Cricket's first set-up: 90 minutes, about two innings of 10 overs.
+  const own = team && !game.startsOn ? CRICKET_MATCH_MINUTES : game.matchMinutes;
+  const matchMinutes = fits(own)
+    ? own
+    : fits(game.matchMinutes)
+      ? game.matchMinutes
+      : Math.max(5, Math.min(30, t.dayEnd - t.dayStart));
   const times = firstMatchTimes(t.dayStart, t.dayEnd, matchMinutes);
   // Default scorers (10 Dec): anyone added as a scorer; players can score others' matches.
   const pool = await db.person.findMany({
@@ -65,10 +75,14 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
             Set up {name}
           </h1>
           <p className="mt-1.5 mb-0 text-sm leading-[1.5] text-muted md:mt-2 md:text-[15px] md:leading-[normal]">
-            Players come from the registrations.
+            {team
+              ? "Teams are made from everyone who signed up for cricket."
+              : "Players come from the registrations."}
             <span className="hidden md:inline">
               {" "}
-              Check the {doubles ? "pairs" : "players"}, pick a format, then generate the fixtures.
+              {team
+                ? "Make the teams, pick a format, then generate the fixtures."
+                : `Check the ${doubles ? "pairs" : "players"}, pick a format, then generate the fixtures.`}
             </span>
           </p>
         </div>
@@ -79,7 +93,8 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
           pairs={pairs}
           single={single}
           signedUp={signedUp}
-          format={suggestFormat(doubles ? pairs.length : single.length)}
+          teams={teams}
+          format={suggestFormat(team ? teams!.length : doubles ? pairs.length : single.length)}
           starts={(game.startsOn ?? game.tournament.startsOn).toISOString().slice(0, 10)}
           ends={(game.endsOn ?? game.tournament.endsOn).toISOString().slice(0, 10)}
           venueCount={game.venueCount}
@@ -94,7 +109,8 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
           venueLabel={venueLabel(game.sport)}
           rules={rulesText(game.sport, rules)}
           gameRules={rules}
-          mode={game.defaultScoringMode}
+          // Cricket's scorecards need Detailed, so a first set-up starts there.
+          mode={team && !game.startsOn ? "DETAILED" : game.defaultScoringMode}
         />
       </main>
     </>

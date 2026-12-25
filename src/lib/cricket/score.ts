@@ -1,5 +1,6 @@
 import type { CricketCard } from "./cards";
 import type { HistoryPlayer } from "./history";
+import type { PlayerStats } from "./stats";
 
 /** The numbers the score card needs, from the CricketPlayer table. */
 export type ScorePlayer = Pick<
@@ -24,8 +25,22 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * The blue "Your Score" card for a player, or the "No Score yet" card for everyone else. `name` is
  * what the installation calls the rating (CRICKET_SCORE_NAME, default "Score").
  */
-export function scoreCard(player: ScorePlayer | null, name = "Score"): CricketCard {
+export function scoreCard(
+  history: ScorePlayer | null,
+  name = "Score",
+  /** Their matches scored in the app (25 Dec), added to the history's totals. */
+  here: PlayerStats | null = null,
+): CricketCard {
   const base = { id: "mine", chip: `Your ${name}`, meta: "Only you see this", mine: true } as const;
+  const player = history && here?.matches ? withHere(history, here) : history;
+  if (!player && here?.matches) {
+    return {
+      ...base,
+      head: `No ${name} yet.`,
+      unit: `${plural(here.runs, "run")} and ${plural(here.wickets, "wicket")} in ${plural(here.matches, "match", "matches")} here so far.`,
+      foot: `Your ${name} comes from your history before this app; these matches add to your numbers.`,
+    };
+  }
   if (!player) {
     return {
       ...base,
@@ -81,5 +96,27 @@ export function scoreCard(player: ScorePlayer | null, name = "Score"): CricketCa
     unit,
     stats,
     foot: "Play again and it moves.",
+  };
+}
+
+/** The history's career totals plus the matches scored here. The rating itself is the history's. */
+export function withHere(history: ScorePlayer, here: PlayerStats): ScorePlayer {
+  const higher =
+    here.highest !== null &&
+    (history.highest === null ||
+      here.highest > history.highest ||
+      (here.highest === history.highest && here.highestNotOut && !history.highestNotOut));
+  return {
+    ...history,
+    matches: history.matches + here.matches,
+    runs: history.runs + here.runs,
+    ballsFaced: history.ballsFaced + here.ballsFaced,
+    highest: higher ? here.highest : history.highest,
+    highestNotOut: higher ? here.highestNotOut : history.highestNotOut,
+    sixes: history.sixes + here.sixes,
+    wickets: history.wickets + here.wickets,
+    ballsBowled: history.ballsBowled + here.ballsBowled,
+    runsConceded: history.runsConceded + here.runsConceded,
+    catches: history.catches + here.catches,
   };
 }

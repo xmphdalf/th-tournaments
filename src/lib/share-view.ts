@@ -103,8 +103,9 @@ const STATUS_WORD: Record<MatchStatus, string> = {
 };
 export const statusWord = (s: MatchStatus) => STATUS_WORD[s];
 
-/** "TT doubles", "Carrom singles". */
+/** "TT doubles", "Carrom singles", "Cricket". */
 function tagOf(g: FixtureGame): ShareTag {
+  if (g.sport === "CRICKET") return { text: SPORT_NAME.CRICKET, sport: g.sport };
   const sport = g.sport === "TABLE_TENNIS" ? "TT" : SPORT_NAME[g.sport];
   return { text: `${sport} ${g.entryType.toLowerCase()}`, sport: g.sport };
 }
@@ -130,13 +131,14 @@ function rowOf(m: FixtureRow, g: FixtureGame): ShareRow {
     venue: m.venue ?? "",
     status: m.status,
     score: m.score ?? "",
-    note: /^\d+–\d+$/.test(tail) ? "" : tail,
+    // The score is shown beside it already: "2–1", or cricket's "54/3 – 32/1".
+    note: /^\d+–\d+$/.test(tail) || tail === m.score ? "" : tail,
     tag: tagOf(g),
   };
 }
 
 function liveOf(m: FixtureRow, g: FixtureGame): ShareLive {
-  const [scoreA = "0", scoreB = "0"] = (m.score ?? "").split("–");
+  const [scoreA = "0", scoreB = "0"] = (m.score ?? "").split("–").map((x) => x.trim());
   const now = m.liveNow ?? "";
   return {
     id: m.id,

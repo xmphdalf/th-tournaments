@@ -46,6 +46,7 @@ const TICKABLE: EventKey[] = [
   "FOOSBALL_SINGLES",
   "FOOSBALL_DOUBLES",
   "PICKLEBALL_DOUBLES",
+  "CRICKET",
 ];
 /** What each sport can run, shown beside it (requirements §4). */
 const KINDS: Record<PlayableSport, string> = {
@@ -53,6 +54,7 @@ const KINDS: Record<PlayableSport, string> = {
   CARROM: "Singles, doubles",
   FOOSBALL: "Singles, doubles",
   PICKLEBALL: "Doubles",
+  CRICKET: "Teams",
 };
 const DOUBLES = new Set<EventKey>([
   "TT_DOUBLES",
@@ -231,7 +233,7 @@ export function TournamentForm({
       : `${count(preview.responses, "response")} · ${count(preview.people, "person", "people")}${repeats > 0 ? ` after removing ${count(repeats, "repeat submission")}` : ""}`
     : (initial.lastImport?.text ?? "");
   const fileName = file ?? initial.lastImport?.fileName ?? null;
-  const shown = [...TICKABLE.filter((k) => games.includes(k)), "CRICKET" as const];
+  const shown = TICKABLE.filter((k) => games.includes(k));
   const partnerQuestions =
     preview?.columnMap.filter((c) => c.field?.startsWith("partner_")).length ?? 0;
   const matched = preview
@@ -423,27 +425,6 @@ export function TournamentForm({
               </label>
             );
           })}
-          {/* Every tournament has cricket, coming soon (it's made with the tournament and counts
-              who's interested), so it shows ticked and can't be unticked, like a running sport. */}
-          <label className="flex h-12 items-center gap-3 rounded-xl border border-border bg-surface px-3.5 text-[15px] font-semibold text-muted md:h-[52px] md:px-4">
-            <input
-              type="checkbox"
-              checked
-              disabled
-              readOnly
-              aria-label="Cricket"
-              aria-describedby="kind-CRICKET"
-              className="size-5 accent-brand"
-            />
-            Cricket
-            <span
-              id="kind-CRICKET"
-              className="ml-auto text-[12.5px] font-medium text-muted md:text-[13px]"
-            >
-              <span className="md:hidden">Soon</span>
-              <span className="hidden md:inline">Coming soon</span>
-            </span>
-          </label>
         </div>
       </section>
 
@@ -825,14 +806,16 @@ function Summary({
   const rows = shown.map((e) => {
     const s = preview.summary.find((x) => x.event === e);
     const signedUp = s?.signedUp ?? 0;
-    if (e === "CRICKET") {
+    if (e === "CRICKET" && !setUp.includes(e)) {
+      // Teams are made from everyone who signed up, in cricket's own set-up (25 Dec).
+      const owners = preview.cricketOwners;
       return {
         e,
         name: "Cricket",
-        n: `${signedUp} interested`,
-        ready: `Saved for later · ${preview.cricketOwners} want to own a team`,
-        readyShort: "Saved for later",
-        tone: "text-muted",
+        n: count(signedUp, "player"),
+        ready: `${signedUp} ready · teams are picked in set-up${owners ? ` · ${owners} want to own a team` : ""}`,
+        readyShort: `${signedUp} ready`,
+        tone: "text-done",
       };
     }
     if (setUp.includes(e)) {

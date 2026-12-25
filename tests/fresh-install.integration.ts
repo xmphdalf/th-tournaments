@@ -36,7 +36,7 @@ async function run() {
       assert.equal(rows[0].n, 0, `${table_name} starts empty`);
     }
     const applied = await db.query(`select count(*)::int n from _prisma_migrations`);
-    assert.equal(applied.rows[0].n, 17, "all 17 migrations applied");
+    assert.equal(applied.rows[0].n, 18, "all 18 migrations applied");
 
     // The migrated database is exactly what schema.prisma describes.
     const diff = npx(
