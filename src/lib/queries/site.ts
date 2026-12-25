@@ -24,6 +24,7 @@ import {
 } from "@/lib/cricket/view";
 import {
   BALLS_PER_OVER,
+  decided,
   labelRuns,
   legalCount,
   oversText,
@@ -33,6 +34,7 @@ import {
   type Innings,
 } from "@/lib/scoring/cricket";
 import { firstName } from "@/components/admin/names";
+import { auctionOf } from "@/lib/cricket/auction";
 import { canSeeTournament, isOnSite, visibilitySelect } from "@/lib/visibility";
 import { refreshNameContext } from "@/lib/name-context";
 import { matchRulesOf, playLine, rulesOf, rulesText } from "@/lib/scoring/rules";
@@ -45,8 +47,17 @@ import {
   oversBowled,
   playerStats,
   strikeRate,
+  teamStats,
   topBatters,
   topBowlers,
+  playerOfMatch,
+  topBy,
+  topEconomy,
+  topKnocks,
+  topMvp,
+  topSpells,
+  topStrikeRates,
+  type PlayerStats,
 } from "@/lib/cricket/stats";
 
 /** Data for the public site (stream A): home, game, match, cricket. Server only. */
@@ -669,13 +680,48 @@ export type BracketColumn = {
 export type TableRow = StandingsRow & { name: string; /** Cricket: "+1.250". */ nrrText: string };
 
 /** One line of a cricket leaderboard: "Asha · Lions · 112 runs · best 45* · SR 150". */
-export type Leader = { name: string; team: string; value: string; detail: string };
+export type Leader = {
+  /** The person, for their stats page (/cricket/players/:id). */
+  id: string;
+  name: string;
+  team: string;
+  value: string;
+  detail: string;
+  /** A record from one match (highest score, best bowling) links to it. */
+  matchId?: string;
+};
 
-/** Cricket's own parts of a game page (25 Dec): the squads and the leaderboards. */
+/** One row of the team stats table. */
+export type TeamLine = {
+  id: string;
+  name: string;
+  matches: number;
+  /** "412/31" runs and wickets lost. */
+  scored: string;
+  runRate: string;
+  /** Runs per over given away. */
+  against: string;
+  highest: string;
+  lowest: string;
+  sixes: number;
+};
+
+/** Cricket's own parts of a game page (25 Dec): squads, MVPs, leaderboards and team stats. */
 export type CricketGame = {
-  teams: { id: string; name: string; players: string[]; out: boolean }[];
+  teams: { id: string; name: string; players: { id: string; name: string }[]; out: boolean }[];
+  mvp: Leader[];
+  mvpBat: Leader[];
+  mvpBall: Leader[];
   batting: Leader[];
   bowling: Leader[];
+  knocks: Leader[];
+  spells: Leader[];
+  strikeRates: Leader[];
+  economies: Leader[];
+  sixes: Leader[];
+  fours: Leader[];
+  fielding: Leader[];
+  teamTable: TeamLine[];
   /** Any match scored in Detailed: the leaderboards have something to show. */
   scored: boolean;
 };
@@ -708,6 +754,8 @@ export type GamePage = {
   matches: MatchRow[];
   anyLive: boolean;
   cricket: CricketGame | null;
+  /** Cricket before set-up: an auction on ("LIVE") or done, for the live board's link. */
+  auction: "LIVE" | "DONE" | null;
 };
 
 const COLUMN: Record<string, { title: string; tab: string }> = {
@@ -914,10 +962,24 @@ export async function getGamePage(
       .map((m) => matchRow(m, now)),
     anyLive: matches.some((m) => m.status === "LIVE"),
     cricket: g.sport === "CRICKET" ? cricketGame(g.entries, current, matches) : null,
+    // The auction's live board, while teams are being made (25 Dec).
+    auction:
+      g.sport === "CRICKET" && g.status === "NOT_SET_UP"
+        ? ((auctionOf(
+            (
+              await db.cricketAuction.findUnique({
+                where: { gameId: g.id },
+                select: { state: true },
+              })
+            )?.state,
+          )?.status ?? null) as "LIVE" | "DONE" | null)
+        : null,
   };
 }
 
-/** Squads and leaderboards from every scored cricket match of the game. */
+const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+
+/** Squads, MVPs, leaderboards and team stats from every scored cricket match of the game. */
 function cricketGame(
   all: NonNullable<EntryRow>[],
   current: NonNullable<EntryRow>[],
@@ -928,38 +990,142 @@ function cricketGame(
     for (const m of e.members)
       if (m.personId)
         who.set(m.personId, { name: firstName(m.person.name), team: entryName(e) ?? "" });
-  const stats = playerStats(matches.map((m) => cricketScore(m.score)));
-  const leader = (id: string, value: string, detail: string): Leader => ({
+  const played = matches.filter((m) => isFinished(m.status) || m.status === "LIVE");
+  const scores = played.map((m) => cricketScore(m.score));
+  const stats = playerStats(scores);
+  const leader = (id: string, value: string, detail: string, matchId?: string): Leader => ({
+    id,
     name: who.get(id)?.name ?? "",
     team: who.get(id)?.team ?? "",
     value,
     detail,
+    ...(matchId ? { matchId } : {}),
   });
+  const batLine = (p: PlayerStats) =>
+    `${n(p.innings, "innings", "innings")} · best ${bestKnock(p)} · SR ${strikeRate(p.runs, p.ballsFaced)}`;
+  const bowlLine = (p: PlayerStats) =>
+    `${n(Number(oversBowled(p)) || 0, "over")} · best ${bestBowling(p)} · econ ${economy(p.runsConceded, p.ballsBowled)}`;
+  // "v Tigers": the other side from the player's team.
+  const vs = (i: number, id: string) => {
+    const m = played[i]!;
+    const mine = who.get(id)?.team;
+    const a = entryName(m.entryA) ?? "";
+    const b = entryName(m.entryB) ?? "";
+    return `v ${a === mine ? b : b === mine ? a : [a, b].filter(Boolean).join(" & ")}`;
+  };
   const currentIds = new Set(current.map((e) => e.id));
+  const teamsBy = teamStats(
+    played.map((m, i) => ({ score: scores[i] ?? null, a: m.entryAId, b: m.entryBId })),
+  );
+  const rpo = (runs: number, balls: number) =>
+    balls ? ((runs / balls) * BALLS_PER_OVER).toFixed(2) : "–";
   return {
     teams: all
       .filter((e) => currentIds.has(e.id))
       .map((e) => ({
         id: e.id,
         name: entryName(e) ?? "",
-        players: e.members.map((m) => firstName(m.person.name)),
+        players: e.members.map((m) => ({ id: m.personId ?? "", name: firstName(m.person.name) })),
         out: !!(e as { withdrawnAt?: Date | null }).withdrawnAt,
       }))
       .sort((x, y) => x.name.localeCompare(y.name)),
-    batting: topBatters(stats).map((p) =>
+    mvp: topMvp(stats, "total").map((p) =>
       leader(
         p.id,
-        `${p.runs} ${p.runs === 1 ? "run" : "runs"}`,
-        `${p.innings} ${p.innings === 1 ? "innings" : "innings"} · best ${bestKnock(p)} · SR ${strikeRate(p.runs, p.ballsFaced)}`,
+        `${p.mvp.total} pts`,
+        `bat ${p.mvp.bat} · ball ${p.mvp.ball} · field ${p.mvp.field}`,
       ),
     ),
-    bowling: topBowlers(stats).map((p) =>
+    mvpBat: topMvp(stats, "bat").map((p) =>
       leader(
         p.id,
-        `${p.wickets} ${p.wickets === 1 ? "wicket" : "wickets"}`,
-        `${oversBowled(p)} ${oversBowled(p) === "1" ? "over" : "overs"} · best ${bestBowling(p)} · econ ${economy(p.runsConceded, p.ballsBowled)}`,
+        `${p.mvp.bat} pts`,
+        `${n(p.runs, "run")} · ${n(p.fours, "four")} · ${n(p.sixes, "six", "sixes")}`,
       ),
     ),
+    mvpBall: topMvp(stats, "ball").map((p) =>
+      leader(
+        p.id,
+        `${p.mvp.ball} pts`,
+        `${n(p.wickets, "wicket")} · ${n(p.maidens, "maiden")} · econ ${economy(p.runsConceded, p.ballsBowled)}`,
+      ),
+    ),
+    batting: topBatters(stats).map((p) => leader(p.id, n(p.runs, "run"), batLine(p))),
+    bowling: topBowlers(stats).map((p) => leader(p.id, n(p.wickets, "wicket"), bowlLine(p))),
+    knocks: topKnocks(scores).map((k) =>
+      leader(
+        k.id,
+        `${k.runs}${k.out ? "" : "*"}`,
+        `${n(k.balls, "ball")} · ${vs(k.match, k.id)}`,
+        played[k.match]!.id,
+      ),
+    ),
+    spells: topSpells(scores).map((w) =>
+      leader(
+        w.id,
+        `${w.wickets}/${w.runs}`,
+        `${n(Number(oversText(w.balls)) || 0, "over")} · ${vs(w.match, w.id)}`,
+        played[w.match]!.id,
+      ),
+    ),
+    strikeRates: topStrikeRates(stats).map((p) =>
+      leader(
+        p.id,
+        strikeRate(p.runs, p.ballsFaced),
+        `${n(p.runs, "run")} off ${n(p.ballsFaced, "ball")}`,
+      ),
+    ),
+    economies: topEconomy(stats).map((p) =>
+      leader(
+        p.id,
+        economy(p.runsConceded, p.ballsBowled),
+        `${n(p.runsConceded, "run")} off ${oversBowled(p)} overs · ${n(p.wickets, "wicket")}`,
+      ),
+    ),
+    sixes: topBy(stats, (p) => p.sixes).map((p) =>
+      leader(
+        p.id,
+        n(p.sixes, "six", "sixes"),
+        `${n(p.runs, "run")} · ${n(p.innings, "innings", "innings")}`,
+      ),
+    ),
+    fours: topBy(stats, (p) => p.fours).map((p) =>
+      leader(
+        p.id,
+        n(p.fours, "four"),
+        `${n(p.runs, "run")} · ${n(p.innings, "innings", "innings")}`,
+      ),
+    ),
+    fielding: topBy(stats, (p) => p.catches + p.runOuts + p.stumpings).map((p) =>
+      leader(
+        p.id,
+        n(p.catches + p.runOuts + p.stumpings, "dismissal"),
+        [
+          p.catches && n(p.catches, "catch", "catches"),
+          p.runOuts && n(p.runOuts, "run out"),
+          p.stumpings && n(p.stumpings, "stumping"),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ),
+    ),
+    teamTable: all
+      .filter((e) => currentIds.has(e.id))
+      .map((e) => {
+        const t = teamsBy.get(e.id);
+        return {
+          id: e.id,
+          name: entryName(e) ?? "",
+          matches: t?.matches ?? 0,
+          scored: t ? `${t.runs}/${t.wickets}` : "–",
+          runRate: t ? rpo(t.runs, t.balls) : "–",
+          against: t ? rpo(t.conceded, t.ballsBowled) : "–",
+          highest: t?.highest == null ? "–" : String(t.highest),
+          lowest: t?.lowest == null ? "–" : String(t.lowest),
+          sixes: t?.sixes ?? 0,
+        };
+      })
+      .sort((x, y) => y.matches - x.matches || x.name.localeCompare(y.name)),
     scored: stats.size > 0,
   };
 }
@@ -1228,6 +1394,8 @@ export type CricketCard = {
   overs: string;
   runRate: string;
   batting: {
+    /** The person, for their stats page. */
+    id: string;
     name: string;
     /** "c Ravi b Neha", "not out", "batting". */
     how: string;
@@ -1244,6 +1412,7 @@ export type CricketCard = {
   /** Squad members who haven't batted: "Yet to bat" while it's on, "Did not bat" after. */
   rest: { title: string; names: string[] } | null;
   bowling: {
+    id: string;
     name: string;
     overs: string;
     maidens: number;
@@ -1273,6 +1442,8 @@ export type CricketMatch = {
   cards: CricketCard[];
   /** "Lions won the toss and batted first." */
   toss: string | null;
+  /** Once it's decided and scored in Detailed: the most MVP points in the match. */
+  pom: { id: string; name: string; line: string } | null;
 };
 
 function cricketMatch(
@@ -1339,6 +1510,7 @@ function cricketMatch(
       overs: `${oversText(inn.balls)} ${inn.balls === 6 ? "over" : "overs"}`,
       runRate: runRate(inn.runs, inn.balls),
       batting: inn.batters.map((x) => ({
+        id: x.id,
         name: who(x.id),
         how: how(inn, x),
         runs: x.runs,
@@ -1352,6 +1524,7 @@ function cricketMatch(
       extras: `${extras}${parts.length ? ` (${parts.join(", ")})` : ""}`,
       rest: rest.length ? { title: inn.closed ? "Did not bat" : "Yet to bat", names: rest } : null,
       bowling: inn.bowlers.map((w) => ({
+        id: w.id,
         name: who(w.id),
         overs: oversText(w.balls),
         maidens: w.maidens,
@@ -1397,11 +1570,26 @@ function cricketMatch(
     };
   }
   const first = c.innings[0]?.batting;
+  const won = live ? null : decided(c);
+  const pomId = won ? playerOfMatch(c, squads[won]) : null;
+  let pom: CricketMatch["pom"] = null;
+  if (pomId) {
+    const p = playerStats([c]).get(pomId)!;
+    const line = [
+      p.innings && `${p.runs}${p.notOuts === p.innings ? "*" : ""} off ${p.ballsFaced}`,
+      p.ballsBowled && `${p.wickets}/${p.runsConceded}`,
+      p.catches && `${p.catches} ${p.catches === 1 ? "catch" : "catches"}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    pom = { id: pomId, name: who(pomId), line };
+  }
   return {
     a: t.A?.score ?? "–",
     b: t.B?.score ?? "–",
     now,
     cards,
+    pom,
     toss:
       c.toss && first
         ? `${team(c.toss)} won the toss and ${c.toss === first ? "batted" : "bowled"} first.`

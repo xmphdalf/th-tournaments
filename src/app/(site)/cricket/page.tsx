@@ -106,6 +106,14 @@ export default async function CricketPage() {
             deck={cards}
             year={year}
           />
+          {viewer?.personId && here?.matches ? (
+            <Link
+              href={`/cricket/players/${viewer.personId}`}
+              className="mt-2 inline-flex min-h-11 items-center self-start text-[14.5px] font-semibold text-brand no-underline"
+            >
+              All your stats &gt;
+            </Link>
+          ) : null}
         </section>
 
         {winners.length > 0 && (

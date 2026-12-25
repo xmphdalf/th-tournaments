@@ -10,6 +10,9 @@ import { createTournament } from "../src/lib/backend/tournaments";
 import { appendEvent } from "../src/lib/backend/events";
 import { writeFixtures, writeMatchEdit, computeResets } from "../src/components/admin/writes";
 import { registrationsFor } from "../src/components/admin/data";
+import { writeAuctionStep, writeStartAuction } from "../src/components/admin/auction-writes";
+import { auctionTeams } from "../src/lib/cricket/auction";
+import { getCricketPlayerPage } from "../src/lib/queries/cricket-player";
 import { ensurePerson, saveSignup, setSignupLink } from "../src/lib/signup/writes";
 import { getSignupTournament } from "../src/lib/signup/queries";
 import {
@@ -169,7 +172,73 @@ async function run() {
       ),
       /Two teams are called lions/,
     );
-    const made = await tx((x) => writeFixtures(x, { ...base, entries: squads, names: teamNames }));
+    // ── The auction: captains, a purse, bids, a version guard, and its teams for set-up.
+    const captains = ["Asha", "Dev", "Gita", "Jay"].map(id);
+    await assert.rejects(
+      tx((x) =>
+        writeStartAuction(x, {
+          gameId: game.id,
+          settings: { budget: 300, basePrice: 20, squad: 3 },
+          teams: teamNames.map((name, i) => ({ name, captain: i ? captains[i]! : scorer.id })),
+        }),
+      ),
+      /Captains come from the sign-ups/,
+    );
+    await tx((x) =>
+      writeStartAuction(x, {
+        gameId: game.id,
+        settings: { budget: 300, basePrice: 20, squad: 3 },
+        teams: teamNames.map((name, i) => ({ name, captain: captains[i]! })),
+      }),
+    );
+    await assert.rejects(
+      tx((x) =>
+        writeStartAuction(x, {
+          gameId: game.id,
+          settings: { budget: 300, basePrice: 20, squad: 3 },
+          teams: teamNames.map((name, i) => ({ name, captain: captains[i]! })),
+        }),
+      ),
+      /already has an auction/,
+    );
+    let version = 0;
+    const stepA = async (action: Parameters<typeof writeAuctionStep>[1]["action"]) => {
+      const r = await tx((x) => writeAuctionStep(x, { gameId: game.id, version, action }));
+      version = r.version;
+      return r.auction;
+    };
+    for (const [i, squad] of squads.entries())
+      for (const p of squad.slice(1)) {
+        await stepA({ type: "CALL", id: p });
+        // Someone else bids first, while there's another team with room.
+        if (i < 3) await stepA({ type: "BID", team: i + 1 });
+        await stepA({ type: "BID", team: i });
+        await stepA({ type: "SELL" });
+      }
+    // A step made on an old version is refused: another window moved on.
+    await assert.rejects(
+      tx((x) => writeAuctionStep(x, { gameId: game.id, version: 0, action: { type: "FINISH" } })),
+      /another window/,
+    );
+    const auctioned = await stepA({ type: "FINISH" });
+    assert.deepEqual(
+      auctionTeams(auctioned).map((t) => t.members),
+      squads,
+      "the auction made the four squads",
+    );
+    assert.equal(auctioned.lots.find((l) => l.id === id("Bina"))?.price, 30, "20, then 30");
+    const made = await tx((x) =>
+      writeFixtures(x, {
+        ...base,
+        entries: auctionTeams(auctioned).map((t) => t.members),
+        names: auctionTeams(auctioned).map((t) => t.name),
+      }),
+    );
+    // Once set up, the auction's teams are fixed.
+    await assert.rejects(
+      tx((x) => writeAuctionStep(x, { gameId: game.id, version, action: { type: "REOPEN" } })),
+      /already set up/,
+    );
     assert.equal(made.matches, 7, "everyone plays everyone, then a final");
     const entries = await db.entry.findMany({
       where: { gameId: game.id },
@@ -457,6 +526,31 @@ async function run() {
     const mine = await getMyCricketHere(id("Dev"));
     assert.ok(mine, "Dev's app stats");
     assert.equal(mine!.runs, 16);
+
+    // ── Player of the match, the fuller stats and a player's own page.
+    assert.equal(page1!.cricket!.pom?.name, "Dev", "Dev's 16 off 3 wins it");
+    const gp2 = (await getGamePage(game.id, { isAdmin: false }))!.cricket!;
+    assert.equal(gp2.mvp[0]?.name, "Dev");
+    assert.equal(gp2.knocks[0]?.value, "16*");
+    assert.ok(gp2.knocks[0]?.matchId, "a record links to its match");
+    assert.equal(gp2.spells[0]?.value, "1/15", "Dev took Bina, 15 off the over");
+    assert.equal(gp2.sixes[0]?.name, "Dev");
+    assert.equal(gp2.teamTable.length, 4);
+    assert.ok(gp2.teamTable.every((t) => t.matches >= 3));
+    const devPage = await getCricketPlayerPage(id("Dev"), { isAdmin: false, personId: id("Asha") });
+    assert.equal(devPage?.name, "Dev");
+    assert.equal(devPage?.own, false);
+    assert.equal(devPage?.career, null, "nobody else sees Dev's history");
+    const devT = devPage!.tournaments[0]!;
+    assert.equal(devT.team, "Tigers");
+    assert.equal(devT.stats.runs, 16);
+    assert.equal(devT.pom, 1);
+    assert.equal(devT.rank, 1);
+    assert.ok(devT.matches.some((m) => m.pom && m.bat === "16* (3)" && m.result === "Won"));
+    assert.ok(devT.matches.some((m) => m.bowl === "1-0-15-1"));
+    const ownPage = await getCricketPlayerPage(id("Dev"), { isAdmin: false, personId: id("Dev") });
+    assert.equal(ownPage?.own, true);
+    assert.equal(await getCricketPlayerPage("nobody", { isAdmin: false, personId: null }), null);
 
     // ── The older tournament's parked cricket row (from before 25 Dec) stays out of sight.
     const parked = await db.game.create({

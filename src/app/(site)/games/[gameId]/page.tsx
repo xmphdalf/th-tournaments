@@ -169,6 +169,14 @@ function Header({ g, view }: { g: GamePage; view: View }) {
                   Your cricket card &gt;
                 </Link>
               )}
+              {g.auction && (
+                <Link
+                  href={`/games/${g.id}/auction`}
+                  className="mt-1 ml-4 inline-flex min-h-11 items-center text-[13.5px] font-semibold text-brand no-underline md:min-h-0 md:text-[14px]"
+                >
+                  {g.auction === "LIVE" ? "Auction · live" : "Auction results"} &gt;
+                </Link>
+              )}
               {g.events.length > 1 && pills("mt-3 hidden gap-2 md:flex")}
             </div>
           </div>
@@ -449,7 +457,20 @@ function Teams({ c }: { c: NonNullable<GamePage["cricket"]> }) {
                 {t.out ? "Withdrew" : `${t.players.length} players`}
               </span>
             </span>
-            <span className="text-[14px] leading-[1.5] text-muted-2">{t.players.join(", ")}</span>
+            <span className="flex flex-wrap gap-x-1 text-[14px] leading-[1.7] text-muted-2">
+              {t.players.map((p, i) => (
+                <span key={p.id || i}>
+                  {p.id ? (
+                    <Link href={`/cricket/players/${p.id}`} className="text-ink-2 no-underline">
+                      {p.name}
+                    </Link>
+                  ) : (
+                    p.name
+                  )}
+                  {i < t.players.length - 1 ? "," : ""}
+                </span>
+              ))}
+            </span>
           </li>
         ))}
       </ul>
@@ -457,44 +478,171 @@ function Teams({ c }: { c: NonNullable<GamePage["cricket"]> }) {
   );
 }
 
-/** Cricket: the top run scorers and wicket takers, from matches scored in Detailed (25 Dec). */
-function Stats({ c }: { c: NonNullable<GamePage["cricket"]> }) {
-  if (!c.scored)
-    return <EmptyState>Runs and wickets show here once matches are scored in Detailed.</EmptyState>;
-  const board = (title: string, id: string, rows: Leader[]) => (
-    <section aria-labelledby={id} className="flex flex-col gap-2 md:gap-3">
-      <h2 id={id} className="m-0 text-[18px] font-bold md:text-[20px]">
+/** One leaderboard: a name links to the player's stats, a one-match record to the match. */
+function Board({
+  title,
+  rows,
+  empty = "None yet.",
+}: {
+  title: string;
+  rows: Leader[];
+  empty?: string;
+}) {
+  const id = title.toLowerCase().replace(/[^a-z]+/g, "-");
+  return (
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-1.5 md:gap-2">
+      <h3 id={id} className="m-0 text-[16px] font-bold md:text-[17px]">
         {title}
-      </h2>
+      </h3>
       {rows.length ? (
         <ol className="m-0 list-none p-0">
           {rows.map((r, i) => (
             <li
-              key={`${r.name}-${i}`}
-              className="flex items-center gap-3 border-t border-divider py-3 md:py-3.5"
+              key={`${r.id}-${i}`}
+              className="flex items-center gap-3 border-t border-divider py-2.5 md:py-3"
             >
               <span className="w-5 flex-none text-[14px] font-bold text-muted tabular-nums">
                 {i + 1}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15.5px] font-semibold">
-                  {r.name} <span className="font-normal text-muted">· {r.team}</span>
+                <span className="block truncate text-[15px] font-semibold">
+                  <Link href={`/cricket/players/${r.id}`} className="text-ink no-underline">
+                    {r.name}
+                  </Link>{" "}
+                  <span className="font-normal text-muted">· {r.team}</span>
                 </span>
-                <span className="mt-0.5 block text-[13px] text-muted tabular-nums">{r.detail}</span>
+                <span className="mt-0.5 block truncate text-[13px] text-muted tabular-nums">
+                  {r.detail}
+                </span>
               </span>
-              <span className="flex-none text-[16px] font-extrabold tabular-nums">{r.value}</span>
+              {r.matchId ? (
+                <Link
+                  href={`/matches/${r.matchId}`}
+                  className="flex-none text-[16px] font-extrabold text-ink tabular-nums no-underline"
+                >
+                  {r.value}
+                </Link>
+              ) : (
+                <span className="flex-none text-[16px] font-extrabold tabular-nums">{r.value}</span>
+              )}
             </li>
           ))}
         </ol>
       ) : (
-        <p className="m-0 text-[14px] text-muted">None yet.</p>
+        <p className="m-0 border-t border-divider pt-2.5 text-[14px] text-muted">{empty}</p>
       )}
     </section>
   );
+}
+
+/**
+ * Cricket's stats (25 Dec): most valuable players (overall, by the bat, by the ball), batting,
+ * bowling and fielding records, and each team's totals. From matches scored in Detailed.
+ */
+function Stats({ c }: { c: NonNullable<GamePage["cricket"]> }) {
+  if (!c.scored)
+    return <EmptyState>Runs and wickets show here once matches are scored in Detailed.</EmptyState>;
+  const group = (title: string, children: React.ReactNode, cols = "md:grid-cols-2") => (
+    <section className="flex flex-col gap-3 md:gap-4">
+      <h2 className="m-0 text-[18px] font-bold md:text-[20px]">{title}</h2>
+      <div className={cn("grid gap-6 md:gap-x-10 md:gap-y-8", cols)}>{children}</div>
+    </section>
+  );
   return (
-    <div className="grid gap-6 md:grid-cols-2 md:gap-10">
-      {board("Most runs", "most-runs", c.batting)}
-      {board("Most wickets", "most-wickets", c.bowling)}
+    <div className="flex flex-col gap-9 md:gap-12">
+      {group(
+        "Most valuable players",
+        <>
+          <Board title="Overall" rows={c.mvp} />
+          <Board title="By the bat" rows={c.mvpBat} />
+          <Board title="By the ball" rows={c.mvpBall} />
+        </>,
+        "md:grid-cols-2 lg:grid-cols-3",
+      )}
+      <p className="-mt-6 m-0 text-[13px] leading-[1.55] text-muted md:-mt-8">
+        Points: 1 a run, 1 more for a four and 2 more for a six, 8 for a 30 and 8 more for a 50; 20
+        a wicket, 8 a maiden and 8 for 3 wickets in an innings; 8 a catch, 12 a run out or stumping.
+      </p>
+      {group(
+        "Batting",
+        <>
+          <Board title="Most runs" rows={c.batting} />
+          <Board title="Highest scores" rows={c.knocks} />
+          <Board
+            title="Best strike rate"
+            rows={c.strikeRates}
+            empty="Nobody has faced 10 balls yet."
+          />
+          <Board title="Most sixes" rows={c.sixes} />
+          <Board title="Most fours" rows={c.fours} />
+        </>,
+      )}
+      {group(
+        "Bowling and fielding",
+        <>
+          <Board title="Most wickets" rows={c.bowling} />
+          <Board title="Best bowling" rows={c.spells} />
+          <Board title="Best economy" rows={c.economies} empty="Nobody has bowled 2 overs yet." />
+          <Board title="Most dismissals in the field" rows={c.fielding} />
+        </>,
+      )}
+      <section aria-labelledby="team-stats" className="flex flex-col gap-3 md:gap-4">
+        <h2 id="team-stats" className="m-0 text-[18px] font-bold md:text-[20px]">
+          Team stats
+        </h2>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] border-collapse text-right text-[14.5px] tabular-nums md:text-[15px]">
+            <thead>
+              <tr className="text-[12.5px] text-muted md:text-[13px]">
+                <th scope="col" className="pb-2.5 text-left font-semibold">
+                  Team
+                </th>
+                <th scope="col" className="pb-2.5 font-semibold">
+                  <abbr title="Matches" className="no-underline">
+                    P
+                  </abbr>
+                </th>
+                <th scope="col" className="pb-2.5 font-semibold">
+                  Runs/wkts
+                </th>
+                <th scope="col" className="pb-2.5 font-semibold">
+                  <abbr title="Run rate" className="no-underline">
+                    RR
+                  </abbr>
+                </th>
+                <th scope="col" className="pb-2.5 font-semibold">
+                  <abbr title="Runs per over given away" className="no-underline">
+                    Conceded
+                  </abbr>
+                </th>
+                <th scope="col" className="pb-2.5 font-semibold">
+                  High
+                </th>
+                <th scope="col" className="pb-2.5 font-semibold">
+                  Low
+                </th>
+                <th scope="col" className="pb-2.5 font-semibold">
+                  6s
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {c.teamTable.map((t) => (
+                <tr key={t.id} className="border-t border-divider">
+                  <td className="py-3 text-left font-semibold">{t.name}</td>
+                  <td className="py-3 text-muted-2">{t.matches}</td>
+                  <td className="py-3">{t.scored}</td>
+                  <td className="py-3">{t.runRate}</td>
+                  <td className="py-3 text-muted-2">{t.against}</td>
+                  <td className="py-3 text-muted-2">{t.highest}</td>
+                  <td className="py-3 text-muted-2">{t.lowest}</td>
+                  <td className="py-3 text-muted-2">{t.sixes}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

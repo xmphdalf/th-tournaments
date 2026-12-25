@@ -74,6 +74,8 @@ export function SetupForm(props: {
   /** The game's own rules, for the editor behind "Edit" (requirements §7). */
   gameRules: GameRules;
   mode: ScoringMode;
+  /** Cricket: the player auction, another way to make the teams (25 Dec). */
+  auction?: { href: string; state: "NONE" | "LIVE" | "DONE" };
 }) {
   const doubles = props.entryType === "DOUBLES";
   const team = props.entryType === "TEAM";
@@ -222,6 +224,25 @@ export function SetupForm(props: {
               {props.signedUp} signed up · {teams.length} teams
             </span>
           </div>
+          {props.auction && (
+            <p
+              className={cn(
+                "m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl px-3.5 py-3 text-[14px]",
+                props.auction.state === "NONE" ? "bg-surface text-ink-2" : "bg-brand-tint text-ink",
+              )}
+            >
+              <span>
+                {props.auction.state === "NONE"
+                  ? "Or let the captains bid for players in an auction."
+                  : props.auction.state === "LIVE"
+                    ? "An auction is under way. Its teams come here once it's done."
+                    : "These teams come from the auction. You can still move people."}
+              </span>
+              <Link href={props.auction.href} className="font-semibold no-underline">
+                {props.auction.state === "NONE" ? "Run an auction >" : "Open the auction >"}
+              </Link>
+            </p>
+          )}
           <TeamBuilder
             people={single}
             teams={teams}

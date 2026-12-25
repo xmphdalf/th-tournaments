@@ -146,7 +146,7 @@ Other shared pieces, which appear inside screens and have no mock file of their 
 
 Cricket is built on the screens every sport shares, in their look (requirements §13 "Cricket is a sport"): the game page (table with NRR, Teams, Stats), the match page (big score, at the crease, this over, scorecards), the scorer's pad (keys 0 to 6, Wicket, Wide, No-ball, Bye, Leg bye; a sheet for extras and wickets), set-up (teams built from the cricket sign-ups) and Edit match (runs, wickets and overs). The parked mocks were kept outside this repository, so none of them is copied.
 
-Still parked (don't build): `Auction-Room`, `Captain-Bid`, and their `M-*` versions.
+The player auction (25 Dec) is built on the shared look too: an admin board at `/admin/games/:id/auction` (set-up, then the player up for bids, a bid button per team, sold, unsold and the teams' purses) and a read-only live board at `/games/:id/auction`. A player's stats are at `/cricket/players/:id`. Captains bid through the admin in the room: there is no bidding from players' own phones (`Captain-Bid` stays parked).
 
 ## 5. Empty and edge states
 

@@ -14,6 +14,8 @@ import { db } from "../src/lib/db";
 import { createTournament } from "../src/lib/backend/tournaments";
 import { appendEvent } from "../src/lib/backend/events";
 import { changeShareLink } from "../src/lib/share-link";
+import { writeAuctionStep } from "../src/components/admin/auction-writes";
+import { auctionOf, canBid, nextUp, type AuctionAction } from "../src/lib/cricket/auction";
 
 const PORT = Number(process.env.CRICKET_MODULE_PORT ?? 3131);
 const ORIGIN = `http://localhost:${PORT}`;
@@ -158,6 +160,38 @@ async function seed() {
   }
 }
 
+/** Isha's past seasons, so her own page has a career to show (and nobody else's does). */
+async function ishaHistory() {
+  const isha = await db.person.findUniqueOrThrow({ where: { email: "isha@example.com" } });
+  await db.cricketPlayer.create({
+    data: {
+      id: 9101,
+      name: "Isha Verma",
+      email: "isha@example.com",
+      personId: isha.id,
+      rating: 742,
+      matches: 18,
+      seasons: 3,
+      runs: 312,
+      innings: 16,
+      ballsFaced: 240,
+      highest: 58,
+      highestNotOut: true,
+      fours: 30,
+      sixes: 9,
+      wickets: 11,
+      ballsBowled: 204,
+      runsConceded: 233,
+      catches: 7,
+      runOuts: 1,
+      stumpings: 0,
+      titles: 1,
+      playerOfMatch: 2,
+      sourceVersion: "test",
+    },
+  });
+}
+
 const scorerViewer = async () => ({
   personId: (await db.person.findUniqueOrThrow({ where: { email: "neha@example.com" } })).id,
   isAdmin: false,
@@ -218,14 +252,17 @@ async function beforeTeams() {
     "admin",
   );
 
+  await auction();
+
   await test(
-    "the admin makes three teams and generates the fixtures",
+    "set-up takes the auction's teams, and the admin generates the fixtures",
     async (page) => {
       await open(page, `/admin/games/${ids.game}/setup`);
-      await page.getByLabel("How many teams").fill("3");
-      await page.getByRole("button", { name: "Share out players" }).click();
+      await page
+        .getByText("These teams come from the auction. You can still move people.")
+        .waitFor();
       for (const [i, name] of ["Lions", "Tigers", "Hawks"].entries())
-        await page.getByLabel(`Team ${i + 1} name`).fill(name);
+        assert.equal(await page.getByLabel(`Team ${i + 1} name`).inputValue(), name);
       // Move one player to show the picker works: Isha goes to the Tigers and back.
       const move = page.getByLabel("Move Isha Verma", { exact: true });
       await move.selectOption({ label: "Tigers" });
@@ -260,6 +297,103 @@ async function beforeTeams() {
       where: { id: m.id },
       data: { scheduledAt: new Date(Date.now() - (30 - i * 5) * 60_000), scorerId: neha.personId },
     });
+}
+
+/** The auction: set up and bidding in the browser, the rest through the same steps, then done. */
+async function auction() {
+  console.log("\nThe player auction");
+  await everyWidth(
+    "auction set-up",
+    () => `/admin/games/${ids.game}/auction`,
+    async (page) => {
+      await page.getByRole("heading", { name: "Teams and captains" }).waitFor();
+      assert.equal(await page.getByLabel("How many teams").inputValue(), "3");
+      assert.equal((await page.getByLabel("Captain of team 1").inputValue()) !== "", true);
+    },
+    "admin",
+  );
+  await test(
+    "the admin starts the auction with three captains",
+    async (page) => {
+      await open(page, `/admin/games/${ids.game}/auction`);
+      for (const [i, name] of ["Lions", "Tigers", "Hawks"].entries())
+        await page.getByLabel(`Team ${i + 1} name`).fill(name);
+      await page.getByRole("button", { name: "Start the auction" }).click();
+      await page
+        .getByRole("button", { name: /^Call up / })
+        .first()
+        .waitFor();
+    },
+    { who: "admin" },
+  );
+  await test(
+    "bidding on a phone: call up, two bids, sold",
+    async (page) => {
+      await open(page, `/admin/games/${ids.game}/auction`);
+      await page.getByRole("button", { name: "Call up Chirag" }).first().click();
+      await page.getByText("Up for bids · base 50").waitFor();
+      await page.getByRole("button", { name: /^Tigers\s+Bid 50/ }).click();
+      await page.getByText("Tigers · 50 points").waitFor();
+      await page.getByRole("button", { name: /^Hawks\s+Bid 60/ }).click();
+      await page.getByText("Hawks · 60 points").waitFor();
+      await fits(page);
+      await shot(page, "auction-bidding-390");
+      await page.getByRole("button", { name: "Sold to Hawks for 60" }).click();
+      await page.getByText("940 of 1000 points left").waitFor();
+      await shot(page, "auction-sold-390");
+    },
+    { who: "admin", width: 390 },
+  );
+  await everyWidth(
+    "auction live board",
+    () => `/games/${ids.game}/auction`,
+    async (page) => {
+      await page.getByRole("heading", { name: "Cricket auction" }).waitFor();
+      await page.getByText("940 of 1000 points left").waitFor();
+      assert.equal(await page.getByRole("button", { name: /^Call up/ }).count(), 0, "read only");
+    },
+  );
+  // Everyone else through the same steps the board takes, then done.
+  for (let i = 0; i < 40; i++) {
+    const row = await db.cricketAuction.findUniqueOrThrow({ where: { gameId: ids.game } });
+    const a = auctionOf(row.state)!;
+    const step = (action: AuctionAction) =>
+      db.$transaction((tx) =>
+        writeAuctionStep(tx, { gameId: ids.game, version: row.version, action }),
+      );
+    if (a.current) {
+      const team = a.teams.findIndex((_, t) => canBid(a, t).ok);
+      await step(
+        team >= 0 && !a.current.bids.length
+          ? { type: "BID", team }
+          : a.current.bids.length
+            ? { type: "SELL" }
+            : { type: "PASS" },
+      );
+    } else if (nextUp(a)) await step({ type: "CALL", id: nextUp(a)! });
+    else {
+      await step({ type: "FINISH" });
+      break;
+    }
+  }
+  await everyWidth(
+    "auction done",
+    () => `/admin/games/${ids.game}/auction`,
+    async (page) => {
+      await page.getByText("Auction done").waitFor();
+      await page.getByRole("link", { name: "Use these teams in set-up" }).waitFor();
+    },
+    "admin",
+  );
+  await test(
+    "the game page links the auction's results",
+    async (page) => {
+      await open(page, `/games/${ids.game}`);
+      await page.getByRole("link", { name: /Auction results/ }).click();
+      await page.waitForURL(new RegExp(`/games/${ids.game}/auction$`));
+    },
+    { width: 390 },
+  );
 }
 
 /** Pick the first person offered while the pad asks who bats or bowls. */
@@ -373,6 +507,7 @@ async function oneResult() {
         .first()
         .waitFor();
       await page.getByText("Fall of wickets").locator("visible=true").first().waitFor();
+      await page.getByText("Player of the match").first().waitFor();
       await page
         .getByRole("columnheader", { name: "SR" })
         .locator("visible=true")
@@ -454,6 +589,45 @@ async function manyResults() {
       await page.getByText(/runs/i).locator("visible=true").first().waitFor();
     },
   );
+  await everyWidth(
+    "game page stats, MVPs and records",
+    () => `/games/${ids.game}?view=stats`,
+    async (page) => {
+      for (const h of ["Most valuable players", "Batting", "Bowling and fielding", "Team stats"])
+        await page.getByRole("heading", { name: h, exact: true }).waitFor();
+      for (const h of ["By the bat", "By the ball", "Highest scores", "Best bowling"])
+        await page.getByRole("heading", { name: h }).waitFor();
+    },
+  );
+  const isha = (await db.person.findUniqueOrThrow({ where: { email: "isha@example.com" } })).id;
+  await everyWidth(
+    "a player's stats page",
+    () => `/cricket/players/${isha}`,
+    async (page) => {
+      await page.getByRole("heading", { level: 1, name: "Isha Verma" }).waitFor();
+      await page.getByRole("heading", { name: "Batting" }).waitFor();
+      await page.getByRole("heading", { name: "Match by match" }).waitFor();
+      assert.equal(await page.getByText("Your career").count(), 0, "nobody else sees her history");
+    },
+  );
+  await everyWidth(
+    "your own stats page",
+    () => `/cricket/players/${isha}`,
+    async (page) => {
+      await page.getByRole("heading", { level: 1, name: "Isha Verma" }).waitFor();
+      await page.getByRole("heading", { name: "Your career" }).waitFor();
+      await page.getByText("Only you see this").first().waitFor();
+    },
+    "player",
+  );
+  await test("names on the stats boards open the player's page", async (page) => {
+    await open(page, `/games/${ids.game}?view=stats`);
+    const link = page.locator('a[href^="/cricket/players/"]').first();
+    const name = (await link.innerText()).trim();
+    await link.click();
+    await page.waitForURL(/\/cricket\/players\//);
+    await page.getByRole("heading", { level: 1 }).filter({ hasText: name }).waitFor();
+  });
   await everyWidth(
     "game page rules",
     () => `/games/${ids.game}?view=rules`,
@@ -568,6 +742,7 @@ async function main() {
   if ((await db.person.count()) || (await db.tournament.count()))
     throw Error("Use an empty test database.");
   await seed();
+  await ishaHistory();
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   const server = start();
   try {
@@ -583,6 +758,7 @@ async function main() {
       server.kill();
       await gone;
     }
+    await db.cricketPlayer.deleteMany();
     await db.tournament.deleteMany();
     await db.person.deleteMany();
     await db.user.deleteMany();

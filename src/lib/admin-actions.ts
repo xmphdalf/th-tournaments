@@ -26,6 +26,11 @@ import {
   writeWithdraw,
 } from "@/components/admin/draw-writes";
 import { db } from "@/lib/db";
+import {
+  writeAuctionStep,
+  writeDeleteAuction,
+  writeStartAuction,
+} from "@/components/admin/auction-writes";
 import { Forbidden, getViewer, requireAdmin } from "@/lib/permissions";
 import { ScoringError } from "@/lib/scoring/reduce";
 import { rulesSchema } from "@/lib/scoring/rules";
@@ -498,4 +503,79 @@ export async function withdrawEntry(entryId: string, backHref: string): Promise<
   revalidatePath("/admin", "layout");
   revalidatePath(`/games/${gameId}`);
   redirect(backHref.startsWith("/admin/people") ? backHref : "/admin/people");
+}
+
+// ───────────────────────── Cricket auction (25 Dec) ─────────────────────────
+
+const AuctionSettingsBody = z.object({
+  budget: z.number().int(),
+  basePrice: z.number().int(),
+  squad: z.number().int(),
+});
+
+const StartAuctionBody = z.object({
+  gameId: z.string().min(1),
+  settings: AuctionSettingsBody,
+  teams: z
+    .array(z.object({ name: z.string().max(60), captain: z.string().max(64) }))
+    .min(1)
+    .max(16),
+});
+
+const AuctionStepBody = z.object({
+  gameId: z.string().min(1),
+  version: z.number().int().min(0),
+  action: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("CALL"), id: z.string().min(1).max(64) }),
+    z.object({ type: z.literal("BID"), team: z.number().int().min(0).max(15) }),
+    z.object({ type: z.literal("UNDO_BID") }),
+    z.object({ type: z.literal("SELL") }),
+    z.object({ type: z.literal("PASS") }),
+    z.object({ type: z.literal("BRING_BACK") }),
+    z.object({ type: z.literal("FINISH") }),
+    z.object({ type: z.literal("REOPEN") }),
+  ]),
+});
+
+function auctionPaths(gameId: string) {
+  revalidatePath(`/admin/games/${gameId}/auction`);
+  revalidatePath(`/admin/games/${gameId}/setup`);
+  revalidatePath(`/games/${gameId}/auction`);
+}
+
+/** Admin-Auction: start the auction with its teams, captains and purse. */
+export async function startCricketAuction(
+  body: z.input<typeof StartAuctionBody>,
+): Promise<ActionResult> {
+  const input = StartAuctionBody.parse(body);
+  const result = await attempt(async () => {
+    await admin();
+    await db.$transaction((tx) => writeStartAuction(tx, input));
+  });
+  if (result) return result;
+  auctionPaths(input.gameId);
+}
+
+/** One step on the auction board: call up, bid, sell, pass, bring back, finish. */
+export async function cricketAuctionStep(
+  body: z.input<typeof AuctionStepBody>,
+): Promise<ActionResult> {
+  const input = AuctionStepBody.parse(body);
+  const result = await attempt(async () => {
+    await admin();
+    await db.$transaction((tx) => writeAuctionStep(tx, input));
+  });
+  auctionPaths(input.gameId);
+  return result;
+}
+
+/** Start over: the auction goes, the sign-ups and the game stay. */
+export async function deleteCricketAuction(gameId: string): Promise<ActionResult> {
+  const id = z.string().min(1).parse(gameId);
+  const result = await attempt(async () => {
+    await admin();
+    await db.$transaction((tx) => writeDeleteAuction(tx, id));
+  });
+  if (result) return result;
+  auctionPaths(id);
 }

@@ -349,8 +349,9 @@ export function CricketPad({
           </div>
         );
       })}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-        <span className="min-w-0 flex-1 truncate text-[14px] text-muted md:text-[15px]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0 py-2">
+        {/* The bowler gets the whole line, so a long name isn't cut short (25 Dec). */}
+        <span className="w-full min-w-0 py-1 text-[14px] [overflow-wrap:anywhere] text-muted md:w-auto md:flex-1 md:text-[15px]">
           Bowling: <b className="text-ink">{bowler ? nameOf(bowler) : "–"}</b>
           {(() => {
             const f = inn.bowlers.find((x) => x.id === bowler);

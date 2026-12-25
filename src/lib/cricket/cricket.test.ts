@@ -352,6 +352,11 @@ describe("score card with matches scored here (25 Dec)", () => {
     catches: 1,
     runOuts: 0,
     stumpings: 0,
+    maidens: 0,
+    thirties: 1,
+    fifties: 0,
+    ducks: 0,
+    threeFors: 0,
   };
 
   it("adds them to the history's totals and keeps the rating", () => {
@@ -365,11 +370,15 @@ describe("score card with matches scored here (25 Dec)", () => {
     ]);
   });
 
-  it("without history, says what they've done here", () => {
-    expect(scoreCard(null, "Score", here)).toMatchObject({
-      head: "No Score yet.",
-      unit: "55 runs and 1 wicket in 2 matches here so far.",
+  it("without history, shows what they've done here, not No Score yet", () => {
+    const card = scoreCard(null, "Score", here);
+    expect(card).toMatchObject({
+      chip: "Your cricket",
+      big: "55",
+      unit: "runs and 1 wicket in 2 matches so far.",
     });
+    expect(card.head).toBeUndefined();
+    expect(card.stats?.[0]).toEqual({ v: "2", l: "matches" });
     expect(scoreCard(null, "Score", { ...here, matches: 0 }).unit).toBe(
       "Your Score starts with your first match.",
     );

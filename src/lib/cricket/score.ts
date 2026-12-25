@@ -34,11 +34,19 @@ export function scoreCard(
   const base = { id: "mine", chip: `Your ${name}`, meta: "Only you see this", mine: true } as const;
   const player = history && here?.matches ? withHere(history, here) : history;
   if (!player && here?.matches) {
+    // Matches here but no past seasons (25 Dec): their numbers, not "No Score yet".
+    const best = here.highest === null ? "–" : `${here.highest}${here.highestNotOut ? "*" : ""}`;
     return {
       ...base,
-      head: `No ${name} yet.`,
-      unit: `${plural(here.runs, "run")} and ${plural(here.wickets, "wicket")} in ${plural(here.matches, "match", "matches")} here so far.`,
-      foot: `Your ${name} comes from your history before this app; these matches add to your numbers.`,
+      chip: "Your cricket",
+      big: String(here.runs),
+      unit: `${here.runs === 1 ? "run" : "runs"} and ${plural(here.wickets, "wicket")} in ${plural(here.matches, "match", "matches")} so far.`,
+      stats: [
+        { v: String(here.matches), l: here.matches === 1 ? "match" : "matches" },
+        { v: best, l: "best knock" },
+        { v: String(here.wickets), l: here.wickets === 1 ? "wicket" : "wickets" },
+      ],
+      foot: `Your ${name} comes with a full season behind you.`,
     };
   }
   if (!player) {

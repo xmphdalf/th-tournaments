@@ -30,13 +30,13 @@ async function run() {
       `select table_name from information_schema.tables
        where table_schema = 'public' and table_type = 'BASE TABLE' and table_name <> '_prisma_migrations'`,
     );
-    assert.equal(tables.rows.length, 16, "all 16 tables exist");
+    assert.equal(tables.rows.length, 17, "all 17 tables exist");
     for (const { table_name } of tables.rows) {
       const { rows } = await db.query(`select count(*)::int n from "${table_name}"`);
       assert.equal(rows[0].n, 0, `${table_name} starts empty`);
     }
     const applied = await db.query(`select count(*)::int n from _prisma_migrations`);
-    assert.equal(applied.rows[0].n, 18, "all 18 migrations applied");
+    assert.equal(applied.rows[0].n, 19, "all 19 migrations applied");
 
     // The migrated database is exactly what schema.prisma describes.
     const diff = npx(

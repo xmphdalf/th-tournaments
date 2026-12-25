@@ -5,8 +5,17 @@ import {
   bestBowling,
   bestKnock,
   economy,
+  mvp,
+  playerOfMatch,
   playerStats,
   strikeRate,
+  teamStats,
+  topBy,
+  topEconomy,
+  topKnocks,
+  topMvp,
+  topSpells,
+  topStrikeRates,
   topBatters,
   topBowlers,
 } from "./stats";
@@ -106,5 +115,82 @@ describe("player totals from scored cricket", () => {
     expect(strikeRate(0, 0)).toBe("–");
     expect(economy(14, 6)).toBe("14.00");
     expect(economy(1, 0)).toBe("–");
+  });
+});
+
+describe("MVPs, records and team stats", () => {
+  it("scores MVP points for bat, ball and field", () => {
+    const stats = playerStats([played()]);
+    // 10 runs + a four + a six (2), and a stumping.
+    expect(mvp(stats.get("a1")!)).toEqual({ bat: 13, ball: 0, field: 12, total: 25 });
+    expect(mvp(stats.get("b1")!)).toEqual({ bat: 1, ball: 20, field: 0, total: 21 });
+    expect(mvp(stats.get("b2")!).field).toBe(8);
+    expect(topMvp(stats).map((p) => p.id)).toEqual(["a1", "b1", "a4", "b2", "a2"]);
+    expect(topMvp(stats, "bat").map((p) => p.id)).toEqual(["a1", "a2", "b1", "a3"]);
+    expect(topMvp(stats, "ball").map((p) => p.id)).toEqual(["b1", "a4"]);
+  });
+
+  it("adds bonuses for 30s, 50s, maidens and 3-wicket hauls", () => {
+    const p = {
+      ...playerStats([played()]).get("a1")!,
+      runs: 55,
+      fours: 0,
+      sixes: 0,
+      thirties: 1,
+      fifties: 1,
+      wickets: 3,
+      maidens: 1,
+      threeFors: 1,
+      stumpings: 0,
+    };
+    expect(mvp(p)).toEqual({ bat: 71, ball: 76, field: 0, total: 147 });
+  });
+
+  it("picks the player of the match by points", () => {
+    expect(playerOfMatch(played())).toBe("a1");
+    expect(playerOfMatch(null)).toBeNull();
+    const c = played();
+    // More points beat being on the winning side.
+    expect(playerOfMatch(c, ["b1", "b2"])).toBe("a1");
+  });
+
+  it("lists the best innings and spells", () => {
+    expect(topKnocks([played(), null]).map((k) => [k.id, k.runs, k.out])).toEqual([
+      ["a1", 10, true],
+      ["a2", 2, false],
+      ["a3", 1, false],
+      ["b1", 1, false],
+      ["b2", 0, true],
+    ]);
+    expect(topSpells([played()]).map((w) => [w.id, w.wickets, w.runs])).toEqual([
+      ["a4", 1, 1],
+      ["b1", 1, 14],
+    ]);
+  });
+
+  it("ranks strike rates, economy and counts with their minimums", () => {
+    const stats = playerStats([played()]);
+    expect(topStrikeRates(stats, 2).map((p) => p.id)).toEqual(["a1", "a2"]);
+    expect(topStrikeRates(stats)).toEqual([]);
+    expect(topEconomy(stats, 2).map((p) => p.id)).toEqual(["a4", "b1"]);
+    expect(topBy(stats, (p) => p.sixes).map((p) => p.id)).toEqual(["a1"]);
+  });
+
+  it("adds up each team's innings", () => {
+    const t = teamStats([{ score: played(), a: "LIONS", b: "TIGERS" }]);
+    expect(t.get("LIONS")).toMatchObject({
+      matches: 1,
+      runs: 14,
+      balls: 6,
+      wickets: 1,
+      conceded: 1,
+      highest: 14,
+      lowest: 14,
+      sixes: 1,
+      fours: 1,
+    });
+    // Tigers' innings isn't over: no highest yet.
+    expect(t.get("TIGERS")).toMatchObject({ runs: 1, balls: 2, highest: null, taken: 1 });
+    expect(teamStats([{ score: null, a: "X", b: "Y" }]).size).toBe(0);
   });
 });

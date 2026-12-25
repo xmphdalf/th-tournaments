@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { firstMatchTimes } from "@/lib/fixtures";
 import { gameName, isParkedCricket } from "@/lib/games";
 import { CRICKET_MATCH_MINUTES, defaultTeams } from "@/lib/cricket/teams";
+import { auctionOf, auctionTeams } from "@/lib/cricket/auction";
 import { rulesText, setupRulesOf } from "@/lib/scoring/rules";
 
 // Mock: Admin-NewGame.dc.html and M-Admin-NewGame.dc.html.
@@ -33,8 +34,25 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
   // Never set up: the new-game defaults (carrom: pick the winner, 10 Dec).
   const rules = setupRulesOf(game.sport, game);
   // Cricket (25 Dec): numbered teams, about one per "players per side" who signed up.
+  // A finished auction (25 Dec) fills the teams; the admin can still move people after it.
+  const auctionRow = team
+    ? await db.cricketAuction.findUnique({ where: { gameId: game.id } })
+    : null;
+  const auctionState = auctionOf(auctionRow?.state);
+  const signed = new Set(regs.map((r) => r.personId));
   const teams = team
-    ? defaultTeams(Math.max(2, Math.round(signedUp / (rules.players ?? 8))))
+    ? auctionState?.status === "DONE"
+      ? auctionTeams(auctionState).map((t) => ({
+          ...t,
+          members: t.members.filter((id) => signed.has(id)),
+        }))
+      : defaultTeams(Math.max(2, Math.round(signedUp / (rules.players ?? 8))))
+    : undefined;
+  const auction = team
+    ? {
+        href: `/admin/games/${game.id}/auction`,
+        state: (auctionState?.status ?? "NONE") as "NONE" | "LIVE" | "DONE",
+      }
     : undefined;
   // Inside the tournament's hours (10 Dec): a first set-up starts with the tournament's start,
   // a Redo keeps the game's own time while it still fits.
@@ -94,6 +112,7 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
           single={single}
           signedUp={signedUp}
           teams={teams}
+          auction={auction}
           format={suggestFormat(team ? teams!.length : doubles ? pairs.length : single.length)}
           starts={(game.startsOn ?? game.tournament.startsOn).toISOString().slice(0, 10)}
           ends={(game.endsOn ?? game.tournament.endsOn).toISOString().slice(0, 10)}

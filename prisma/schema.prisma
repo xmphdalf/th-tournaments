@@ -309,8 +309,21 @@ model Game {
   entries       Entry[]
   matches       Match[]
   registrations RegistrationGame[]
+  auction       CricketAuction?
 
   @@unique([tournamentId, sport, entryType])
+}
+
+/// Cricket's player auction (25 Dec): one per cricket game, run by an admin before set-up. The
+/// whole auction (settings, teams and captains, every player's lot and the bids on the player up
+/// now) is one JSON value checked by src/lib/cricket/auction.ts; `version` guards two saves at
+/// once. Once it's done its teams fill set-up's team builder.
+model CricketAuction {
+  gameId    String   @id
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  state     Json
+  version   Int      @default(0)
+  updatedAt DateTime @updatedAt
 }
 
 /// A player, pair or team in one game. Created by the import (singles, mutual pairs) and

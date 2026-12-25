@@ -263,11 +263,41 @@ function CarromGames({ m }: { m: MatchPage }) {
 }
 
 /** Cricket (25 Dec): who is in and this over while it's live, then each innings' card. */
+/** A player's name, opening their cricket stats. */
+function PlayerLink({ id, name }: { id: string; name: string }) {
+  return (
+    <Link href={`/cricket/players/${id}`} className="text-ink no-underline">
+      {name}
+    </Link>
+  );
+}
+
 function Cricket({ c, live }: { c: NonNullable<MatchPage["cricket"]>; live: boolean }) {
   // While it's on, the innings in play comes first; afterwards, in batting order.
   const cards = live ? [...c.cards].reverse() : c.cards;
   return (
     <div className="flex flex-col gap-6 md:gap-8">
+      {c.pom && (
+        <section
+          aria-labelledby="pom"
+          className="flex items-center gap-3 rounded-card bg-brand-tint px-4 py-3.5 md:px-5 md:py-4"
+        >
+          <span className="min-w-0 flex-1">
+            <span
+              id="pom"
+              className="block text-[12.5px] font-semibold text-brand-dark md:text-[13px]"
+            >
+              Player of the match
+            </span>
+            <span className="block truncate text-[17px] font-bold md:text-[18px]">
+              <PlayerLink id={c.pom.id} name={c.pom.name} />
+            </span>
+          </span>
+          <span className="flex-none text-[14px] font-semibold text-ink-2 tabular-nums md:text-[15px]">
+            {c.pom.line}
+          </span>
+        </section>
+      )}
       {c.now && (
         <section aria-labelledby="now" className="flex flex-col gap-2">
           <h2 id="now" className="m-0 text-[17px] font-bold md:text-[18px]">
@@ -372,10 +402,10 @@ function Scorecard({ card }: { card: CricketCard }) {
           </thead>
           <tbody>
             {card.batting.map((x) => (
-              <tr key={x.name} className="border-t border-divider text-right">
+              <tr key={x.id} className="border-t border-divider text-right">
                 <td className="py-2.5 text-left">
                   <span className="block font-semibold">
-                    {x.name}
+                    <PlayerLink id={x.id} name={x.name} />
                     {x.batting && <span className="ml-1.5 text-brand">*</span>}
                   </span>
                   <span className="block text-[12.5px] text-muted md:text-[13px]">{x.how}</span>
@@ -428,8 +458,10 @@ function Scorecard({ card }: { card: CricketCard }) {
           </thead>
           <tbody>
             {card.bowling.map((x) => (
-              <tr key={x.name} className="border-t border-divider text-right">
-                <td className="py-2.5 text-left font-semibold">{x.name}</td>
+              <tr key={x.id} className="border-t border-divider text-right">
+                <td className="py-2.5 text-left font-semibold">
+                  <PlayerLink id={x.id} name={x.name} />
+                </td>
                 <td className="py-2.5 text-muted-2">{x.overs}</td>
                 <td className="hidden py-2.5 text-muted-2 md:table-cell">{x.maidens}</td>
                 <td className="py-2.5 text-muted-2">{x.runs}</td>
