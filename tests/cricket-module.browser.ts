@@ -14,7 +14,7 @@ import { db } from "../src/lib/db";
 import { createTournament } from "../src/lib/backend/tournaments";
 import { appendEvent } from "../src/lib/backend/events";
 import { changeShareLink } from "../src/lib/share-link";
-import { writeAuctionStep } from "../src/components/admin/auction-writes";
+import { writeAuctionStep, writeCaptainBid } from "../src/components/admin/auction-writes";
 import { auctionOf, canBid, nextUp, type AuctionAction } from "../src/lib/cricket/auction";
 
 const PORT = Number(process.env.CRICKET_MODULE_PORT ?? 3131);
@@ -299,47 +299,208 @@ async function beforeTeams() {
     });
 }
 
-/** The auction: set up and bidding in the browser, the rest through the same steps, then done. */
+/**
+ * The auction (25 Dec): the players going in and each person's shortlist before it starts; a
+ * captains' auction where Isha bids from her phone against another captain, with the clock and
+ * a pause; then start over, and a host's auction run from the admin's phone, finished, and its
+ * teams used in set-up.
+ */
 async function auction() {
   console.log("\nThe player auction");
+  await test(
+    "the game page links the players going into the auction",
+    async (page) => {
+      await open(page, `/games/${ids.game}`);
+      await page.getByRole("link", { name: /Players for the auction/ }).click();
+      await page.waitForURL(new RegExp(`/games/${ids.game}/auction$`));
+      await page.getByText("The auction hasn't started yet.").waitFor();
+    },
+    { width: 390, who: "player" },
+  );
+  await everyWidth(
+    "auction players, before it starts",
+    () => `/games/${ids.game}/auction`,
+    async (page) => {
+      await page.getByRole("heading", { name: "Players in the auction" }).waitFor();
+      await page.getByText("12 signed up").waitFor();
+      await page.getByText("Only you see your shortlist.").waitFor();
+      await page.getByRole("link", { name: "Kabir" }).waitFor();
+    },
+    "player",
+  );
+  await test(
+    "Isha shortlists two players; only she sees them",
+    async (page) => {
+      await open(page, `/games/${ids.game}/auction`);
+      await page.getByRole("button", { name: "Add to your shortlist: Farah" }).click();
+      await page.getByRole("button", { name: "Add to your shortlist: Kabir" }).click();
+      await page.getByText("2 on your shortlist").waitFor();
+      await page.getByRole("button", { name: "My shortlist" }).click();
+      assert.equal(await page.getByRole("link", { name: "Aarav" }).count(), 0, "others hidden");
+      await page.getByRole("link", { name: "Farah" }).waitFor();
+      await fits(page);
+      await shot(page, "auction-shortlist-390");
+      // Saved: still there after a reload.
+      for (let i = 0; i < 20 && (await db.auctionShortlist.count()) < 2; i++)
+        await page.waitForTimeout(200);
+      await open(page, `/games/${ids.game}/auction`);
+      await page.getByText("2 on your shortlist").waitFor();
+      await page.getByRole("button", { name: "Take off your shortlist: Farah" }).waitFor();
+      await page.getByPlaceholder("Find a player").fill("kab");
+      assert.equal(await page.getByRole("link", { name: "Farah" }).count(), 0, "search");
+      await page.getByRole("link", { name: "Kabir" }).waitFor();
+    },
+    { who: "player", width: 390 },
+  );
+  await test(
+    "someone outside the auction sees the list but no shortlist",
+    async (page) => {
+      await open(page, `/games/${ids.game}/auction`);
+      await page.getByRole("heading", { name: "Players in the auction" }).waitFor();
+      assert.equal(await page.getByRole("button", { name: /your shortlist/ }).count(), 0);
+      assert.equal(await page.getByText("on your shortlist").count(), 0, "nobody else's stars");
+    },
+    { who: "viewer", width: 390 },
+  );
   await everyWidth(
     "auction set-up",
     () => `/admin/games/${ids.game}/auction`,
     async (page) => {
+      await page.getByRole("heading", { name: "Who bids?" }).waitFor();
+      const captains = page.getByRole("radio", { name: /Captains bid on their phones/ });
+      assert.equal(await captains.getAttribute("aria-checked"), "true", "captains by default");
+      assert.equal(await page.getByLabel("Time for the first bid").inputValue(), "20");
+      assert.equal(await page.getByLabel("Time after each bid").inputValue(), "10");
+      await page.getByRole("radio", { name: /A host takes the bids/ }).click();
+      assert.equal(await page.getByLabel("Time for the first bid").count(), 0, "no clock");
       await page.getByRole("heading", { name: "Teams and captains" }).waitFor();
       assert.equal(await page.getByLabel("How many teams").inputValue(), "3");
       assert.equal((await page.getByLabel("Captain of team 1").inputValue()) !== "", true);
+      // The admin has a shortlist of their own on the same page.
+      await page.getByRole("heading", { name: "Players in the auction" }).waitFor();
     },
     "admin",
   );
+  const isha = (await db.person.findUniqueOrThrow({ where: { email: "isha@example.com" } })).id;
+  const chirag = (await db.person.findUniqueOrThrow({ where: { email: "chirag@example.com" } })).id;
   await test(
-    "the admin starts the auction with three captains",
+    "the admin starts a captains' auction, Isha captains the Lions",
     async (page) => {
       await open(page, `/admin/games/${ids.game}/auction`);
       for (const [i, name] of ["Lions", "Tigers", "Hawks"].entries())
         await page.getByLabel(`Team ${i + 1} name`).fill(name);
+      await page.getByLabel("Captain of team 1").selectOption(isha);
+      await page.getByLabel("Captain of team 2").selectOption(chirag);
+      // Longer clocks than the defaults, so the walk-through has time to look.
+      await page.getByLabel("Time for the first bid").fill("90");
+      await page.getByLabel("Time after each bid").fill("60");
       await page.getByRole("button", { name: "Start the auction" }).click();
+      await page.getByText("Captains bid ·").waitFor();
+      await page.getByRole("timer").waitFor();
+      await page.getByRole("button", { name: "Pause" }).waitFor();
+      await shot(page, "auction-captains-admin-1280");
+    },
+    { who: "admin" },
+  );
+  const row = async () => {
+    const r = await db.cricketAuction.findUniqueOrThrow({ where: { gameId: ids.game } });
+    return { a: auctionOf(r.state)!, version: r.version };
+  };
+  await test(
+    "Isha bids from her phone, Chirag outbids her, the clock and a pause",
+    async (page) => {
+      await open(page, `/games/${ids.game}/auction`);
+      await page.getByText("Your team").waitFor();
+      await page.getByRole("timer").waitFor();
+      await page.getByRole("button", { name: "Bid 50 for Lions" }).click();
+      await page.getByRole("button", { name: "You have the highest bid" }).waitFor();
+      await page.getByText("Highest bid: Lions · 50 points").waitFor();
+      await fits(page);
+      await shot(page, "auction-captain-bid-390");
+      // Chirag bids 60 from his phone: Isha's screen catches up by itself.
+      const { a } = await row();
+      const r = await db.$transaction((tx) =>
+        writeCaptainBid(tx, {
+          gameId: ids.game,
+          personId: chirag,
+          playerId: a.current!.id,
+          amount: 60,
+        }),
+      );
+      assert.equal(r.refused, undefined, r.refused);
+      await page.getByText("Highest bid: Tigers · 60 points").waitFor({ timeout: 10_000 });
+      await page.getByRole("button", { name: "Bid 70 for Lions" }).waitFor();
+      // The admin pauses: Isha sees it and can't bid.
+      const now = await row();
+      await db.$transaction((tx) =>
+        writeAuctionStep(tx, {
+          gameId: ids.game,
+          version: now.version,
+          action: { type: "PAUSE" },
+        }),
+      );
+      await page.getByRole("button", { name: "Paused" }).waitFor({ timeout: 10_000 });
+      assert.equal(await page.getByRole("button", { name: "Paused" }).isDisabled(), true);
+      await shot(page, "auction-captain-paused-390");
+    },
+    { who: "player", width: 390 },
+  );
+  await everyWidth(
+    "captains' auction, as the room sees it",
+    () => `/games/${ids.game}/auction`,
+    async (page) => {
+      await page.getByText("Captains bid ·").waitFor();
+      await page.getByText("Highest bid: Tigers · 60 points").waitFor();
+      assert.equal(await page.getByRole("button", { name: /for Lions|for Tigers/ }).count(), 0);
+      assert.equal(await page.getByRole("button", { name: "Pause" }).count(), 0, "no controls");
+    },
+  );
+  await test(
+    "the admin starts over and picks a host's auction",
+    async (page) => {
+      await open(page, `/admin/games/${ids.game}/auction`);
+      await page.getByRole("button", { name: "Carry on" }).waitFor();
+      await page.getByRole("button", { name: "Start over" }).click();
+      await page.getByRole("button", { name: "Yes, start over" }).click();
+      await page.getByRole("heading", { name: "Who bids?" }).waitFor();
+      await page.getByRole("radio", { name: /A host takes the bids/ }).click();
+      for (const [i, name] of ["Lions", "Tigers", "Hawks"].entries())
+        await page.getByLabel(`Team ${i + 1} name`).fill(name);
+      await page.getByRole("button", { name: "Start the auction" }).click();
+      await page.getByText("Host takes bids ·").waitFor();
       await page
         .getByRole("button", { name: /^Call up / })
         .first()
         .waitFor();
+      assert.equal(await page.getByRole("timer").count(), 0, "no clock");
     },
     { who: "admin" },
   );
   await test(
-    "bidding on a phone: call up, two bids, sold",
+    "bidding on a phone: call up from the list, two bids, sold",
     async (page) => {
       await open(page, `/admin/games/${ids.game}/auction`);
-      await page.getByRole("button", { name: "Call up Chirag" }).first().click();
+      // The admin's own star shows on the board when that player comes up.
+      await page.getByRole("button", { name: "Add to your shortlist: Chirag" }).click();
+      await page.getByText("1 on your shortlist").waitFor();
+      for (let i = 0; i < 20 && (await db.auctionShortlist.count()) < 3; i++)
+        await page.waitForTimeout(200);
+      await page.getByRole("button", { name: "Call up Chirag" }).last().click();
       await page.getByText("Up for bids · base 50").waitFor();
-      await page.getByRole("button", { name: /^Tigers\s+Bid 50/ }).click();
-      await page.getByText("Tigers · 50 points").waitFor();
-      await page.getByRole("button", { name: /^Hawks\s+Bid 60/ }).click();
-      await page.getByText("Hawks · 60 points").waitFor();
+      await page.getByText("★ On your shortlist").waitFor();
+      await page.getByText("Who bids 50?").waitFor();
+      await page.getByRole("button", { name: "Tigers bids 50" }).click();
+      await page.getByText("Highest bid: Tigers · 50 points").waitFor();
+      await page.getByText("Who bids 60?").waitFor();
+      await page.getByRole("button", { name: "Hawks bids 60" }).click();
+      await page.getByText("Highest bid: Hawks · 60 points").waitFor();
+      // Hawks hold the highest bid: their button says so, not another bid.
+      await page.getByRole("button", { name: "Hawks: Highest bid" }).waitFor();
       await fits(page);
       await shot(page, "auction-bidding-390");
       await page.getByRole("button", { name: "Sold to Hawks for 60" }).click();
       await page.getByText("940 of 1000 points left").waitFor();
+      await page.getByText("Hawks · 60", { exact: true }).waitFor();
       await shot(page, "auction-sold-390");
     },
     { who: "admin", width: 390 },
@@ -351,16 +512,14 @@ async function auction() {
       await page.getByRole("heading", { name: "Cricket auction" }).waitFor();
       await page.getByText("940 of 1000 points left").waitFor();
       assert.equal(await page.getByRole("button", { name: /^Call up/ }).count(), 0, "read only");
+      assert.equal(await page.getByRole("button", { name: /bids \d+/ }).count(), 0, "read only");
     },
   );
   // Everyone else through the same steps the board takes, then done.
   for (let i = 0; i < 40; i++) {
-    const row = await db.cricketAuction.findUniqueOrThrow({ where: { gameId: ids.game } });
-    const a = auctionOf(row.state)!;
+    const { a, version } = await row();
     const step = (action: AuctionAction) =>
-      db.$transaction((tx) =>
-        writeAuctionStep(tx, { gameId: ids.game, version: row.version, action }),
-      );
+      db.$transaction((tx) => writeAuctionStep(tx, { gameId: ids.game, version, action }));
     if (a.current) {
       const team = a.teams.findIndex((_, t) => canBid(a, t).ok);
       await step(
@@ -592,11 +751,17 @@ async function manyResults() {
   await everyWidth(
     "game page stats, MVPs and records",
     () => `/games/${ids.game}?view=stats`,
-    async (page) => {
+    async (page, width) => {
       for (const h of ["Most valuable players", "Batting", "Bowling and fielding", "Team stats"])
         await page.getByRole("heading", { name: h, exact: true }).waitFor();
       for (const h of ["By the bat", "By the ball", "Highest scores", "Best bowling"])
         await page.getByRole("heading", { name: h }).waitFor();
+      // Team stats: a card per team on phones (nothing cut off), the full table from tablets.
+      const table = page.locator("table").filter({ hasText: "Runs/wkts" });
+      assert.equal(await table.isVisible(), width >= 768, "the table only where it fits");
+      if (width < 768) await page.getByText("Run rate").first().waitFor();
+      const box = await (width < 768 ? page.getByText("Conceded").first() : table).boundingBox();
+      assert.ok(box && box.x + box.width <= width, "team stats end inside the screen");
     },
   );
   const isha = (await db.person.findUniqueOrThrow({ where: { email: "isha@example.com" } })).id;

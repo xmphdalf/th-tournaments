@@ -310,6 +310,7 @@ model Game {
   matches       Match[]
   registrations RegistrationGame[]
   auction       CricketAuction?
+  shortlists    AuctionShortlist[]
 
   @@unique([tournamentId, sport, entryType])
 }
@@ -324,6 +325,18 @@ model CricketAuction {
   state     Json
   version   Int      @default(0)
   updatedAt DateTime @updatedAt
+}
+
+/// A person's own shortlist of players for a cricket auction (25 Dec): only its owner sees it.
+model AuctionShortlist {
+  gameId    String
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  ownerId   String
+  playerId  String
+  createdAt DateTime @default(now())
+
+  @@id([gameId, ownerId, playerId])
+  @@index([gameId, ownerId])
 }
 
 /// A player, pair or team in one game. Created by the import (singles, mutual pairs) and

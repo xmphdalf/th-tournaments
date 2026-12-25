@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { cricketAuctionStep, deleteCricketAuction, startCricketAuction } from "@/lib/admin-actions";
+import { auctionTick, captainBid, toggleShortlist } from "@/lib/auction-actions";
 import {
   bidStep,
   canBid,
   maxBid,
+  modeOf,
   nextBid,
   nextUp,
   purse,
@@ -20,6 +22,14 @@ import { cn } from "@/lib/cn";
 import { NAME_FIT } from "@/components/ui/fit";
 
 type Person = { id: string; name: string };
+export type AuctionPlayer = Person & {
+  owner: boolean;
+  matches: number;
+  runs: number;
+  wickets: number;
+  best: string;
+  sr: string;
+};
 
 const INPUT =
   "h-12 min-w-0 rounded-[10px] border border-border-strong bg-white px-3 text-[15px] font-medium text-ink md:h-11";
@@ -28,13 +38,23 @@ const PRIMARY =
 const SECONDARY =
   "inline-flex h-12 items-center justify-center rounded-xl border border-border-strong bg-white px-4 text-[14.5px] font-semibold text-ink disabled:opacity-50 md:h-11";
 
-/** Admin-Auction, before it starts: teams, captains, purse, base price and squad size. */
+/** Admin-Auction, before it starts: who bids, teams, captains, purse, base price, squad size. */
 export function AuctionSetup(props: {
   gameId: string;
   people: Person[];
-  defaults: { budget: number; basePrice: number; squad: number; teams: number; captains: string[] };
+  defaults: {
+    mode: "HOST" | "CAPTAINS";
+    openSeconds: number;
+    bidSeconds: number;
+    budget: number;
+    basePrice: number;
+    squad: number;
+    teams: number;
+    captains: string[];
+  };
 }) {
   const router = useRouter();
+  const [mode, setMode] = useState(props.defaults.mode);
   const [count, setCount] = useState(props.defaults.teams);
   const [teams, setTeams] = useState(() =>
     Array.from({ length: props.defaults.teams }, (_, i) => ({
@@ -45,6 +65,8 @@ export function AuctionSetup(props: {
   const [budget, setBudget] = useState(String(props.defaults.budget));
   const [base, setBase] = useState(String(props.defaults.basePrice));
   const [squad, setSquad] = useState(String(props.defaults.squad));
+  const [open, setOpen] = useState(String(props.defaults.openSeconds));
+  const [after, setAfter] = useState(String(props.defaults.bidSeconds));
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -69,7 +91,13 @@ export function AuctionSetup(props: {
     start(async () => {
       const r = await startCricketAuction({
         gameId: props.gameId,
-        settings: { budget: Number(budget), basePrice: Number(base), squad: Number(squad) },
+        settings: {
+          mode,
+          budget: Number(budget),
+          basePrice: Number(base),
+          squad: Number(squad),
+          ...(mode === "CAPTAINS" ? { openSeconds: Number(open), bidSeconds: Number(after) } : {}),
+        },
         teams,
       });
       if (r?.error) setError(r.error);
@@ -78,8 +106,68 @@ export function AuctionSetup(props: {
   }
 
   const taken = new Set(teams.map((t) => t.captain).filter(Boolean));
+  const number = (label: string, value: string, set: (v: string) => void, unit: string) => (
+    <label key={label} className="flex flex-col gap-1.5 text-[13px] font-semibold">
+      {label}
+      <span className="flex items-center gap-2">
+        <input
+          type="number"
+          inputMode="numeric"
+          value={value}
+          onChange={(e) => set(e.target.value)}
+          className={cn(INPUT, "w-32")}
+        />
+        <span className="text-[13px] font-normal text-muted">{unit}</span>
+      </span>
+    </label>
+  );
   return (
     <div className="flex flex-col gap-6 md:gap-7">
+      <section aria-labelledby="a-mode" className="flex flex-col gap-3">
+        <h2 id="a-mode" className="m-0 text-[17px] font-bold md:text-[18px]">
+          Who bids?
+        </h2>
+        <div role="radiogroup" aria-labelledby="a-mode" className="grid gap-2 md:grid-cols-2">
+          {(
+            [
+              [
+                "CAPTAINS",
+                "Captains bid on their phones",
+                "Each captain opens the auction and taps Bid. A player is up for a set time, and every bid starts the clock again.",
+              ],
+              [
+                "HOST",
+                "A host takes the bids",
+                "You call each player up and tap in the bids from the room, then sell.",
+              ],
+            ] as const
+          ).map(([m, title, line]) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={mode === m}
+              onClick={() => setMode(m)}
+              className={cn(
+                "rounded-[14px] px-4 py-3.5 text-left text-ink",
+                mode === m
+                  ? "border-2 border-brand bg-select-bg"
+                  : "border border-border-strong bg-white",
+              )}
+            >
+              <b className="block text-[15px]">{title}</b>
+              <span className="mt-0.5 block text-[13px] text-muted">{line}</span>
+            </button>
+          ))}
+        </div>
+        {mode === "CAPTAINS" && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {number("Time for the first bid", open, setOpen, "seconds")}
+            {number("Time after each bid", after, setAfter, "seconds")}
+          </div>
+        )}
+      </section>
+
       <section aria-labelledby="a-teams" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end gap-3">
           <h2 id="a-teams" className="m-0 flex-1 text-[17px] font-bold md:text-[18px]">
@@ -149,27 +237,9 @@ export function AuctionSetup(props: {
           Points and squads
         </h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {(
-            [
-              ["Purse per team", budget, setBudget, "points"],
-              ["Base price", base, setBase, "points"],
-              ["Players per team", squad, setSquad, "with the captain"],
-            ] as const
-          ).map(([label, value, set, unit]) => (
-            <label key={label} className="flex flex-col gap-1.5 text-[13px] font-semibold">
-              {label}
-              <span className="flex items-center gap-2">
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={value}
-                  onChange={(e) => set(e.target.value)}
-                  className={cn(INPUT, "w-32")}
-                />
-                <span className="text-[13px] font-normal text-muted">{unit}</span>
-              </span>
-            </label>
-          ))}
+          {number("Purse per team", budget, setBudget, "points")}
+          {number("Base price", base, setBase, "points")}
+          {number("Players per team", squad, setSquad, "with the captain")}
         </div>
         <p className="m-0 text-[13.5px] leading-[1.55] text-muted">
           Every player starts at the base price. Bids go up 10 points at a time below 200, then 25.
@@ -195,7 +265,44 @@ export function AuctionSetup(props: {
   );
 }
 
-/** The live board: the admin's controls, or (readOnly) the room's view of it. */
+/** Seconds left until `endsAt`, ticking, for a captains' auction. */
+function useSecondsLeft(endsAt: number | undefined) {
+  // No clock until the page is in the browser: the server's time would never match.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    if (!endsAt) return;
+    const tickNow = () => setNow(Date.now());
+    const first = setTimeout(tickNow, 0);
+    const t = setInterval(tickNow, 250);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
+  }, [endsAt]);
+  return endsAt && now !== null ? Math.max(0, Math.ceil((endsAt - now) / 1000)) : null;
+}
+
+/**
+ * Keeps a captains' auction moving and everyone's screen current: every 2 seconds the server
+ * applies a clock that ran out, and the page reads the auction again.
+ */
+function useLiveAuction(gameId: string, on: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(async () => {
+      if (document.visibilityState !== "visible") return;
+      await auctionTick(gameId);
+      router.refresh();
+    }, 2000);
+    return () => clearInterval(t);
+  }, [gameId, on, router]);
+}
+
+/**
+ * The live board. The admin's controls; or (readOnly) the room's view of it, where a captain in
+ * a captains' auction also gets their own Bid button.
+ */
 export function AuctionBoard(props: {
   gameId: string;
   auction: Auction;
@@ -203,18 +310,35 @@ export function AuctionBoard(props: {
   people: Person[];
   readOnly?: boolean;
   setupHref?: string;
+  /** The viewer's team when they're a captain (-1 otherwise). */
+  myTeam?: number;
+  shortlist?: string[];
 }) {
   const router = useRouter();
   const a = props.auction;
+  const captains = modeOf(a) === "CAPTAINS";
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [asking, setAsking] = useState(false);
   const name = (id: string) => props.people.find((p) => p.id === id)?.name ?? "Someone";
+  const left = useSecondsLeft(a.current?.endsAt);
+  useLiveAuction(props.gameId, captains && a.status === "LIVE");
 
   function step(action: AuctionAction) {
     setError(null);
     start(async () => {
       const r = await cricketAuctionStep({ gameId: props.gameId, version: props.version, action });
+      if (r?.error) setError(r.error);
+      router.refresh();
+    });
+  }
+  function bidAsCaptain() {
+    if (!a.current) return;
+    setError(null);
+    const amount = nextBid(a);
+    const playerId = a.current.id;
+    start(async () => {
+      const r = await captainBid({ gameId: props.gameId, playerId, amount });
       if (r?.error) setError(r.error);
       router.refresh();
     });
@@ -233,41 +357,108 @@ export function AuctionBoard(props: {
   const sold = a.lots.filter((l) => l.status === "SOLD").length;
   const up = nextUp(a);
   const done = a.status === "DONE";
+  const host = !props.readOnly;
+  const mine = props.myTeam ?? -1;
+  const starred = new Set(props.shortlist ?? []);
+
+  const clock =
+    captains && a.current ? (
+      a.paused ? (
+        <span className="text-[15px] font-bold text-warn">Paused</span>
+      ) : left !== null ? (
+        <span
+          role="timer"
+          aria-label={`${left} seconds left`}
+          className={cn(
+            "text-[15px] font-bold tabular-nums",
+            left <= 5 ? "text-live-dark" : "text-ink-2",
+          )}
+        >
+          0:{String(left).padStart(2, "0")} left
+        </span>
+      ) : null
+    ) : null;
 
   const upNow = a.current && (
     <section
       aria-labelledby="up-now"
       className="flex flex-col gap-3 rounded-3xl bg-brand-tint p-4 md:rounded-[28px] md:p-6"
     >
-      <span id="up-now" className="text-[13px] font-semibold text-brand-dark">
-        Up for bids · base {a.settings.basePrice}
+      <span className="flex items-center justify-between gap-3">
+        <span id="up-now" className="text-[13px] font-semibold text-brand-dark">
+          Up for bids · base {a.settings.basePrice}
+        </span>
+        {clock}
       </span>
       <span className="text-[32px] leading-tight font-extrabold tracking-[-0.02em] md:text-[40px]">
         {name(a.current.id)}
+        {starred.has(a.current.id) && (
+          <span className="ml-2 align-middle text-[13px] font-bold text-brand">
+            ★ On your shortlist
+          </span>
+        )}
       </span>
       <span className="text-[16px] font-semibold tabular-nums md:text-[18px]">
-        {top ? `${a.teams[top.team]!.name} · ${top.amount} points` : "No bids yet"}
+        {top ? `Highest bid: ${a.teams[top.team]!.name} · ${top.amount} points` : "No bids yet"}
       </span>
-      {!props.readOnly && (
+
+      {/* A captain's own bid, from their phone. */}
+      {props.readOnly && captains && mine >= 0 && !done && (
+        <div className="flex flex-col gap-2 rounded-2xl bg-white p-3.5">
+          <span className="text-[14px] text-muted-2 tabular-nums">
+            {a.teams[mine]!.name} · {purse(a, mine)} points left · {squadSize(a, mine)}/
+            {a.settings.squad} players
+          </span>
+          {(() => {
+            const can = canBid(a, mine);
+            return (
+              <button
+                type="button"
+                disabled={pending || !can.ok || !!a.paused}
+                onClick={bidAsCaptain}
+                className={cn(PRIMARY, "h-14 text-[17px]")}
+              >
+                {a.paused
+                  ? "Paused"
+                  : can.ok
+                    ? `Bid ${nextBid(a)} for ${a.teams[mine]!.name}`
+                    : can.why === "Highest bid"
+                      ? "You have the highest bid"
+                      : can.why}
+              </button>
+            );
+          })()}
+        </div>
+      )}
+
+      {host && (
         <>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-2.5">
-            {a.teams.map((t, i) => {
-              const can = canBid(a, i);
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  disabled={pending || !can.ok}
-                  onClick={() => step({ type: "BID", team: i })}
-                  className="flex min-h-[60px] touch-manipulation flex-col items-start justify-center rounded-[14px] border border-border-strong bg-white px-3.5 py-2 text-left text-ink disabled:border-border disabled:text-muted"
-                >
-                  <span className={cn("text-[15px] font-bold", NAME_FIT)}>{t.name}</span>
-                  <span className="text-[13px] tabular-nums">
-                    {can.ok ? `Bid ${nextBid(a)}` : can.why}
-                  </span>
-                </button>
-              );
-            })}
+          <div className="flex flex-col gap-2 rounded-2xl bg-white/70 p-3 md:p-3.5">
+            <span className="text-[13.5px] font-semibold text-ink-2">
+              {captains
+                ? `Captains bid from their phones. To bid ${nextBid(a)} for a team here:`
+                : `Who bids ${nextBid(a)}?`}
+            </span>
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-2.5">
+              {a.teams.map((t, i) => {
+                const can = canBid(a, i);
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    disabled={pending || !can.ok || !!a.paused}
+                    onClick={() => step({ type: "BID", team: i })}
+                    aria-label={can.ok ? `${t.name} bids ${nextBid(a)}` : `${t.name}: ${can.why}`}
+                    className="flex min-h-[56px] touch-manipulation flex-col items-start justify-center rounded-[14px] border border-border-strong bg-white px-3.5 py-2 text-left text-ink disabled:border-border disabled:text-muted"
+                  >
+                    <span className={cn("text-[15px] font-bold", NAME_FIT)}>{t.name}</span>
+                    <span className="text-[13px] tabular-nums">
+                      {can.ok ? `bids ${nextBid(a)}` : can.why}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
             <button
@@ -294,9 +485,21 @@ export function AuctionBoard(props: {
             >
               Take back the last bid
             </button>
+            {captains && (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => step({ type: a.paused ? "RESUME" : "PAUSE" })}
+                className={SECONDARY}
+              >
+                {a.paused ? "Carry on" : "Pause"}
+              </button>
+            )}
           </div>
           <p className="m-0 text-[13px] text-muted">
-            Next bid {nextBid(a)} · then up {bidStep(nextBid(a))} at a time
+            {captains
+              ? "Bidding closes by itself when the clock runs out. You can also close it now."
+              : `Then up ${bidStep(nextBid(a))} at a time.`}
           </p>
         </>
       )}
@@ -309,14 +512,30 @@ export function AuctionBoard(props: {
       className="flex flex-col gap-3 rounded-3xl bg-surface p-4 md:rounded-[28px] md:p-6"
     >
       <span id="next-up" className="text-[13px] font-semibold text-muted">
-        {up ? (a.round === 2 ? "Second go for the unsold" : "Up next") : "Everyone has come up"}
+        {a.paused
+          ? "Paused"
+          : up
+            ? a.round === 2
+              ? "Second go for the unsold"
+              : "Up next"
+            : "Everyone has come up"}
       </span>
       <span className="text-[26px] leading-tight font-extrabold md:text-[32px]">
         {up ? name(up) : unsold.length ? `${unsold.length} unsold` : "All players placed"}
       </span>
-      {!props.readOnly && (
+      {host && (
         <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
-          {up && (
+          {captains && a.paused && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => step({ type: "RESUME" })}
+              className={PRIMARY}
+            >
+              Carry on
+            </button>
+          )}
+          {!captains && up && (
             <button
               type="button"
               disabled={pending}
@@ -326,7 +545,7 @@ export function AuctionBoard(props: {
               Call up {name(up)}
             </button>
           )}
-          {!up && unsold.length > 0 && a.round === 1 && (
+          {!captains && !up && unsold.length > 0 && a.round === 1 && (
             <button
               type="button"
               disabled={pending}
@@ -340,7 +559,7 @@ export function AuctionBoard(props: {
             type="button"
             disabled={pending}
             onClick={() => step({ type: "FINISH" })}
-            className={up ? SECONDARY : PRIMARY}
+            className={up || captains ? SECONDARY : PRIMARY}
           >
             Finish the auction
           </button>
@@ -361,7 +580,7 @@ export function AuctionBoard(props: {
         {sold} bought · {unsold.length + waiting.length} not in a team yet
         {props.readOnly ? "" : ": you can place them in set-up"}
       </span>
-      {!props.readOnly && (
+      {host && (
         <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
           {props.setupHref && (
             <Link href={props.setupHref} className={cn(PRIMARY, "no-underline hover:text-white")}>
@@ -384,6 +603,7 @@ export function AuctionBoard(props: {
   return (
     <div className="flex flex-col gap-6 md:gap-7">
       <p className="m-0 text-[14px] text-muted tabular-nums">
+        {captains ? "Captains bid" : "Host takes bids"} ·{" "}
         {done ? "Done" : a.round === 2 ? "Second go for the unsold" : "Round 1"} · {sold} bought ·{" "}
         {waiting.length} waiting · {unsold.length} unsold
       </p>
@@ -404,9 +624,18 @@ export function AuctionBoard(props: {
           {a.teams.map((t, i) => {
             const bought = a.lots.filter((l) => l.status === "SOLD" && l.team === i);
             return (
-              <li key={i} className="flex flex-col gap-2 rounded-[14px] border border-border p-3.5">
+              <li
+                key={i}
+                className={cn(
+                  "flex flex-col gap-2 rounded-[14px] border p-3.5",
+                  i === mine ? "border-brand" : "border-border",
+                )}
+              >
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className="text-[16px] font-bold">{t.name}</span>
+                  <span className="text-[16px] font-bold">
+                    {t.name}
+                    {i === mine && <span className="ml-2 text-[12px] text-brand">Your team</span>}
+                  </span>
                   <span className="text-[13px] text-muted tabular-nums">
                     {squadSize(a, i)}/{a.settings.squad} players
                   </span>
@@ -438,40 +667,7 @@ export function AuctionBoard(props: {
         </ul>
       </section>
 
-      {(waiting.length > 0 || unsold.length > 0) && (
-        <section aria-labelledby="pool" className="flex flex-col gap-3">
-          <h2 id="pool" className="m-0 text-[17px] font-bold md:text-[18px]">
-            Players
-          </h2>
-          <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
-            {[...waiting, ...unsold].map((l) => (
-              <li
-                key={l.id}
-                className="flex min-h-12 items-center justify-between gap-2 rounded-xl bg-surface px-3.5 py-2"
-              >
-                <span className="min-w-0 truncate text-[14.5px] font-semibold">{name(l.id)}</span>
-                {l.status === "UNSOLD" ? (
-                  <span className="text-[13px] text-muted">Unsold</span>
-                ) : props.readOnly || done || a.current ? (
-                  <span className="text-[13px] text-muted">Waiting</span>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => step({ type: "CALL", id: l.id })}
-                    aria-label={`Call up ${name(l.id)}`}
-                    className="h-10 rounded-[10px] border border-border-strong bg-white px-3 text-[13.5px] font-semibold"
-                  >
-                    Call up
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {!props.readOnly &&
+      {host &&
         (asking ? (
           <div
             role="alert"
@@ -497,5 +693,198 @@ export function AuctionBoard(props: {
           </button>
         ))}
     </div>
+  );
+}
+
+/**
+ * The players going into the auction (25 Dec), before it starts and while it runs: what each has
+ * done in this app, where they stand, and the viewer's own shortlist (nobody else sees it). A
+ * host's auction lets the admin call a waiting player up from here.
+ */
+export function AuctionPlayers(props: {
+  gameId: string;
+  players: AuctionPlayer[];
+  shortlist: string[];
+  canShortlist: boolean;
+  auction: Auction | null;
+  version: number;
+  /** The admin running a host's auction: Call up buttons. */
+  host?: boolean;
+}) {
+  const router = useRouter();
+  const [mine, setMine] = useState(() => new Set(props.shortlist));
+  const [only, setOnly] = useState(false);
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const a = props.auction;
+  const captainOf = new Map(a?.teams.map((t) => [t.captain, t.name]) ?? []);
+  const lot = new Map(a?.lots.map((l) => [l.id, l]) ?? []);
+  const where = (id: string) => {
+    if (!a) return null;
+    if (captainOf.has(id)) return `Captain · ${captainOf.get(id)}`;
+    const l = lot.get(id);
+    if (a.current?.id === id) return "Up for bids";
+    if (l?.status === "SOLD") return `${a.teams[l.team!]?.name} · ${l.price}`;
+    if (l?.status === "UNSOLD") return "Unsold";
+    return "Waiting";
+  };
+  const shown = props.players.filter(
+    (p) =>
+      (!only || mine.has(p.id)) &&
+      (!query.trim() || p.name.toLowerCase().includes(query.trim().toLowerCase())),
+  );
+
+  function star(id: string) {
+    setError(null);
+    const next = new Set(mine);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setMine(next);
+    start(async () => {
+      const r = await toggleShortlist({ gameId: props.gameId, playerId: id });
+      if (r?.error) {
+        setError(r.error);
+        setMine(new Set(props.shortlist));
+      }
+    });
+  }
+  function call(id: string) {
+    start(async () => {
+      const r = await cricketAuctionStep({
+        gameId: props.gameId,
+        version: props.version,
+        action: { type: "CALL", id },
+      });
+      if (r?.error) setError(r.error);
+      router.refresh();
+    });
+  }
+  const canCall = !!props.host && !!a && modeOf(a) === "HOST" && a.status === "LIVE" && !a.current;
+
+  return (
+    <section aria-labelledby="players" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="players" className="m-0 text-[17px] font-bold md:text-[18px]">
+          Players in the auction
+        </h2>
+        <span className="text-[13px] text-muted">
+          {props.players.length} signed up
+          {props.canShortlist ? ` · ${mine.size} on your shortlist` : ""}
+        </span>
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <label className="sr-only" htmlFor="find-player">
+          Find a player
+        </label>
+        <input
+          id="find-player"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Find a player"
+          className={cn(INPUT, "sm:w-64")}
+        />
+        {props.canShortlist && (
+          <div
+            role="group"
+            aria-label="Show"
+            className="flex gap-1 self-start rounded-xl bg-chip p-1"
+          >
+            {(
+              [
+                [false, "Everyone"],
+                [true, "My shortlist"],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={only === v}
+                onClick={() => setOnly(v)}
+                className={cn(
+                  "h-10 rounded-[10px] px-3.5 text-[14px] font-semibold",
+                  only === v ? "bg-white text-ink shadow-sm" : "text-muted-2",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {props.canShortlist && (
+        <p className="m-0 text-[13px] text-muted">
+          Star the players you want. Only you see your shortlist.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="m-0 text-sm font-semibold text-live-dark">
+          {error}
+        </p>
+      )}
+      {shown.length ? (
+        <ul className="m-0 list-none p-0">
+          {shown.map((p) => {
+            const w = where(p.id);
+            return (
+              <li key={p.id} className="flex items-center gap-2 border-t border-divider py-2">
+                {props.canShortlist && (
+                  <button
+                    type="button"
+                    aria-pressed={mine.has(p.id)}
+                    aria-label={`${mine.has(p.id) ? "Take off" : "Add to"} your shortlist: ${p.name}`}
+                    onClick={() => star(p.id)}
+                    className={cn(
+                      "flex size-11 flex-none items-center justify-center rounded-full text-[20px]",
+                      mine.has(p.id) ? "text-brand" : "text-muted",
+                    )}
+                  >
+                    {mine.has(p.id) ? "★" : "☆"}
+                  </button>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold">
+                    <Link href={`/cricket/players/${p.id}`} className="text-ink no-underline">
+                      {p.name}
+                    </Link>
+                    {p.owner && (
+                      <span className="ml-2 text-[12px] font-semibold text-muted">
+                        Would run a team
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[13px] text-muted tabular-nums">
+                    {p.matches
+                      ? `${p.matches} ${p.matches === 1 ? "match" : "matches"} · ${p.runs} runs · best ${p.best} · SR ${p.sr} · ${p.wickets} ${p.wickets === 1 ? "wicket" : "wickets"}`
+                      : "No matches here yet"}
+                  </span>
+                </span>
+                {canCall && w === "Waiting" ? (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => call(p.id)}
+                    aria-label={`Call up ${p.name}`}
+                    className="h-10 flex-none rounded-[10px] border border-border-strong bg-white px-3 text-[13.5px] font-semibold"
+                  >
+                    Call up
+                  </button>
+                ) : (
+                  w && (
+                    <span className="max-w-[40%] flex-none text-right text-[13px] text-muted tabular-nums">
+                      {w}
+                    </span>
+                  )
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="m-0 border-t border-divider pt-2.5 text-[14px] text-muted">
+          {only ? "Nobody on your shortlist yet." : "Nobody matches."}
+        </p>
+      )}
+    </section>
   );
 }

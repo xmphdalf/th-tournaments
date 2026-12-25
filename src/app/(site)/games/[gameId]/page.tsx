@@ -174,7 +174,12 @@ function Header({ g, view }: { g: GamePage; view: View }) {
                   href={`/games/${g.id}/auction`}
                   className="mt-1 ml-4 inline-flex min-h-11 items-center text-[13.5px] font-semibold text-brand no-underline md:min-h-0 md:text-[14px]"
                 >
-                  {g.auction === "LIVE" ? "Auction · live" : "Auction results"} &gt;
+                  {g.auction === "LIVE"
+                    ? "Auction · live"
+                    : g.auction === "DONE"
+                      ? "Auction results"
+                      : "Players for the auction"}{" "}
+                  &gt;
                 </Link>
               )}
               {g.events.length > 1 && pills("mt-3 hidden gap-2 md:flex")}
@@ -539,6 +544,8 @@ function Board({
  * Cricket's stats (25 Dec): most valuable players (overall, by the bat, by the ball), batting,
  * bowling and fielding records, and each team's totals. From matches scored in Detailed.
  */
+const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+
 function Stats({ c }: { c: NonNullable<GamePage["cricket"]> }) {
   if (!c.scored)
     return <EmptyState>Runs and wickets show here once matches are scored in Detailed.</EmptyState>;
@@ -590,8 +597,38 @@ function Stats({ c }: { c: NonNullable<GamePage["cricket"]> }) {
         <h2 id="team-stats" className="m-0 text-[18px] font-bold md:text-[20px]">
           Team stats
         </h2>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] border-collapse text-right text-[14.5px] tabular-nums md:text-[15px]">
+        {/* Phones: a card per team, so nothing runs off the right edge (25 Dec). */}
+        <ul className="m-0 flex list-none flex-col p-0 md:hidden">
+          {c.teamTable.map((t) => (
+            <li key={t.id} className="border-t border-divider py-3">
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate text-[15px] font-semibold">{t.name}</span>
+                <span className="flex-none text-[13px] text-muted tabular-nums">
+                  {n(t.matches, "match", "matches")}
+                </span>
+              </span>
+              <dl className="m-0 mt-2 grid grid-cols-3 gap-x-3 gap-y-2 text-[14px] tabular-nums">
+                {(
+                  [
+                    ["Runs/wkts", t.scored],
+                    ["Run rate", t.runRate],
+                    ["Conceded", t.against],
+                    ["Sixes", String(t.sixes)],
+                    ["High", t.highest],
+                    ["Low", t.lowest],
+                  ] as const
+                ).map(([label, value]) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="text-[12px] text-muted">{label}</dt>
+                    <dd className="m-0 font-semibold">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden md:block">
+          <table className="w-full border-collapse text-right text-[14.5px] tabular-nums md:text-[15px]">
             <thead>
               <tr className="text-[12.5px] text-muted md:text-[13px]">
                 <th scope="col" className="pb-2.5 text-left font-semibold">

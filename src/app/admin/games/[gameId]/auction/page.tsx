@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AuctionBoard, AuctionSetup } from "@/components/admin/auction-board";
+import { AuctionBoard, AuctionPlayers, AuctionSetup } from "@/components/admin/auction-board";
 import { tournamentShort } from "@/components/admin/names";
 import { AppHeader } from "@/components/shell/app-header";
 import { requireAdminSession } from "@/lib/guards";
@@ -9,9 +9,9 @@ import { getAuctionPage } from "@/lib/queries/auction";
 // Admin-Auction (25 Dec): set up the cricket player auction, then run it live. Its teams fill
 // set-up's team builder once it's done.
 export default async function AuctionPage({ params }: { params: Promise<{ gameId: string }> }) {
-  await requireAdminSession();
+  const viewer = await requireAdminSession();
   const { gameId } = await params;
-  const page = await getAuctionPage(gameId);
+  const page = await getAuctionPage(gameId, viewer);
   if (!page) notFound();
   const back = tournamentShort(page.game.tournament.name);
   const setUp = page.game.status !== "NOT_SET_UP";
@@ -30,8 +30,8 @@ export default async function AuctionPage({ params }: { params: Promise<{ gameId
             Cricket auction
           </h1>
           <p className="mt-1.5 mb-0 text-sm leading-[1.5] text-muted md:text-[15px]">
-            Captains bid points for players, one player at a time. You run it from here; everyone
-            can follow it on the{" "}
+            Captains bid points for players, one player at a time: from their own phones, or through
+            you as the host. Everyone can follow it on the{" "}
             <Link href={`/games/${page.game.id}/auction`} className="font-semibold no-underline">
               live board
             </Link>
@@ -48,6 +48,7 @@ export default async function AuctionPage({ params }: { params: Promise<{ gameId
             auction={page.auction}
             version={page.version}
             people={page.people}
+            shortlist={page.shortlist}
             setupHref={`/admin/games/${page.game.id}/setup`}
           />
         ) : page.people.length < 3 ? (
@@ -56,6 +57,17 @@ export default async function AuctionPage({ params }: { params: Promise<{ gameId
           </p>
         ) : (
           <AuctionSetup gameId={page.game.id} people={page.people} defaults={page.defaults} />
+        )}
+        {!setUp && page.people.length > 0 && (
+          <AuctionPlayers
+            gameId={page.game.id}
+            players={page.players}
+            shortlist={page.shortlist}
+            canShortlist={page.canShortlist}
+            auction={page.auction}
+            version={page.version}
+            host
+          />
         )}
       </main>
     </>

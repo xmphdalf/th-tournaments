@@ -754,8 +754,11 @@ export type GamePage = {
   matches: MatchRow[];
   anyLive: boolean;
   cricket: CricketGame | null;
-  /** Cricket before set-up: an auction on ("LIVE") or done, for the live board's link. */
-  auction: "LIVE" | "DONE" | null;
+  /**
+   * Cricket before set-up: the auction's board link. "SOON" before one starts (the players
+   * going in, to shortlist), then on ("LIVE") or done.
+   */
+  auction: "SOON" | "LIVE" | "DONE" | null;
 };
 
 const COLUMN: Record<string, { title: string; tab: string }> = {
@@ -972,7 +975,7 @@ export async function getGamePage(
                 select: { state: true },
               })
             )?.state,
-          )?.status ?? null) as "LIVE" | "DONE" | null)
+          )?.status ?? "SOON") as "SOON" | "LIVE" | "DONE")
         : null,
   };
 }

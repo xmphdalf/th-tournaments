@@ -10,7 +10,15 @@ import { createTournament } from "../src/lib/backend/tournaments";
 import { appendEvent } from "../src/lib/backend/events";
 import { writeFixtures, writeMatchEdit, computeResets } from "../src/components/admin/writes";
 import { registrationsFor } from "../src/components/admin/data";
-import { writeAuctionStep, writeStartAuction } from "../src/components/admin/auction-writes";
+import {
+  writeAuctionStep,
+  writeAuctionTick,
+  writeCaptainBid,
+  writeDeleteAuction,
+  writeStartAuction,
+  writeToggleShortlist,
+} from "../src/components/admin/auction-writes";
+import { getAuctionPage } from "../src/lib/queries/auction";
 import { auctionTeams } from "../src/lib/cricket/auction";
 import { getCricketPlayerPage } from "../src/lib/queries/cricket-player";
 import { ensurePerson, saveSignup, setSignupLink } from "../src/lib/signup/writes";
@@ -184,12 +192,115 @@ async function run() {
       ),
       /Captains come from the sign-ups/,
     );
+    // ── Before any auction: the players going in, and each person's own shortlist.
+    const noAuction = await getAuctionPage(game.id, { personId: id("Asha"), isAdmin: false });
+    assert.equal(noAuction?.auction, null);
+    assert.equal(noAuction?.players.length, 12, "everyone who signed up is in the list");
+    assert.equal(noAuction?.canShortlist, true, "a sign-up keeps a shortlist");
+    const star = (ownerId: string, playerId: string, isAdmin = false) =>
+      tx((x) => writeToggleShortlist(x, { gameId: game.id, ownerId, playerId, isAdmin }));
+    assert.equal(await star(id("Asha"), id("Hari")), true, "Asha stars Hari");
+    assert.equal(await star(id("Asha"), id("Ira")), true);
+    assert.equal(await star(id("Asha"), id("Ira")), false, "a second tap takes Ira off");
+    assert.equal(await star(id("Dev"), id("Esha")), true);
+    assert.equal(await star(boss.id, id("Lata"), true), true, "an admin keeps one too");
+    await assert.rejects(
+      star(scorer.id, id("Hari")),
+      /Only people in the auction/,
+      "an outsider keeps none",
+    );
+    await assert.rejects(star(id("Asha"), scorer.id), /isn't in the auction/);
+    const ashaView = await getAuctionPage(game.id, { personId: id("Asha"), isAdmin: false });
+    assert.deepEqual(ashaView?.shortlist, [id("Hari")], "Asha sees only her own shortlist");
+    const devView = await getAuctionPage(game.id, { personId: id("Dev"), isAdmin: false });
+    assert.deepEqual(devView?.shortlist, [id("Esha")], "and Dev only his");
+    const outsider = await getAuctionPage(game.id, { personId: scorer.id, isAdmin: false });
+    assert.deepEqual(outsider?.shortlist, []);
+    assert.equal(outsider?.canShortlist, false);
+
+    // ── A captains' auction: the captains bid from their phones, on a clock.
+    const T0 = Date.now();
+    await tx((x) =>
+      writeStartAuction(x, {
+        gameId: game.id,
+        settings: {
+          mode: "CAPTAINS",
+          openSeconds: 20,
+          bidSeconds: 10,
+          budget: 300,
+          basePrice: 20,
+          squad: 3,
+        },
+        teams: teamNames.map((name, i) => ({ name, captain: captains[i]! })),
+      }),
+    );
+    const started = await getAuctionPage(game.id, { personId: id("Dev"), isAdmin: false });
+    const first = started!.auction!.current!.id;
+    assert.equal(first, id("Bina"), "the first player comes up by themselves");
+    assert.equal(started?.myTeam, 1, "Dev sees his own team");
+    const bid = (who: string, amount: number, playerId = first, now = T0 + 1_000) =>
+      tx((x) => writeCaptainBid(x, { gameId: game.id, personId: id(who), playerId, amount }, now));
+    assert.equal((await bid("Asha", 20)).refused, undefined, "Asha bids the base price");
+    // Dev and Gita both saw 30 and tapped at once: one bid lands, the other is told.
+    const [byDev, byGita] = await Promise.all([bid("Dev", 30), bid("Gita", 30)]);
+    const landed = [byDev, byGita].filter((r) => !r.refused);
+    assert.equal(landed.length, 1, "never the same amount twice");
+    assert.match(
+      [byDev, byGita].find((r) => r.refused)!.refused!,
+      /Someone bid first. The next bid is 40/,
+    );
+    assert.match((await bid("Asha", 40, id("Chet"))).refused!, /closed/, "the wrong player");
+    await assert.rejects(bid("Bina", 40), /Only the captains bid/);
+    // The host still runs the clock: a pause stops bids.
+    let v = (await db.cricketAuction.findUniqueOrThrow({ where: { gameId: game.id } })).version;
+    const paused = await tx((x) =>
+      writeAuctionStep(x, { gameId: game.id, version: v, action: { type: "PAUSE" } }, T0 + 2_000),
+    );
+    assert.equal(paused.refused, undefined);
+    assert.match((await bid("Jay", 40, first, T0 + 3_000)).refused!, /paused/);
+    const resumed = await tx((x) =>
+      writeAuctionStep(
+        x,
+        { gameId: game.id, version: paused.version, action: { type: "RESUME" } },
+        T0 + 4_000,
+      ),
+    );
+    assert.equal((await bid("Jay", 40, first, T0 + 5_000)).refused, undefined);
+    // Nobody answers Jay's 40: the clock sells Bina to Wolves and calls Chet.
+    const ends = resumed.auction.current!.endsAt!;
+    assert.ok(ends > T0 + 5_000);
+    const ticked = await tx((x) => writeAuctionTick(x, game.id, T0 + 60_000));
+    const bina = ticked!.auction.lots.find((l) => l.id === id("Bina"))!;
+    assert.deepEqual([bina.status, bina.team, bina.price], ["SOLD", 3, 40], "sold to Wolves");
+    assert.equal(ticked!.auction.current!.id, id("Chet"));
+    // A host's step on the version before the clock moved is refused, and the move is kept.
+    v = paused.version;
+    const stale = await tx((x) =>
+      writeAuctionStep(x, { gameId: game.id, version: v, action: { type: "PAUSE" } }, T0 + 61_000),
+    );
+    assert.match(stale.refused!, /another window/);
+    // A captain can't bid in a host's auction (checked below) and a full rerun isn't needed here.
+    await tx((x) => writeDeleteAuction(x, game.id));
+    assert.equal(await db.cricketAuction.count({ where: { gameId: game.id } }), 0, "start over");
+
+    // ── A host's auction: the admin takes the bids from the room.
     await tx((x) =>
       writeStartAuction(x, {
         gameId: game.id,
         settings: { budget: 300, basePrice: 20, squad: 3 },
         teams: teamNames.map((name, i) => ({ name, captain: captains[i]! })),
       }),
+    );
+    await assert.rejects(
+      tx((x) =>
+        writeCaptainBid(x, {
+          gameId: game.id,
+          personId: id("Asha"),
+          playerId: id("Bina"),
+          amount: 20,
+        }),
+      ),
+      /A host takes the bids/,
     );
     await assert.rejects(
       tx((x) =>
@@ -201,9 +312,11 @@ async function run() {
       ),
       /already has an auction/,
     );
-    let version = 0;
+    let version = (await db.cricketAuction.findUniqueOrThrow({ where: { gameId: game.id } }))
+      .version;
     const stepA = async (action: Parameters<typeof writeAuctionStep>[1]["action"]) => {
       const r = await tx((x) => writeAuctionStep(x, { gameId: game.id, version, action }));
+      assert.equal(r.refused, undefined, r.refused);
       version = r.version;
       return r.auction;
     };
@@ -216,10 +329,11 @@ async function run() {
         await stepA({ type: "SELL" });
       }
     // A step made on an old version is refused: another window moved on.
-    await assert.rejects(
-      tx((x) => writeAuctionStep(x, { gameId: game.id, version: 0, action: { type: "FINISH" } })),
-      /another window/,
+    const old0 = await tx((x) =>
+      writeAuctionStep(x, { gameId: game.id, version: 0, action: { type: "FINISH" } }),
     );
+    assert.match(old0.refused!, /another window/);
+    assert.equal(old0.auction.status, "LIVE", "a refused step changes nothing");
     const auctioned = await stepA({ type: "FINISH" });
     assert.deepEqual(
       auctionTeams(auctioned).map((t) => t.members),

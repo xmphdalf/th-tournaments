@@ -508,6 +508,9 @@ export async function withdrawEntry(entryId: string, backHref: string): Promise<
 // ───────────────────────── Cricket auction (25 Dec) ─────────────────────────
 
 const AuctionSettingsBody = z.object({
+  mode: z.enum(["HOST", "CAPTAINS"]).optional(),
+  openSeconds: z.number().int().optional(),
+  bidSeconds: z.number().int().optional(),
   budget: z.number().int(),
   basePrice: z.number().int(),
   squad: z.number().int(),
@@ -534,6 +537,8 @@ const AuctionStepBody = z.object({
     z.object({ type: z.literal("BRING_BACK") }),
     z.object({ type: z.literal("FINISH") }),
     z.object({ type: z.literal("REOPEN") }),
+    z.object({ type: z.literal("PAUSE") }),
+    z.object({ type: z.literal("RESUME") }),
   ]),
 });
 
@@ -563,7 +568,8 @@ export async function cricketAuctionStep(
   const input = AuctionStepBody.parse(body);
   const result = await attempt(async () => {
     await admin();
-    await db.$transaction((tx) => writeAuctionStep(tx, input));
+    const r = await db.$transaction((tx) => writeAuctionStep(tx, input));
+    if (r.refused) throw new AdminError(r.refused);
   });
   auctionPaths(input.gameId);
   return result;

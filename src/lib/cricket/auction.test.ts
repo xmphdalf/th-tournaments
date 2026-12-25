@@ -12,9 +12,11 @@ import {
   nextUp,
   purse,
   setupProblem,
+  modeOf,
   squadSize,
   startAuction,
   suggestCaptains,
+  tick,
   type Auction,
   type AuctionAction,
 } from "./auction";
@@ -25,7 +27,7 @@ const teams = [
   { name: "Tigers", captain: "c2" },
 ];
 const settings = { budget: 200, basePrice: 50, squad: 4 };
-const run = (a: Auction, ...xs: AuctionAction[]) => xs.reduce(act, a);
+const run = (a: Auction, ...xs: AuctionAction[]) => xs.reduce((b, x) => act(b, x), a);
 
 describe("cricket auction", () => {
   it("checks the set-up", () => {
@@ -162,5 +164,106 @@ describe("cricket auction", () => {
     expect(auctionOf(JSON.parse(JSON.stringify(a)))).toEqual(a);
     expect(auctionOf(null)).toBeNull();
     expect(auctionOf({ teams: [] })).toBeNull();
+  });
+
+  it("checks a captains' auction's clock", () => {
+    const timed = { ...settings, mode: "CAPTAINS" as const };
+    expect(setupProblem({ ...timed, openSeconds: 2 }, teams, pool)).toMatch(/seconds/);
+    expect(setupProblem({ ...timed, bidSeconds: 500 }, teams, pool)).toMatch(/seconds/);
+    expect(setupProblem({ ...timed, openSeconds: 20, bidSeconds: 10 }, teams, pool)).toBeNull();
+    expect(modeOf(startAuction(settings, teams, pool))).toBe("HOST");
+  });
+});
+
+describe("captains' auction (captains bid on their phones)", () => {
+  const T0 = 1_000_000;
+  const timed = { ...settings, mode: "CAPTAINS" as const, openSeconds: 20, bidSeconds: 10 };
+  const begin = () => startAuction(timed, teams, pool, T0);
+
+  it("calls the first player up with the clock running", () => {
+    const a = begin();
+    expect(modeOf(a)).toBe("CAPTAINS");
+    expect(a.current).toEqual({ id: "p1", bids: [], endsAt: T0 + 20_000 });
+    // Nothing happens before the clock runs out.
+    expect(tick(a, T0 + 19_999)).toBe(a);
+  });
+
+  it("starts the clock again on each bid, never cutting it short", () => {
+    let a = begin();
+    a = act(a, { type: "BID", team: 0 }, T0 + 2_000);
+    // 18 seconds were left, so a 10-second bid clock doesn't shorten it.
+    expect(a.current!.endsAt).toBe(T0 + 20_000);
+    a = act(a, { type: "BID", team: 1 }, T0 + 15_000);
+    expect(a.current!.endsAt).toBe(T0 + 25_000);
+    expect(() => act(a, { type: "BID", team: 0 }, T0 + 25_000)).toThrow(/closed/);
+  });
+
+  it("sells to the highest bid when the clock runs out and calls the next player", () => {
+    let a = begin();
+    a = act(a, { type: "BID", team: 1 }, T0 + 1_000);
+    a = tick(a, T0 + 20_000);
+    expect(a.lots[0]).toEqual({ id: "p1", status: "SOLD", team: 1, price: 50 });
+    expect(a.current).toEqual({ id: "p2", bids: [], endsAt: T0 + 40_000 });
+    // Nobody bids on p2: unsold, and p3 comes up.
+    a = tick(a, T0 + 40_000);
+    expect(a.lots[1]!.status).toBe("UNSOLD");
+    expect(a.current!.id).toBe("p3");
+  });
+
+  it("brings the unsold back once, then finishes by itself", () => {
+    let a = startAuction(timed, teams, ["c1", "c2", "p1", "p2"], T0);
+    a = tick(a, T0 + 20_000); // p1 unsold, p2 up
+    a = act(a, { type: "BID", team: 0 }, T0 + 21_000);
+    a = tick(a, T0 + 40_000); // p2 sold; p1 back for a second go
+    expect(a.round).toBe(2);
+    expect(a.current!.id).toBe("p1");
+    a = tick(a, T0 + 60_000); // p1 unsold again: done
+    expect(a.status).toBe("DONE");
+    expect(a.current).toBeNull();
+    expect(auctionTeams(a)).toEqual([
+      { name: "Lions", members: ["c1", "p2"] },
+      { name: "Tigers", members: ["c2"] },
+    ]);
+  });
+
+  it("pauses and carries on with the time that was left", () => {
+    let a = begin();
+    a = act(a, { type: "PAUSE" }, T0 + 12_000);
+    expect(a.paused).toEqual({ left: 8_000 });
+    expect(a.current!.endsAt).toBeUndefined();
+    expect(() => act(a, { type: "BID", team: 0 }, T0 + 13_000)).toThrow(/paused/);
+    // A paused auction stands still however long it's left.
+    expect(tick(a, T0 + 999_000)).toBe(a);
+    expect(() => act(a, { type: "PAUSE" }, T0)).toThrow(/already/);
+    a = act(a, { type: "RESUME" }, T0 + 100_000);
+    expect(a.paused).toBeNull();
+    expect(a.current!.endsAt).toBe(T0 + 108_000);
+    // At least 5 seconds after carrying on, even if almost nothing was left.
+    let b = act(begin(), { type: "PAUSE" }, T0 + 19_900);
+    b = act(b, { type: "RESUME" }, T0 + 50_000);
+    expect(b.current!.endsAt).toBe(T0 + 55_000);
+    expect(() => act(startAuction(settings, teams, pool), { type: "PAUSE" })).toThrow(/clock/);
+  });
+
+  it("lets the admin finish with a player up and no bids, and reopens paused", () => {
+    let a = begin();
+    a = act(a, { type: "FINISH" }, T0 + 1_000);
+    expect(a.status).toBe("DONE");
+    expect(a.lots[0]!.status).toBe("WAITING");
+    a = act(a, { type: "REOPEN" }, T0 + 2_000);
+    expect(a.paused).toEqual({ left: 20_000 });
+    expect(tick(a, T0 + 99_000)).toBe(a);
+    a = act(a, { type: "RESUME" }, T0 + 3_000);
+    expect(a.current!.id).toBe("p1");
+    expect(a.current!.endsAt).toBe(T0 + 23_000);
+    // With a bid in, the admin sells first.
+    a = act(a, { type: "BID", team: 0 }, T0 + 4_000);
+    expect(() => act(a, { type: "FINISH" }, T0 + 5_000)).toThrow(/first/);
+  });
+
+  it("leaves a host's auction to the host", () => {
+    const a = act(startAuction(settings, teams, pool), { type: "CALL", id: "p1" });
+    expect(a.current!.endsAt).toBeUndefined();
+    expect(tick(a, Date.now() + 10_000_000)).toBe(a);
   });
 });

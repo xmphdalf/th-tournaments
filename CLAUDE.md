@@ -45,7 +45,7 @@ docs/                  requirements.md, design.md
 ## Ground rules
 
 1. **Build only what's in the requirements and the screens as designed.** No new features or settings. If something is missing, ask, and record the answer in requirements.md §13.
-2. Cricket is a team sport (25 Dec): rules in `src/lib/scoring/cricket.ts`, teams in set-up. The player auction is run by an admin.
+2. Cricket is a team sport (25 Dec): rules in `src/lib/scoring/cricket.ts`, teams in set-up. The player auction is bid by the captains from their phones or run by a host (admin).
 3. Every permission is checked on the server. Players never score. Phone numbers are admin-only.
 4. Scores are derived from append-only `MatchEvent`s. Simple and Detailed store the same result.
 5. Every screen works on desktop and at 390px. Keep the screens' words exactly.
