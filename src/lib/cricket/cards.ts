@@ -197,19 +197,6 @@ export const DECK: readonly CricketCard[] = [
     foot: "The best bowling in any final.",
   },
   {
-    id: "m13",
-    chip: "Moment",
-    meta: "2026 semi-final",
-    big: "27*",
-    unit: "and 3 wickets in one semi-final",
-    who: "Mihir Lathiya · Royal Strikers",
-    list: [
-      { l: "With the bat", r: "27* off 13 balls" },
-      { l: "With the ball", r: "3 wickets for 12 runs" },
-    ],
-    foot: "Nobody else has made 25 and taken 3 wickets in a semi-final.",
-  },
-  {
     id: "m14",
     chip: "Moment",
     meta: "2026 league",
