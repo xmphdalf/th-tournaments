@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isFresh,
   matchOverWinner,
   nextUndo,
   reduce,
@@ -486,6 +487,20 @@ describe("reset", () => {
   it("goes back to Waiting when a side isn't known", () => {
     const s = scorer("FOOSBALL", 3, false).add({ type: "RESET" });
     expect(s.p.status).toBe("WAITING");
+  });
+
+  it("counts a match as unplayed until something is played or decided in it", () => {
+    const of = (...types: MatchEvent["type"][]) => isFresh(types.map((type) => ({ type })));
+    expect(of()).toBe(true);
+    // Moving a match isn't playing it, however often it moves (31 Dec).
+    expect(of("RESCHEDULE")).toBe(true);
+    expect(of("RESCHEDULE", "RESCHEDULE")).toBe(true);
+    expect(of("START", "POINT", "RESET", "RESCHEDULE")).toBe(true);
+    for (const type of ["START", "NO_SHOW", "REPLACE", "WALKOVER", "EDIT"] as const) {
+      expect(of(type)).toBe(false);
+      expect(of("RESCHEDULE", type)).toBe(false);
+      expect(of(type, "RESCHEDULE")).toBe(false);
+    }
   });
 
   it("ignores everything before the latest RESET, then scores from scratch", () => {

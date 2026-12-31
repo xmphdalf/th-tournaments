@@ -131,7 +131,7 @@ export async function appendMatchEvent(
   meta?: { requestId?: string },
 ): Promise<AppendResult> {
   // One writer per match at a time, so a read-then-append can't interleave with another.
-  await tx.$queryRaw`SELECT id FROM "Match" WHERE id = ${matchId} FOR UPDATE`;
+  await lockMatch(tx, matchId);
   const match = await tx.match.findUniqueOrThrow({
     where: { id: matchId },
     select: {
@@ -209,7 +209,7 @@ export async function appendMatchEvent(
   });
 
   // "Finish & publish: the match becomes Done and the winner advances" (requirements §8, §9).
-  // The winner fills the next match's side, if that match is fresh (no events, or none after
+  // The winner fills the next match's side, if that match is fresh (nothing played since
   // its latest RESET). An EDIT that changes who goes through, or who qualifies from a group,
   // resets later matches (requirements §10) and then moves the new winner forward the same way.
   const previousWinnerId = input.type === "RESET" ? winnerId(reduce(info, events), match) : null;
@@ -307,17 +307,27 @@ function winnerId(
       : null;
 }
 
+/**
+ * Hold a match while its sides are read and filled. Two feeders can be published at the same
+ * moment (two tables side by side); without this, the later write puts back the empty side it
+ * read and the other winner is lost (31 Dec). Publishing locks a match, then the one above it.
+ */
+async function lockMatch(tx: Prisma.TransactionClient, matchId: string) {
+  await tx.$queryRaw`SELECT id FROM "Match" WHERE id = ${matchId} FOR UPDATE`;
+}
+
 async function nextOpen(
   tx: Prisma.TransactionClient,
   nextMatchId: string | null,
   nextSide: "A" | "B" | null,
 ) {
   if (!nextMatchId || !nextSide) return null;
+  await lockMatch(tx, nextMatchId);
   const next = await tx.match.findUnique({
     where: { id: nextMatchId },
     select: { bestOf: true, entryAId: true, entryBId: true, events: { select: { type: true } } },
   });
-  // A RESET'd next match is unplayed again, even though it still has events.
+  // A RESET'd or moved next match is unplayed, even though it has events.
   if (!next || !isFresh(next.events)) return null;
   return { ...next, nextSide };
 }
@@ -456,6 +466,7 @@ async function withdrawWinner(
  */
 async function settleBye(tx: Prisma.TransactionClient, matchId: string | null, byId: string) {
   if (!matchId) return;
+  await lockMatch(tx, matchId);
   const next = await tx.match.findUnique({
     where: { id: matchId },
     select: {

@@ -376,9 +376,12 @@ export function afterReset<T extends { type: string }>(events: T[]): T[] {
   return i === -1 ? events : events.slice(i + 1);
 }
 
-/** Nothing to replay: no events, or only history from before the latest RESET. */
+/**
+ * Nothing has been played or decided: no events since the latest RESET, or only changes of time
+ * and table. Moving a match isn't playing it, so its players can still arrive (31 Dec).
+ */
 export function isFresh(events: { type: string }[]): boolean {
-  return afterReset(events).length === 0;
+  return afterReset(events).every((e) => e.type === "RESCHEDULE");
 }
 
 function replay(match: MatchInfo, events: MatchEvent[]): { state: State; active: MatchEvent[] } {
