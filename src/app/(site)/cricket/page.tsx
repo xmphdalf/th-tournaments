@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AppHeader } from "@/components/shell/app-header";
 import { CricketCardSlider } from "@/components/site/cricket-card-slider";
 import { SportIcon } from "@/components/ui/sport";
+import { TrophyIcon } from "@/components/ui/trophy";
 import { cn } from "@/lib/cn";
 import { istYear } from "@/lib/format";
 import { HALL_OF_WINNERS, nextSeason } from "@/lib/cricket/cards";
@@ -22,19 +23,7 @@ function Trophy({ className }: { className?: string }) {
         className,
       )}
     >
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8.5 20h7M10 17h4" />
-      </svg>
+      <TrophyIcon />
     </span>
   );
 }

@@ -19,6 +19,7 @@ import { canSeeTournament, isOnSite, visibilitySelect } from "@/lib/visibility";
 import { refreshNameContext } from "@/lib/name-context";
 import { matchRulesOf, playLine, rulesOf, rulesText } from "@/lib/scoring/rules";
 import type { CarromRound, Score } from "@/lib/scoring/reduce";
+import { gameWinner } from "@/lib/game-winner";
 import { computeStandings, type StandingsRow } from "@/lib/standings";
 
 /** Data for the public site (stream A): home, game, match, cricket. Server only. */
@@ -332,13 +333,19 @@ export type MyMatch = {
   calendar: Omit<CalendarEvent, "details"> | null;
 };
 
+/** A finished game's winner: "Harsh", or both names of a pair (31 Dec). */
+export type Winner = { gameId: string; sport: Sport; game: string; name: string };
+
 export type Home = {
   tournament: TournamentSummary | null;
   cricketSoon: boolean;
   sports: SportCard[];
   live: LiveRow[];
   mine: MyMatch[];
-  past: TournamentSummary[];
+  /** This tournament's finished games, empty until the first is won. */
+  winners: Winner[];
+  /** Each with its winners, for one line under its name. */
+  past: (TournamentSummary & { winners: Winner[] })[];
   /** Some game has its matches. */
   hasFixtures: boolean;
 };
@@ -385,6 +392,55 @@ function gameStage(
   return word ? (long ? word.long : word.short) : "knockout";
 }
 
+/** The finished games' winners, by tournament, in the order Home lists its sports. */
+async function winnersOf(tournamentIds: string[]): Promise<Map<string, Winner[]>> {
+  const out = new Map<string, Winner[]>(tournamentIds.map((id) => [id, []]));
+  if (!tournamentIds.length) return out;
+  const games = await db.game.findMany({
+    where: { tournamentId: { in: tournamentIds }, sport: { not: "CRICKET" } },
+    select: {
+      id: true,
+      tournamentId: true,
+      sport: true,
+      entryType: true,
+      format: true,
+      entries: {
+        select: { ...entrySelect.select, group: true, withdrawnAt: true, replacesId: true },
+      },
+      matches: {
+        select: {
+          stage: true,
+          status: true,
+          label: true,
+          bestOf: true,
+          entryAId: true,
+          entryBId: true,
+          winnerEntryId: true,
+          score: true,
+          counts: true,
+          added: true,
+        },
+      },
+    },
+  });
+  const place = (g: { sport: Sport; entryType: EntryType }) =>
+    SPORT_ORDER.indexOf(g.sport) * 10 + ENTRY_ORDER.indexOf(g.entryType);
+  for (const g of games.sort((x, y) => place(x) - place(y))) {
+    const id = gameWinner(g);
+    const name = id && entryName(g.entries.find((e) => e.id === id) ?? null);
+    if (!name) continue;
+    out.get(g.tournamentId)!.push({
+      gameId: g.id,
+      sport: g.sport,
+      game: gameName(g.sport, g.entryType),
+      name,
+    });
+  }
+  return out;
+}
+
+const ENTRY_ORDER: EntryType[] = ["SINGLES", "DOUBLES", "TEAM"];
+
 /**
  * Home: the running tournament, else the next one if this person may see it (23 Dec), or with `pastId` an ended one, read-only (requirements §2:
  * past tournaments stay viewable). A past one has no live or "your matches".
@@ -403,7 +459,9 @@ export async function getHome(
     all.filter((t) => t.status === "UPCOMING").at(-1) ?? // latest first, so the last is the next one
     null;
   const upcoming = tournament?.status === "UPCOMING";
-  const past = all.filter((t) => t.status === "ENDED" && t.id !== viewing?.id);
+  const ended = all.filter((t) => t.status === "ENDED" && t.id !== viewing?.id);
+  const won = await winnersOf([...ended, ...(tournament ? [tournament] : [])].map((t) => t.id));
+  const past = ended.map((t) => ({ ...t, winners: won.get(t.id) ?? [] }));
   if (!tournament)
     return {
       tournament,
@@ -411,6 +469,7 @@ export async function getHome(
       sports: [],
       live: [],
       mine: [],
+      winners: [],
       past,
       hasFixtures: false,
     };
@@ -429,8 +488,7 @@ export async function getHome(
     },
   });
   const hasFixtures = games.some((g) => g.sport !== "CRICKET" && g.matches.length > 0);
-  const entryOrder: EntryType[] = ["SINGLES", "DOUBLES", "TEAM"];
-  games.sort((x, y) => entryOrder.indexOf(x.entryType) - entryOrder.indexOf(y.entryType));
+  games.sort((x, y) => ENTRY_ORDER.indexOf(x.entryType) - ENTRY_ORDER.indexOf(y.entryType));
 
   const sports: SportCard[] = [];
   for (const sport of SPORT_ORDER) {
@@ -555,6 +613,7 @@ export async function getHome(
     sports,
     live,
     mine,
+    winners: won.get(tournament.id) ?? [],
     past,
     hasFixtures,
   };
@@ -1377,7 +1436,6 @@ const GAME_SHORT: Record<Sport, string> = {
   CARROM: "Carrom",
   CRICKET: "Cricket",
 };
-const ENTRY_ORDER: EntryType[] = ["SINGLES", "DOUBLES", "TEAM"];
 const ROLE_ORDER = { Admin: 0, Scorer: 1, Player: 2, Viewer: 3 } as const;
 
 export type PersonRow = {

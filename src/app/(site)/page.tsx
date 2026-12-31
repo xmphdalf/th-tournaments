@@ -8,6 +8,7 @@ import { Chip, LiveTag } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LogoMark } from "@/components/ui/logo";
 import { SportIcon } from "@/components/ui/sport";
+import { TrophyIcon } from "@/components/ui/trophy";
 import { calendarLinks, type CalendarLinks } from "@/lib/calendar-links";
 import { cn } from "@/lib/cn";
 import { formatDateRange } from "@/lib/format";
@@ -292,6 +293,59 @@ export default async function HomePage({
           </section>
         )}
 
+        {/* Finished games' winners (§13, 31 Dec; no mock: the sport tiles and the Hall of winners).
+            No section before the first game is won. */}
+        {t && home.winners.length > 0 && (
+          <section
+            aria-labelledby="winners"
+            className="flex flex-col gap-2.5 px-5 md:gap-3.5 md:px-0"
+          >
+            <h2 id="winners" className="m-0 text-[18px] font-bold md:text-[20px]">
+              Winners
+            </h2>
+            <ul className="m-0 list-none overflow-hidden rounded-[18px] border border-border p-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] md:gap-3 md:overflow-visible md:rounded-none md:border-0">
+              {home.winners.map((w, i) => (
+                <li
+                  key={w.gameId}
+                  className={cn(
+                    "md:rounded-[18px] md:border md:border-border",
+                    i > 0 && "border-t border-divider",
+                  )}
+                >
+                  <Link
+                    href={`/games/${w.gameId}`}
+                    className="flex h-full items-center gap-3.5 px-4 py-3 text-ink no-underline hover:text-ink md:p-5"
+                  >
+                    <span className="flex size-10 flex-none items-center justify-center rounded-xl bg-surface text-brand md:size-11">
+                      <TrophyIcon />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15.5px] font-bold md:text-[16px]">{w.name}</span>
+                      <span className="mt-0.5 block text-[13px] text-muted md:mt-1 md:text-[14px]">
+                        {w.game}
+                      </span>
+                    </span>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                      className="flex-none text-placeholder md:hidden"
+                    >
+                      <path d="M9 5l7 7-7 7" />
+                    </svg>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {/* No past tournaments: hide the section (design.md §5). Each opens read-only. */}
         {home.past.length > 0 && (
           <section aria-labelledby="past" className="flex flex-col gap-2.5 px-5 md:gap-3.5 md:px-0">
@@ -308,6 +362,14 @@ export default async function HomePage({
                 <span className="text-[14px] font-normal whitespace-nowrap text-muted">
                   {formatDateRange(p.startsOn, p.endsOn)}
                 </span>
+                {p.winners.length > 0 && (
+                  <span className="flex w-full items-start gap-1.5 text-[14px] leading-normal font-normal text-muted">
+                    <span className="mt-0.5 text-brand">
+                      <TrophyIcon size={16} />
+                    </span>
+                    <span>Won by {[...new Set(p.winners.map((w) => w.name))].join(" · ")}</span>
+                  </span>
+                )}
               </Link>
             ))}
           </section>

@@ -6,6 +6,7 @@ import { db } from "../src/lib/db";
 import { createTournament } from "../src/lib/backend/tournaments";
 import { appendMatchEvent, type AdminEventInput, type EventInput } from "../src/lib/match-events";
 import { writeMatchEdit } from "../src/components/admin/writes";
+import { getHome } from "../src/lib/queries/site";
 
 const DAY = 86_400_000;
 
@@ -122,8 +123,13 @@ async function run() {
       assert.deepEqual([f.entryAId, f.entryBId, f.status], [e[0], e[6], "UPCOMING"]);
       // It keeps the time and table it was moved to, and can be played.
       assert.deepEqual([f.scheduledAt?.getTime(), f.venue], [at, "Table 2"]);
+      // Home's Winners row (31 Dec): nobody until the final is published, then its winner.
+      const winners = async () =>
+        (await getHome({ isAdmin: false, personId: null })).winners.map((w) => [w.game, w.name]);
+      assert.deepEqual(await winners(), []);
       await play(final, "B");
       assert.equal((await get(final)).winnerEntryId, e[6]);
+      assert.deepEqual(await winners(), [["Table Tennis singles", "P6"]]);
     },
     "a match moved before anyone is known, more than once, fills from both sides": async () => {
       const { e, qf, sf } = await bracket();
