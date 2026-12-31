@@ -1,9 +1,10 @@
-import { THIS_YEAR, type CricketCard } from "./cards";
+import { THIS_YEAR, TOP_TEN, type CricketCard } from "./cards";
 import type { HistoryPlayer } from "./history";
 
 /** The numbers the TH Score card needs, from the CricketPlayer table. */
 export type ThPlayer = Pick<
   HistoryPlayer,
+  | "name"
   | "thScore"
   | "matches"
   | "seasons"
@@ -22,7 +23,14 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** The blue "Your TH Score" card for a player, or the "No TH Score yet" card for everyone else. */
 export function thScoreCard(player: ThPlayer | null): CricketCard {
-  const base = { id: "ts", chip: "Your TH Score", meta: "Only you see this", mine: true } as const;
+  // The top 10 card shows everyone these ten scores, so theirs isn't only for them.
+  const inTopTen = TOP_TEN.some((t) => t.n === player?.name);
+  const base = {
+    id: "ts",
+    chip: "Your TH Score",
+    meta: inTopTen ? "You're in the top 10" : "Only you see this",
+    mine: true,
+  } as const;
   if (!player) {
     return {
       ...base,

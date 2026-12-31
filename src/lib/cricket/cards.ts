@@ -25,6 +25,8 @@ export type CricketCard = {
   /** The dashed chip after each race row, e.g. "2026?". */
   next?: string;
   scale?: boolean;
+  /** A ranked list, e.g. the top 10 TH Scores: rank, name, value. */
+  top?: readonly { r: string; n: string; v: string }[];
   points?: string[];
   /** Names a player who is on many cards, so two of their cards don't come back to back. */
   star?: string;
@@ -51,6 +53,23 @@ export function withYear(card: CricketCard, year: number): CricketCard {
 }
 
 const HARSH = "Thakkar Harsh";
+
+/**
+ * The ten highest TH Scores among the people who signed up in 2026. These ten are the only scores
+ * anyone but their owner sees (Mihir, 31 Dec). Copied from the same run as the imported scores.
+ */
+export const TOP_TEN: readonly { r: string; n: string; v: string }[] = [
+  { r: "1", n: "Thakkar Harsh", v: "96" },
+  { r: "2", n: "Harshvardhansinh Jadeja", v: "92" },
+  { r: "3", n: "Tejas Chavda", v: "87" },
+  { r: "4", n: "Ankush Sharma", v: "86" },
+  { r: "5", n: "Mihir Lathiya", v: "78" },
+  { r: "6", n: "Parthsingh Kshatriya", v: "77" },
+  { r: "7", n: "Akshay Kher", v: "76" },
+  { r: "8", n: "Karanveer Muqand Krishna", v: "70" },
+  { r: "8", n: "Siddharth Shah", v: "70" },
+  { r: "10", n: "Raj Lakhani", v: "67" },
+];
 
 export const DECK: readonly CricketCard[] = [
   {
@@ -169,6 +188,47 @@ export const DECK: readonly CricketCard[] = [
     foot: "Player of the match twice on the way to the final.",
   },
   {
+    id: "m12",
+    chip: "Moment",
+    meta: "2026 final",
+    big: "3",
+    unit: "wickets for 3 runs, in the final",
+    who: "Anuj Patel · Royal Strikers",
+    foot: "The best bowling in any final.",
+  },
+  {
+    id: "m13",
+    chip: "Moment",
+    meta: "2026 semi-final",
+    big: "27*",
+    unit: "and 3 wickets in one semi-final",
+    who: "Mihir Lathiya · Royal Strikers",
+    list: [
+      { l: "With the bat", r: "27* off 13 balls" },
+      { l: "With the ball", r: "3 wickets for 12 runs" },
+    ],
+    foot: "Nobody else has made 25 and taken 3 wickets in a semi-final.",
+  },
+  {
+    id: "m14",
+    chip: "Moment",
+    meta: "2026 league",
+    big: "4",
+    unit: "dismissals in his first match",
+    who: "Samarth Shrivastava · Ruthless Empire",
+    foot: "2 catches and 2 run outs. Nobody has more in one match.",
+  },
+  {
+    id: "m15",
+    chip: "Moment",
+    meta: "2026 league",
+    big: "3",
+    unit: "wickets in the last over",
+    who: "Nirav Khetani · Ruthless Empire",
+    balls: [{ label: "Over 7", b: ["W", "1", "0", "wd", "W", "0", "RO"] }],
+    foot: "Two caught, then a run out off the last ball. 2026 was his first tournament.",
+  },
+  {
     id: "d1",
     chip: "Did you know?",
     meta: "2022 to 2026",
@@ -257,6 +317,58 @@ export const DECK: readonly CricketCard[] = [
       { l: "Thakkar Harsh", v: "12", p: 100 },
       { l: "Ankush Sharma", v: "7", p: 58 },
     ],
+    star: HARSH,
+  },
+  {
+    id: "d9",
+    chip: "Did you know?",
+    meta: "Dot balls by year",
+    big: "2 in 3",
+    unit: "balls were dots in 2026. It goes up every year.",
+    bars: [
+      { l: "2022", v: "44%", p: 44 },
+      { l: "2023", v: "51%", p: 51 },
+      { l: "2024", v: "58%", p: 58 },
+      { l: "2025", v: "59%", p: 59 },
+      { l: "2026", v: "66%", p: 66 },
+    ],
+  },
+  {
+    id: "runs",
+    chip: "Most runs",
+    meta: "All years",
+    big: "938",
+    unit: "runs, the most ever",
+    bars: [
+      { l: "Thakkar Harsh", v: "938", p: 100 },
+      { l: "Ankush Sharma", v: "635", p: 68 },
+      { l: "Harshvardhansinh Jadeja", v: "390", p: 42 },
+      { l: "Mihir Lathiya", v: "370", p: 39 },
+      { l: "Tejas Chavda", v: "368", p: 39 },
+    ],
+    star: HARSH,
+  },
+  {
+    id: "wickets",
+    chip: "Most wickets",
+    meta: "All years · signed up in 2026",
+    big: "14",
+    unit: "wickets, the most ever",
+    bars: [
+      { l: "Ankit Thakkar", v: "14", p: 100 },
+      { l: "Mihir Lathiya", v: "13", p: 93 },
+      { l: "Thakkar Harsh", v: "12", p: 86 },
+      { l: "Tejas Chavda", v: "11", p: 79 },
+      { l: "Anuj Patel", v: "10", p: 71 },
+    ],
+  },
+  {
+    id: "top10",
+    chip: "Top 10",
+    meta: "Signed up in 2026",
+    head: "The top 10 TH Scores.",
+    top: TOP_TEN,
+    foot: "Your own score is on your TH Score card.",
     star: HARSH,
   },
   {

@@ -1475,6 +1475,7 @@ export async function getPeople(q: string | undefined, now = new Date(), gameId?
  */
 export async function getMyCricketPlayer(viewer: { personId: string | null; email: string }) {
   const select = {
+    name: true,
     thScore: true,
     matches: true,
     seasons: true,

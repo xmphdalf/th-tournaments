@@ -150,6 +150,21 @@ export function CricketCard({ card }: { card: Card }) {
         </div>
       )}
 
+      {card.top && (
+        <ol className="relative m-0 grid list-none gap-x-10 p-0 md:grid-flow-col md:grid-cols-2 md:grid-rows-5">
+          {card.top.map((t) => (
+            <li
+              key={t.n}
+              className="flex items-center gap-3 border-t border-border py-2 text-[15px] md:py-3 md:text-[16px]"
+            >
+              <span className="w-5 flex-none font-semibold text-muted">{t.r}</span>
+              <span className="min-w-0 flex-1 truncate font-semibold">{t.n}</span>
+              <b className="flex-none font-extrabold text-brand-dark">{t.v}</b>
+            </li>
+          ))}
+        </ol>
+      )}
+
       {card.race && (
         <div className="relative flex flex-col gap-2.5">
           {card.race.map((r) => (

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   DECK,
   HALL_OF_WINNERS,
+  TOP_TEN,
+  TOP_TH_SCORE,
   markSeen,
   nextSeason,
   pickCard,
@@ -124,6 +126,22 @@ const player = (p: Partial<HistoryPlayer>): HistoryPlayer => ({
   battingHand: "RHB",
   bowlingStyle: null,
   ...p,
+});
+
+describe("top 10", () => {
+  it("is ten people, highest first, tied ranks shared, starting at the top score", () => {
+    const scores = TOP_TEN.map((t) => Number(t.v));
+    expect(TOP_TEN).toHaveLength(10);
+    expect(scores[0]).toBe(TOP_TH_SCORE);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+    expect(TOP_TEN.map((t) => Number(t.r))).toEqual(scores.map((s) => scores.indexOf(s) + 1));
+  });
+
+  it("doesn't tell someone on it that only they see their score", () => {
+    expect(thScoreCard(player({})).meta).toBe("You're in the top 10");
+    expect(thScoreCard(player({ name: "Someone Else" })).meta).toBe("Only you see this");
+    expect(thScoreCard(null).meta).toBe("Only you see this");
+  });
 });
 
 describe("importProblems", () => {
