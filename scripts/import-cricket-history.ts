@@ -1,4 +1,4 @@
-// Imports past cricket players (2022 to 2025) from the all-years CricHeroes database into the
+// Imports past cricket players (2022 to 2026) from the all-years CricHeroes database into the
 // CricketPlayer table, for the TH Score card on the Coming soon page.
 //
 //   npm run cricket:import -- path/to/th-box-all-years.db            # dry run: checks and counts

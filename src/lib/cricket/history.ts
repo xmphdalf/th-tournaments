@@ -1,4 +1,4 @@
-// Cricket history (2022 to 2025) for the Coming soon page: checking an import and finding the
+// Cricket history (2022 to 2026) for the Coming soon page: checking an import and finding the
 // signed-in person's own row. Kept free of database code so it can be tested on its own.
 
 /** One past player as the import writes them (the CricketPlayer table without its links). */

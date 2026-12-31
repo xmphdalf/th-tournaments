@@ -450,7 +450,7 @@ model MatchEvent {
   @@unique([matchId, seq])
 }
 
-// ───────────────────────── Cricket history (2022 to 2025) ─────────────────────────
+// ───────────────────────── Cricket history (2022 to 2026) ─────────────────────────
 // Cricket is parked until 2027 (requirements §2). The Coming soon page only shows each
 // signed-in person their own TH Score, so this keeps one row per past player, imported from
 // the all-years CricHeroes database by scripts/import-cricket-history.ts. It's a snapshot:
@@ -490,7 +490,7 @@ model CricketPlayer {
   playerOfMatch  Int
   battingHand    String?
   bowlingStyle   String?
-  /// The database's own version line, e.g. "1.0 final, 2022 to 2025".
+  /// The database's own version line, e.g. "1.0 final, 2022 to 2026".
   sourceVersion  String
   importedAt     DateTime @default(now())
 }

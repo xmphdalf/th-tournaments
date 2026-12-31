@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { DECK, markSeen, pickCard, slideOrder, withYear } from "./cards";
+import {
+  DECK,
+  HALL_OF_WINNERS,
+  markSeen,
+  nextSeason,
+  pickCard,
+  slideOrder,
+  withYear,
+} from "./cards";
 import { importProblems, linkPeople, type HistoryPlayer } from "./history";
 import { thScoreCard, type ThPlayer } from "./th-score";
 import { istYear } from "../format";
@@ -199,7 +207,19 @@ describe("thScoreCard", () => {
   });
 });
 
-describe("the current year on the cricket cards", () => {
+describe("the next tournament's year on the cricket cards", () => {
+  it("is the current year until that year's tournament has its winner", () => {
+    const last = Number(HALL_OF_WINNERS.at(-1)!.year);
+    expect(nextSeason(last)).toBe(last + 1);
+    expect(nextSeason(last + 1)).toBe(last + 1);
+    expect(nextSeason(last + 2)).toBe(last + 2);
+  });
+
+  it("lists every winner once, oldest first", () => {
+    const years = HALL_OF_WINNERS.map((h) => Number(h.year));
+    expect(years).toEqual(years.map((_, i) => years[0]! + i));
+  });
+
   it("takes the year from the IST calendar day", () => {
     expect(istYear(new Date("2026-12-31T18:29:00Z"))).toBe(2026);
     expect(istYear(new Date("2026-12-31T18:31:00Z"))).toBe(2027);

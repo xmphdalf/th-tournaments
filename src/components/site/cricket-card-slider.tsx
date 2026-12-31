@@ -65,7 +65,7 @@ function Control({
   );
 }
 
-/** `year` is the current year in IST, from the server, so the cards say "this year". */
+/** `year` is the next tournament's year (nextSeason), worked out on the server. */
 export function CricketCardSlider({ mine, year }: { mine: Card; year: number }) {
   const all = useMemo(() => [mine, ...DECK].map((c) => withYear(c, year)), [mine, year]);
   // Until the browser has picked the order, the cards render hidden in a fixed order so the
@@ -267,11 +267,23 @@ export function CricketCardSlider({ mine, year }: { mine: Card; year: number }) 
             }}
           >
             {stopped ? (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
                 <path d="M7 4.5v15l13-7.5z" />
               </svg>
             ) : (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
                 <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
               </svg>
             )}

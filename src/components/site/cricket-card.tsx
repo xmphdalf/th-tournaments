@@ -1,6 +1,6 @@
 import { cn } from "@/lib/cn";
 import { LogoMark } from "@/components/ui/logo";
-import type { Ball, CricketCard as Card } from "@/lib/cricket/cards";
+import { TOP_TH_SCORE, type Ball, type CricketCard as Card } from "@/lib/cricket/cards";
 
 // Mock: design/mock/CricketCard.dc.html. Below md it's the "compact" tweak (phone), from md up the full card.
 
@@ -194,16 +194,22 @@ export function CricketCard({ card }: { card: Card }) {
       {card.scale && (
         <div className="relative max-w-[640px] pb-[34px]">
           <div className="relative h-2.5 rounded-[5px] bg-border">
-            <span className="absolute inset-y-0 left-0 w-[97%] rounded-[5px] bg-brand opacity-[0.18]" />
+            <span
+              className="absolute inset-y-0 left-0 rounded-[5px] bg-brand opacity-[0.18]"
+              style={{ width: `${TOP_TH_SCORE}%` }}
+            />
             <span className="absolute -top-1.5 left-1/2 -ml-px h-[22px] w-0.5 bg-muted-2" />
-            <span className="absolute -top-1.5 left-[97%] -ml-px h-[22px] w-0.5 bg-brand" />
+            <span
+              className="absolute -top-1.5 -ml-px h-[22px] w-0.5 bg-brand"
+              style={{ left: `${TOP_TH_SCORE}%` }}
+            />
           </div>
           <span className="absolute top-5 left-0 text-[13px] text-muted">0</span>
           <span className="absolute top-5 left-1/2 -translate-x-1/2 text-[13px] font-semibold whitespace-nowrap text-muted-2">
             50 · average player
           </span>
           <span className="absolute top-5 right-0 text-[13px] font-bold whitespace-nowrap text-brand-dark">
-            97 · top
+            {TOP_TH_SCORE} · top
           </span>
         </div>
       )}

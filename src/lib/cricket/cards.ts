@@ -1,6 +1,6 @@
 // The cricket "Coming soon" page (mocks: Cricket-Soon-2027, M-Cricket-Soon-2027,
 // CricketCard, Cricket-Cards). Card words and numbers are copied from the CricketCard mock;
-// they come from four years of TH Box Tournament data on CricHeroes (2022 to 2025).
+// they come from TH Box Tournament data on CricHeroes, 2022 to 2026 (2026 added on 31 Dec).
 
 /** A ball in an over: a run count, "6", "W" (wicket), "RO" (run out) or "wd" (wide). */
 export type Ball = string;
@@ -31,10 +31,13 @@ export type CricketCard = {
 };
 
 /**
- * Stands for the current year (IST) in card words. The mocks said 2027; Mihir asked on 17 Dec
- * for the current year everywhere, so it moves on by itself each January. withYear fills it in.
+ * Stands for the next tournament's year in card words (nextSeason): the current year, until that
+ * year's tournament has been played. withYear fills it in.
  */
 export const THIS_YEAR = "{year}";
+
+/** The highest TH Score, on the "What is TH Score?" card and its scale. */
+export const TOP_TH_SCORE = 96;
 
 /** A card with THIS_YEAR filled in as `year`. */
 export function withYear(card: CricketCard, year: number): CricketCard {
@@ -140,50 +143,69 @@ export const DECK: readonly CricketCard[] = [
     id: "m9",
     chip: "Moment",
     meta: "All years",
-    big: "62",
-    unit: "runs off 20 balls. Never out.",
-    who: "Thakkar Harsh batting to Harshvardhansinh Jadeja · 9 sixes",
+    big: "78",
+    unit: "runs off 24 balls. Never out.",
+    who: "Thakkar Harsh batting to Harshvardhansinh Jadeja · 11 sixes",
     foot: "The other way round, Jadeja has 44 off 17 against Harsh, out once.",
     star: HARSH,
   },
   {
+    id: "m10",
+    chip: "Moment",
+    meta: "2026 final",
+    big: "61 : 59",
+    unit: "The closest final yet",
+    who: "Royal Strikers vs Regal Raptors",
+    balls: [{ label: "Over 10", b: ["0", "0", "W", "2", "W"] }],
+    foot: "Regal Raptors needed 5 off the last over. Anuj Patel gave 2 and took the last two wickets.",
+  },
+  {
+    id: "m11",
+    chip: "Moment",
+    meta: "2026",
+    big: "79",
+    unit: "runs off 32 balls, the most in 2026",
+    who: "Akshay Kher · 9 sixes · Regal Raptors",
+    foot: "Player of the match twice on the way to the final.",
+  },
+  {
     id: "d1",
     chip: "Did you know?",
-    meta: "2022 to 2025",
-    big: "731",
-    unit: "sixes, and only 521 fours",
+    meta: "2022 to 2026",
+    big: "787",
+    unit: "sixes, and only 571 fours",
     bars: [
-      { l: "Sixes", v: "731", p: 100 },
-      { l: "Fours", v: "521", p: 71 },
+      { l: "Sixes", v: "787", p: 100 },
+      { l: "Fours", v: "571", p: 73 },
     ],
   },
   {
     id: "d2",
     chip: "Did you know?",
-    meta: "2022 to 2025",
-    big: "46%",
+    meta: "2022 to 2026",
+    big: "45%",
     unit: "of all runs came from sixes",
-    who: "731 sixes made 4,386 of the 9,560 runs.",
+    who: "787 sixes made 4,722 of the 10,433 runs.",
     bars: [
-      { l: "Sixes", v: "4,386", p: 46 },
-      { l: "Fours", v: "2,084", p: 22 },
-      { l: "Everything else", v: "3,090", p: 32 },
+      { l: "Sixes", v: "4,722", p: 45 },
+      { l: "Fours", v: "2,284", p: 22 },
+      { l: "Everything else", v: "3,427", p: 33 },
     ],
     foot: "Everything else counts singles, extras and bonus runs.",
   },
   {
     id: "d3",
     chip: "Did you know?",
-    meta: "2022 to 2025",
+    meta: "2022 to 2026",
     big: "1 in 5",
     unit: "wickets is a run out",
-    foot: "71 of the 355 wickets.",
+    foot: "84 of the 422 wickets.",
   },
   {
     id: "d4",
     chip: "Did you know?",
-    meta: "2022 to 2025",
-    big: "1,217",
+    meta: "2022 to 2026",
+    big: "1,369",
     unit: "bonus runs from the box rules",
     foot: "Penalty and bonus runs, on top of runs off the bat.",
   },
@@ -192,13 +214,13 @@ export const DECK: readonly CricketCard[] = [
     chip: "Did you know?",
     meta: "Sixes by year",
     big: "2023",
-    unit: "was the biggest year",
-    who: "10 teams, 278 sixes",
+    unit: "was the biggest year, with 10 teams",
     bars: [
       { l: "2022", v: "165", p: 59 },
       { l: "2023", v: "278", p: 100 },
       { l: "2024", v: "195", p: 70 },
       { l: "2025", v: "93", p: 33 },
+      { l: "2026", v: "56", p: 20 },
     ],
   },
   {
@@ -206,7 +228,7 @@ export const DECK: readonly CricketCard[] = [
     chip: "Did you know?",
     meta: "2023 league",
     big: "1",
-    unit: "hat-trick in four years",
+    unit: "hat-trick in five years",
     who: "Thakkar Harsh. Then he took a fourth in the same over.",
     balls: [{ label: "Over 3", b: ["wd", "W", "W", "W", "0", "0", "W"] }],
     star: HARSH,
@@ -215,12 +237,12 @@ export const DECK: readonly CricketCard[] = [
     id: "d7",
     chip: "Did you know?",
     meta: "All years",
-    big: "101",
+    big: "109",
     unit: "sixes, the most ever",
     bars: [
-      { l: "Thakkar Harsh", v: "101", p: 100 },
-      { l: "Ankush Sharma", v: "58", p: 57 },
-      { l: "Harshvardhansinh Jadeja", v: "45", p: 45 },
+      { l: "Thakkar Harsh", v: "109", p: 100 },
+      { l: "Ankush Sharma", v: "62", p: 57 },
+      { l: "Harshvardhansinh Jadeja", v: "45", p: 41 },
     ],
     star: HARSH,
   },
@@ -228,12 +250,12 @@ export const DECK: readonly CricketCard[] = [
     id: "d8",
     chip: "Did you know?",
     meta: "All years",
-    big: "11",
+    big: "12",
     unit: "player of the match awards",
-    who: "Thakkar Harsh. Nobody else has more than 6.",
+    who: "Thakkar Harsh. Nobody else has more than 7.",
     bars: [
-      { l: "Thakkar Harsh", v: "11", p: 100 },
-      { l: "Ankush Sharma", v: "6", p: 55 },
+      { l: "Thakkar Harsh", v: "12", p: 100 },
+      { l: "Ankush Sharma", v: "7", p: 58 },
     ],
     star: HARSH,
   },
@@ -248,17 +270,18 @@ export const DECK: readonly CricketCard[] = [
       "Recent years and finals count more.",
       "Owners will see it at the auction.",
     ],
-    foot: "The top score is 97. Can anyone beat it?",
+    foot: `The top score is ${TOP_TH_SCORE}. Can anyone beat it?`,
   },
   {
     id: "race",
-    chip: "Race for three",
+    chip: "Race for four",
     meta: THIS_YEAR,
-    head: "Nobody has won three titles.",
+    head: "Harsh has three titles.",
     race: [
-      { n: "Thakkar Harsh", t: ["2022 Power Hitters", "2024 Invincible"] },
-      { n: "Tejas Chavda", t: ["2022 Power Hitters", "2023 Invincible Titans"] },
-      { n: "Priyank Kotak", t: ["2023 Invincible Titans", "2024 Invincible"] },
+      { n: "Thakkar Harsh", t: ["2022", "2024", "2026"] },
+      { n: "Raj Navadiya", t: ["2025", "2026"] },
+      { n: "Priyank Kotak", t: ["2023", "2024"] },
+      { n: "Tejas Chavda", t: ["2022", "2023"] },
     ],
     next: `${THIS_YEAR}?`,
     foot: "The auction decides who gets the chance.",
@@ -291,7 +314,21 @@ export const HALL_OF_WINNERS: readonly {
     result: "Beat Garuda Warriors by 5 wickets",
     potm: "Harshvardhansinh Jadeja, player of the final",
   },
+  {
+    year: "2026",
+    team: "Royal Strikers",
+    result: "Beat Regal Raptors by 2 runs",
+    potm: "Thakkar Harsh, player of the final",
+  },
 ];
+
+/**
+ * The next tournament to play for: the current year (Mihir, 17 Dec), but the year after the last
+ * winner once this year's has been played, so 2026 isn't "could be yours" next to its champions.
+ */
+export function nextSeason(currentYear: number): number {
+  return Math.max(currentYear, Number(HALL_OF_WINNERS.at(-1)!.year) + 1);
+}
 
 /** What a browser remembers between visits: the cards it has shown, newest last. */
 export type CardMemory = { seen: string[] };

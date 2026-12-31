@@ -4,7 +4,7 @@ import { CricketCardSlider } from "@/components/site/cricket-card-slider";
 import { SportIcon } from "@/components/ui/sport";
 import { cn } from "@/lib/cn";
 import { istYear } from "@/lib/format";
-import { HALL_OF_WINNERS } from "@/lib/cricket/cards";
+import { HALL_OF_WINNERS, nextSeason } from "@/lib/cricket/cards";
 import { thScoreCard } from "@/lib/cricket/th-score";
 import { currentViewer } from "@/lib/guards";
 import { getCurrentTournament, getMyCricketPlayer } from "@/lib/queries/site";
@@ -12,7 +12,7 @@ import { getCurrentTournament, getMyCricketPlayer } from "@/lib/queries/site";
 // Mocks: design/mock/Cricket-Soon-2027.dc.html, M-Cricket-Soon-2027.dc.html (cards: CricketCard,
 // Cricket-Cards). This year's cricket is played off the platform; the feature is built for the
 // 2027 tournament, so the header keeps 2027. Everything else that names a year (the Hall of
-// winners tile, the TH Score and Race for three cards) says the current year in IST (Mihir, 17 Dec).
+// winners tile, the TH Score and race cards) says the next tournament's year (nextSeason).
 
 function Trophy({ className }: { className?: string }) {
   return (
@@ -45,7 +45,7 @@ const tile =
 export default async function CricketPage() {
   const [tournament, viewer] = await Promise.all([getCurrentTournament(), currentViewer()]);
   const player = viewer ? await getMyCricketPlayer(viewer) : null;
-  const year = istYear();
+  const year = nextSeason(istYear());
   const back = tournament?.shortName ?? "Home";
   return (
     <>
@@ -94,10 +94,10 @@ export default async function CricketPage() {
             </h2>
             <span className="text-[13px] text-muted md:hidden">Swipe</span>
             <span className="hidden text-[14px] text-muted md:inline">
-              Four years, four champions
+              Five years, five champions
             </span>
           </div>
-          <ul className="m-0 flex list-none snap-x snap-mandatory scroll-px-5 gap-2.5 overflow-x-auto px-5 md:grid md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] md:gap-3 md:overflow-visible md:px-0">
+          <ul className="m-0 flex list-none snap-x snap-mandatory scroll-px-5 gap-2.5 overflow-x-auto px-5 md:grid md:grid-cols-3 md:gap-3 md:overflow-visible md:px-0">
             {HALL_OF_WINNERS.map((h) => (
               <li key={h.year} className={cn(tile, "border border-border")}>
                 <span className="flex items-center justify-between">
