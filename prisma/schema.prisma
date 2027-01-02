@@ -275,6 +275,12 @@ enum GameFormat {
   GROUPS
 }
 
+/// How a game's generated times use its dates (2 Jan).
+enum ScheduleStyle {
+  SPREAD
+  FILL
+}
+
 enum ScoringMode {
   SIMPLE
   DETAILED
@@ -301,6 +307,11 @@ model Game {
   weekends           Boolean     @default(false)
   /// One match's slot in minutes: 15, 30, 45 or 60 (10 Dec).
   matchMinutes       Int         @default(30)
+  /// How generated times use the dates (2 Jan): spread evenly over them, or fill each
+  /// evening up to the tournament's end time before the next day.
+  scheduleStyle      ScheduleStyle @default(SPREAD)
+  /// Keep the final for the last day of the game's dates (2 Jan). Only games with a final.
+  finalOnLastDay     Boolean     @default(false)
   /// Default scorers picked in set-up (10 Dec): generated matches are shared out between them.
   scorerIds          String[]    @default([])
   createdAt          DateTime    @default(now())

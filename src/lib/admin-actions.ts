@@ -79,6 +79,9 @@ const GenerateBody = z.object({
     .refine(isMatchLength, "Match length is 5 to 180 minutes."),
   scorerIds: z.array(z.string().min(1)).max(50),
   weekends: z.boolean(),
+  /** How the times use the dates, and the final on the last day (2 Jan). */
+  scheduleStyle: z.enum(["SPREAD", "FILL"]).default("SPREAD"),
+  finalOnLastDay: z.boolean().default(false),
   mode: z.enum(["SIMPLE", "DETAILED"]),
 });
 
@@ -107,6 +110,8 @@ export async function generateGameFixtures(
         matchMinutes: input.matchMinutes,
         scorerIds: input.scorerIds,
         weekends: input.weekends,
+        scheduleStyle: input.scheduleStyle,
+        finalOnLastDay: input.finalOnLastDay,
         mode: input.mode,
       }),
     );

@@ -91,6 +91,8 @@ export default async function GameSetupPage({ params }: { params: Promise<{ game
           dayEnd={t.dayEnd}
           daysOff={t.daysOff.map((d) => d.toISOString().slice(0, 10))}
           weekends={game.weekends}
+          scheduleStyle={game.scheduleStyle}
+          finalOnLastDay={game.finalOnLastDay}
           venueLabel={venueLabel(game.sport)}
           rules={rulesText(game.sport, rules)}
           gameRules={rules}

@@ -4,7 +4,7 @@
  */
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
-import type { ScoringMode } from "@/generated/prisma/enums";
+import type { ScheduleStyle, ScoringMode } from "@/generated/prisma/enums";
 import { entryName } from "./names";
 import { formatWhen } from "@/lib/format";
 import {
@@ -37,6 +37,10 @@ export type GenerateInput = FormatChoice & {
   scorerIds: string[];
   /** Generated times may use Saturdays and Sundays. */
   weekends: boolean;
+  /** Spread over the dates (default) or fill each evening first (2 Jan). */
+  scheduleStyle?: ScheduleStyle;
+  /** Keep the final for the last day of the dates (2 Jan). */
+  finalOnLastDay?: boolean;
   mode: ScoringMode;
 };
 
@@ -143,6 +147,8 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       daysOff: hours.daysOff,
       matchMinutes: input.matchMinutes,
       weekends: input.weekends,
+      scheduleStyle: input.scheduleStyle ?? "SPREAD",
+      finalOnLastDay: input.finalOnLastDay ?? false,
     });
   } catch (error) {
     throw new AdminError(error instanceof Error ? error.message : "These fixtures can't be made.");
@@ -214,6 +220,8 @@ export async function writeFixtures(tx: Prisma.TransactionClient, input: Generat
       matchMinutes: input.matchMinutes,
       scorerIds,
       weekends: input.weekends,
+      scheduleStyle: input.scheduleStyle ?? "SPREAD",
+      finalOnLastDay: input.finalOnLastDay ?? false,
       defaultScoringMode: input.mode,
     },
   });

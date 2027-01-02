@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { rulesText, STAGES, type GameRules } from "@/lib/scoring/rules";
 import { RulesEditor } from "./rules-editor";
-import type { EntryType, ScoringMode, Sport } from "@/generated/prisma/enums";
+import type { EntryType, ScheduleStyle, ScoringMode, Sport } from "@/generated/prisma/enums";
 import { generateGameFixtures } from "@/lib/admin-actions";
 import { cn } from "@/lib/cn";
 import { shortNames } from "@/components/admin/names";
@@ -24,6 +24,12 @@ type Person = { id: string; name: string };
 const INPUT =
   "h-12 min-w-0 rounded-[10px] border border-border-strong bg-white px-3 text-[15px] font-medium text-ink md:px-3.5";
 const LABEL = "flex flex-col gap-1.5 text-[13px] font-semibold md:gap-2 md:text-[13.5px]";
+/** Formats that end in a final, which can be kept for the last day (2 Jan). */
+const HAS_FINAL: FormatChoice["format"][] = [
+  "KNOCKOUT",
+  "ROUND_ROBIN_THEN_FINAL",
+  "GROUPS_THEN_KNOCKOUT",
+];
 
 function SplitIcon() {
   return (
@@ -65,6 +71,9 @@ export function SetupForm(props: {
   dayEnd: number;
   daysOff: string[];
   weekends: boolean;
+  /** How the times use the dates, and the final on the last day (2 Jan). */
+  scheduleStyle: ScheduleStyle;
+  finalOnLastDay: boolean;
   venueLabel: string;
   rules: { long: string; short: string };
   /** The game's own rules, for the editor behind "Edit" (requirements §7). */
@@ -85,6 +94,8 @@ export function SetupForm(props: {
   const [firstMatch, setFirstMatch] = useState(props.firstMatch);
   const [matchMinutes, setMatchMinutes] = useState(props.matchMinutes);
   const [weekends, setWeekends] = useState(props.weekends);
+  const [scheduleStyle, setScheduleStyle] = useState<ScheduleStyle>(props.scheduleStyle);
+  const [finalOnLastDay, setFinalOnLastDay] = useState(props.finalOnLastDay);
   const [scorerIds, setScorerIds] = useState<string[]>(props.scorerIds);
   const startTimes = firstMatchTimes(props.dayStart, props.dayEnd, matchMinutes);
   // Any length (10 Dec) that leaves room for one match inside the tournament's hours.
@@ -182,11 +193,16 @@ export function SetupForm(props: {
         matchMinutes,
         scorerIds,
         weekends,
+        scheduleStyle,
+        finalOnLastDay: canKeepFinal && finalOnLastDay,
         mode,
       });
       if (result?.error) setError(result.error);
     });
   }
+
+  // The final can wait for the last day only when there is one and the dates span two days.
+  const canKeepFinal = HAS_FINAL.includes(format.format) && ends > starts;
 
   const countLine = doubles
     ? [
@@ -479,6 +495,61 @@ export function SetupForm(props: {
           {props.daysOff.length ? ` · days off ${props.daysOff.map(shortDayLabel).join(", ")}` : ""}
           . Change them on Edit tournament.
         </p>
+        <div
+          role="radiogroup"
+          aria-labelledby="schedule-label"
+          className="flex flex-col gap-1.5 md:gap-2"
+        >
+          <span id="schedule-label" className="text-[13px] font-semibold md:text-[13.5px]">
+            Schedule
+          </span>
+          {(
+            [
+              ["SPREAD", "Spread over the dates", "A few matches each evening, across every day."],
+              [
+                "FILL",
+                "Fill each evening",
+                `Every slot up to ${timeLabel(props.dayEnd)}, then the next day.`,
+              ],
+            ] as const
+          ).map(([value, title, hint]) => (
+            <label
+              key={value}
+              className={cn(
+                "flex min-h-12 items-center gap-3 rounded-xl border bg-white px-3.5 py-2.5 text-[15px] font-semibold",
+                scheduleStyle === value ? "border-select-border" : "border-border",
+              )}
+            >
+              <input
+                type="radio"
+                name="scheduleStyle"
+                checked={scheduleStyle === value}
+                onChange={() => setScheduleStyle(value)}
+                className="size-[18px] flex-none accent-brand"
+              />
+              <span>
+                {title}
+                <span className="mt-0.5 block text-[13px] font-normal text-muted">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {canKeepFinal && (
+          <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3.5 py-2.5 text-[15px] font-semibold">
+            <input
+              type="checkbox"
+              checked={finalOnLastDay}
+              onChange={(e) => setFinalOnLastDay(e.target.checked)}
+              className="size-5 flex-none accent-brand"
+            />
+            <span>
+              Play the final on the last day
+              <span className="mt-0.5 block text-[13px] font-normal text-muted">
+                The other matches go on the days before it.
+              </span>
+            </span>
+          </label>
+        )}
       </section>
 
       <section aria-labelledby="s6" className="flex flex-col gap-2.5 md:gap-3">

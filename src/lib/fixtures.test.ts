@@ -1215,3 +1215,92 @@ describe("semi-finals best of (10 Dec)", () => {
     expect(by("Final")).toEqual([3]);
   });
 });
+
+describe("schedule style and the final on the last day (2 Jan)", () => {
+  // 6:00 to 9:00 pm, 20-minute matches: 9 slots an evening (6:00 … 8:40).
+  const evening = { firstMatch: 18 * 60, dayEnd: 21 * 60, matchMinutes: 20 };
+  const istDay = (m: GeneratedMatch) =>
+    new Date(m.scheduledAt.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+  const perDay = (ms: GeneratedMatch[]) => {
+    const out = new Map<string, number>();
+    for (const m of ms) out.set(istDay(m), (out.get(istDay(m)) ?? 0) + 1);
+    return [...out.entries()];
+  };
+
+  it("spreads over the dates by default, as before", () => {
+    const { matches } = generateFixtures(
+      input({ format: "ROUND_ROBIN", entryIds: ids(6), venueCount: 1, ...evening }),
+    );
+    expect(perDay(matches).map(([, n]) => n)).toEqual([3, 3, 3, 3, 3]);
+  });
+
+  it("fills each evening up to the end time before the next day", () => {
+    const { matches } = generateFixtures(
+      input({
+        format: "ROUND_ROBIN",
+        entryIds: ids(6),
+        venueCount: 1,
+        ...evening,
+        scheduleStyle: "FILL",
+      }),
+    );
+    expect(perDay(matches)).toEqual([
+      ["2026-12-07", 9],
+      ["2026-12-08", 6],
+    ]);
+    const last = matches.filter((m) => istDay(m) === "2026-12-07").at(-1)!;
+    expect(last.scheduledAt.toISOString()).toBe("2026-12-07T15:10:00.000Z"); // 8:40 pm IST
+  });
+
+  it("keeps the final for the last day and fills the first evenings with the rest", () => {
+    const { matches } = generateFixtures(
+      input({ ...evening, scheduleStyle: "FILL", finalOnLastDay: true }),
+    );
+    const final = byLabel(matches, "Final");
+    expect(final.scheduledAt.toISOString()).toBe("2026-12-11T12:30:00.000Z"); // Fri 6:00 pm
+    for (const m of matches.filter((x) => x !== final)) expect(istDay(m)).toBe("2026-12-07");
+  });
+
+  it("keeps the final for the last day when spreading too", () => {
+    const { matches } = generateFixtures(input({ ...evening, finalOnLastDay: true }));
+    const final = byLabel(matches, "Final");
+    expect(istDay(final)).toBe("2026-12-11");
+    for (const m of matches.filter((x) => x !== final)) expect(istDay(m) < "2026-12-11").toBe(true);
+  });
+
+  it("puts the rest on the last day ahead of the final when the days before are full", () => {
+    // 15 league matches and a final on 1 table, 9 slots an evening, over two days.
+    const { matches } = generateFixtures(
+      input({
+        format: "ROUND_ROBIN_THEN_FINAL",
+        entryIds: ids(6),
+        venueCount: 1,
+        ...evening,
+        startsOn: new Date("2026-12-07"),
+        endsOn: new Date("2026-12-08"),
+        scheduleStyle: "FILL",
+        finalOnLastDay: true,
+      }),
+    );
+    const final = byLabel(matches, "Final");
+    expect(istDay(final)).toBe("2026-12-08");
+    const league = matches.filter((m) => m.stage === "GROUP");
+    expect(league.every((m) => m.scheduledAt < final.scheduledAt)).toBe(true);
+    expect(perDay(matches)).toEqual([
+      ["2026-12-07", 9],
+      ["2026-12-08", 7],
+    ]);
+  });
+
+  it("changes nothing for a format without a final, or a single day", () => {
+    const league = (finalOnLastDay: boolean) =>
+      generateFixtures(
+        input({ format: "ROUND_ROBIN", entryIds: ids(5), venueCount: 1, finalOnLastDay }),
+      ).matches.map((m) => m.scheduledAt.toISOString());
+    expect(league(true)).toEqual(league(false));
+    const oneDay = generateFixtures(
+      input({ endsOn: new Date("2026-12-07"), finalOnLastDay: true }),
+    ).matches;
+    expect(oneDay.every((m) => istDay(m) === "2026-12-07")).toBe(true);
+  });
+});

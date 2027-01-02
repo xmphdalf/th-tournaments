@@ -104,6 +104,16 @@ export interface FixtureInput {
   matchMinutes?: number;
   /** Also use Saturdays and Sundays. Off by default: matches go on weekdays only. */
   weekends?: boolean;
+  /**
+   * How the times use the dates (2 Jan). SPREAD (default): evenly over every day, a few each
+   * evening. FILL: every slot up to the day's end time, then the next day.
+   */
+  scheduleStyle?: "SPREAD" | "FILL";
+  /**
+   * Keep the final for the last play day (2 Jan). Every other match goes on the days before it,
+   * and only spills onto the last day, ahead of the final, when those days are full.
+   */
+  finalOnLastDay?: boolean;
 }
 
 export interface GeneratedMatch {
@@ -462,7 +472,8 @@ function dayStarts(input: FixtureInput): number[] {
  * Gives every match a time and venue. First each match gets the earliest half-hour step where a
  * venue is free and none of its entries plays, after the matches that feed it (every knockout
  * match after the league). That tells how many steps a day the dates need, so the steps can be
- * spread evenly over the days from `startsOn` to `endsOn`. Then each match is placed on a real
+ * spread evenly over the days from `startsOn` to `endsOn` (or, with FILL, every step of each
+ * day is used before the next). Then each match is placed on a real
  * day and time in the same order, now also clear of the tournament's other games (`busy`):
  * no person plays twice at once and no table, board or court holds two matches.
  */
@@ -495,13 +506,32 @@ function schedule(input: FixtureInput, matches: Unscheduled[]): GeneratedMatch[]
   }
 
   // Pass 2: real times, with the other games in the way. More slots a day if they don't fit.
-  for (let perDay = Math.ceil(used.length / days.length); perDay <= starts.length; perDay++) {
-    const placed = placeOnCalendar(input, matches, days, starts.slice(0, perDay));
-    if (placed) return placed;
+  // Final on the last day: first keep that day for the final alone, and only if the other
+  // matches don't fit on the days before it, let them use the last day ahead of the final.
+  const keepLastDay = input.finalOnLastDay === true && days.length > 1 && matches.some(isFinal);
+  for (const lastDayForFinal of keepLastDay ? [true, false] : [false]) {
+    // Spread: as few slots an evening as the steps need over the days in use. Fill: all of them.
+    const spreadOver = lastDayForFinal ? days.length - 1 : days.length;
+    const fewest =
+      input.scheduleStyle === "FILL"
+        ? starts.length
+        : Math.min(starts.length, Math.ceil(used.length / spreadOver));
+    for (let perDay = fewest; perDay <= starts.length; perDay++) {
+      const placed = placeOnCalendar(input, matches, days, starts.slice(0, perDay), {
+        finalOnLastDay: input.finalOnLastDay === true && days.length > 1,
+        lastDayForFinal,
+      });
+      if (placed) return placed;
+    }
   }
   throw new Error(
     "These matches don't fit in the dates given. Add days, or more tables, carrom boards or courts.",
   );
+}
+
+/** The game's final: the knockout match that feeds nothing. League-only formats have none. */
+function isFinal(m: Unscheduled): boolean {
+  return m.stage === "KNOCKOUT" && m.nextKey === null;
 }
 
 function placeOnCalendar(
@@ -509,6 +539,10 @@ function placeOnCalendar(
   matches: Unscheduled[],
   days: number[],
   starts: number[],
+  last: { finalOnLastDay: boolean; lastDayForFinal: boolean } = {
+    finalOnLastDay: false,
+    lastDayForFinal: false,
+  },
 ): GeneratedMatch[] | null {
   const noun = VENUE_NAME[input.sport];
   const times: number[] = [];
@@ -519,6 +553,13 @@ function placeOnCalendar(
       if (at >= earliest) times.push(at);
     }
   }
+  // The first time on the last play day: where the final may start, and, while that day is
+  // kept for the final, where every other match must stop.
+  const lastDayAt = days[days.length - 1]! * 86_400_000 - IST_OFFSET_MINUTES * 60_000;
+  const lastDayIndex = (() => {
+    const i = times.findIndex((at) => at >= lastDayAt);
+    return i < 0 ? times.length : i;
+  })();
   // What's taken, as time ranges: other games' matches can be longer or shorter (10 Dec).
   const length = matchLength(input) * 60_000;
   const taken: { from: number; to: number; who: Set<string>; venue: string | null }[] = [];
@@ -545,9 +586,12 @@ function placeOnCalendar(
       if (f.nextKey === m.key) from = Math.max(from, (index.get(f.key) ?? 0) + 1);
     }
     const players = [...who(m.entryAId), ...who(m.entryBId)];
+    let until = times.length;
+    if (last.finalOnLastDay && isFinal(m)) from = Math.max(from, lastDayIndex);
+    else if (last.lastDayForFinal) until = lastDayIndex;
     let found = -1;
     let venue = "";
-    for (let i = from; i < times.length && found < 0; i++) {
+    for (let i = from; i < until && found < 0; i++) {
       const at = times[i]!;
       const near = overlapping(at);
       if (players.some((x) => near.some((t) => t.who.has(x)))) continue;
